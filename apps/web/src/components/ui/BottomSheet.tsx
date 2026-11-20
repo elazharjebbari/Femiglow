@@ -234,7 +234,10 @@ export const BottomSheet = forwardRef<HTMLDivElement, BottomSheetProps>(function
       {/* Hors du portail : Radix enveloppe chaque enfant du portail dans sa
           propre `Presence` — la feuille de style disparaîtrait dès la
           fermeture et l'animation de sortie ne jouerait jamais. */}
-      <style>{SHEET_STYLES}</style>
+      {/* `dangerouslySetInnerHTML` (constante du fichier, aucune donnée externe) : en enfant texte, le serveur
+          échappe les apostrophes des sélecteurs (`&#x27;`), le navigateur non — l'hydratation échoue et toute
+          la page repasse en rendu client. */}
+      <style dangerouslySetInnerHTML={{ __html: SHEET_STYLES }} />
       <Dialog.Root open={open} onOpenChange={onOpenChange}>
         <Dialog.Portal>
           <Dialog.Overlay
