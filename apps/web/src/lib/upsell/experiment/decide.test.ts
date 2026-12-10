@@ -18,7 +18,8 @@ import {
 } from '../contracts';
 
 import { decide, type ArmStats, type DecideAction, type DecideInput, type DecideOutput, type StrategyConfig } from './decide';
-import { mulberry32 } from './thompson';
+import { orderRateDropProbability } from './guardrail';
+import { mulberry32, posteriorMeanDraws } from './thompson';
 
 const SEED = 2771400931;
 const START = new Date('2026-12-01T08:00:00.000Z');
@@ -675,5 +676,64 @@ describe('decide — pure et déterministe', () => {
     const started = performance.now();
     decide(base);
     expect(performance.now() - started).toBeLessThan(1_000);
+  });
+});
+
+// Décision CO-34 : l'admin lit l'intervalle de l'écart au témoin dans les diagnostics, sans rejouer de tirages.
+describe('decide — intervalle à 95 % de l\'écart au témoin [CO-34]', () => {
+  /** Centiles de l'écart, rejoués ici à partir de la même graine (les tirages de revenu sont les premiers appels au générateur). */
+  function replay(set: ArmStats[], column: number, seed = SEED): { at: (q: number) => number } {
+    const posterior = CONFIGS.fixed.posterior;
+    const draws = posteriorMeanDraws(
+      set,
+      { draws: posterior.draws, priorPseudoCount: posterior.prior_pseudo_count, maxDistinctAmounts: posterior.max_distinct_amounts },
+      mulberry32(seed),
+    );
+    const gaps = draws.map((row) => (row[column] ?? 0) - (row[0] ?? 0)).sort((a, b) => a - b);
+    return { at: (q) => gaps[Math.min(gaps.length - 1, Math.floor(q * gaps.length))] ?? 0 };
+  }
+
+  it('rendu pour chaque encadré actif, jamais pour le témoin ; égal aux centiles 2,5 et 97,5 des tirages, tirage par tirage', () => {
+    const { diagnostics } = run();
+    expect(Object.keys(diagnostics.gapInterval95Mad).sort()).toEqual(['uar_A', 'uar_B', 'uar_C']);
+    const set = [TEMOIN(), A(), B(), C()];
+    set.slice(1).forEach((entry, index) => {
+      const centiles = replay(set, index + 1);
+      expect(diagnostics.gapInterval95Mad[entry.armId]).toEqual([centiles.at(0.025), centiles.at(0.975)]);
+    });
+  });
+
+  it('contient l\'écart des moyennes, et il est plus large que l\'intervalle à 90 % du même écart', () => {
+    const { diagnostics } = run();
+    const [low, high] = diagnostics.gapInterval95Mad.uar_A ?? [0, 0];
+    const gap = (diagnostics.meanMad.uar_A ?? 0) - (diagnostics.meanMad.uar_temoin ?? 0);
+    expect(low).toBeLessThan(gap);
+    expect(high).toBeGreaterThan(gap);
+    const centiles = replay([TEMOIN(), A(), B(), C()], 1);
+    expect(low).toBeLessThan(centiles.at(0.05));
+    expect(high).toBeGreaterThan(centiles.at(0.95));
+  });
+
+  it('n\'ajoute aucun appel au générateur : le garde-fou du premier encadré est tiré juste après les tirages de revenu', () => {
+    const set = [TEMOIN(), A(), B(), C()];
+    const posterior = CONFIGS.fixed.posterior;
+    const rng = mulberry32(SEED);
+    posteriorMeanDraws(set, { draws: posterior.draws, priorPseudoCount: posterior.prior_pseudo_count, maxDistinctAmounts: posterior.max_distinct_amounts }, rng);
+    const expected = orderRateDropProbability(set[1] as ArmStats, set[0] as ArmStats, 150, posterior.draws, rng);
+    expect(run().diagnostics.orderRateDropProb.uar_A).toBe(expected);
+  });
+
+  it('bras en pause : pas d\'écart ; expérience basculée : écart du gagnant seul ; aucune fiche mûre : aucun', () => {
+    const paused = run({ arms: [TEMOIN(), A(), arm('B', 700, { 0: 308, 9900: 392 }, { status: 'paused', weightBp: 0 })] });
+    expect(Object.keys(paused.diagnostics.gapInterval95Mad)).toEqual(['uar_A']);
+
+    const completed = run({
+      arms: [TEMOIN(), arm('A', 700, { 0: 295, 9900: 310, 15800: 35, 19900: 53, 29800: 7 }, { status: 'winner' }), arm('B', 700, { 0: 308, 9900: 392 }, { status: 'stopped', weightBp: 0 })],
+      experiment: { status: 'completed', winnerArmId: 'uar_A', winnerAt: at(10) },
+    });
+    expect(Object.keys(completed.diagnostics.gapInterval95Mad)).toEqual(['uar_A']);
+
+    const empty = run({ arms: [arm('temoin', 0, {}), arm('A', 0, {})] });
+    expect(empty.diagnostics.gapInterval95Mad).toEqual({});
   });
 });

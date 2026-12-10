@@ -19,34 +19,39 @@
  *   - journaux `upsell.tick.*` et `upsell.alert.*` : identifiants, comptes et
  *     probabilités ; aucune donnée de cliente.
  *
- * Seul fichier de `experiment/` qui lit la base ; l'horloge et le hasard y
- * entrent par les arguments (`now`, graine dérivée de l'heure).
+ * Seul fichier de `experiment/` qui ÉCRIT en base. Les chiffres sont lus par
+ * `readings.ts`, module commun à la tâche et à l'admin (CO-34) ; l'horloge et
+ * le hasard entrent par les arguments (`now`, graine dérivée de l'heure).
  */
-import { and, eq, sql } from 'drizzle-orm';
-
 import { logger } from '@/lib/logging/logger';
 
 import { isUpsellEnvOn } from '../config';
 import { UPSELL_LOG, UPSELL_STRATEGY_CONFIG_SCHEMAS, type UpsellAlertCode } from '../contracts';
 import { UPSELL_TICK_ACTOR, upsellDecisionLogRepo } from '../db/repos/decision-log';
 import { upsellExperimentsRepo, type UpsellArmChange, type UpsellExperimentWithArms } from '../db/repos/experiments';
-import { requireUpsellDb, upsellSettingsRepo, type UpsellExecutor } from '../db/repos/settings';
-import { upsellAssignment, type UpsellArmRow, type UpsellDecisionLogRow, type UpsellExperimentRow } from '../db/schema';
-import { getUpsellArmAmounts, getUpsellArmStats } from '../stats/queries';
+import { upsellSettingsRepo } from '../db/repos/settings';
+import type { UpsellExperimentRow } from '../db/schema';
 
 import { ALLOCATE_TOTAL_BP } from './allocate';
 import { decide as realDecide, type ArmStats, type DecideAction, type DecideInput, type DecideOutput } from './decide';
-import { mulberry32, seedFrom } from './thompson';
+import {
+  buildDecideInput,
+  readExperimentReadings,
+  UPSELL_DEFAULT_GUARDRAIL_DROP_BP,
+  UPSELL_READINGS_STATEMENT_TIMEOUT_MS,
+  type ExperimentReadings,
+} from './readings';
+
+// La lecture des chiffres est commune à la tâche et à l'admin (CO-34) : elle vit dans `readings.ts`.
+// Ces deux noms restent importables d'ici, comme avant.
+export { expectedDrawnByArm, tickSeed } from './readings';
 
 /** Réservation horaire : 55 minutes et non 60, pour tourner à heure fixe avec un appel par minute. */
 export const UPSELL_TICK_RESERVE_MS = 55 * 60 * 1000;
 /** Expériences traitées par passage, au plus. */
 export const UPSELL_TICK_MAX_EXPERIMENTS = 5;
 /** Délai maximal d'une requête de lecture de la tâche. */
-export const UPSELL_TICK_STATEMENT_TIMEOUT_MS = 3000;
-
-const DAY_MS = 86_400_000;
-const HOUR_MS = 3_600_000;
+export const UPSELL_TICK_STATEMENT_TIMEOUT_MS = UPSELL_READINGS_STATEMENT_TIMEOUT_MS;
 
 /** Alertes envoyées une seule fois par expérience, et non une fois par jour. */
 const ONCE_ALERTS: ReadonlySet<UpsellAlertCode> = new Set(['no_conclusion', 'delivery_check_due']);
@@ -94,126 +99,6 @@ function moroccoDay(date: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 }
 
-/** Graine de l'heure : la même pour la tâche et pour l'écran de l'admin (moteur.md §7). */
-export function tickSeed(experimentId: string, now: Date): number {
-  return seedFrom(`${experimentId}|${now.toISOString().slice(0, 13)}`);
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Poids par clé de bras portés par une ligne du journal, s'il y en a. */
-function weightsOf(line: UpsellDecisionLogRow): Record<string, number> | null {
-  const raw = line.kind === 'rollback' ? line.detail.restored_weights_bp : line.detail.weights_bp;
-  if (!isRecord(raw)) return null;
-  const out: Record<string, number> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
-  }
-  return Object.keys(out).length > 0 ? out : null;
-}
-
-/**
- * Fiches attendues par bras d'après les poids journalisés (regle-arret-bascule.md
- * §4) : chaque fiche compte, pour chaque bras, la part que ce bras avait au
- * moment de son affectation. Avant la première ligne : les parts de départ.
- */
-export function expectedDrawnByArm(
-  arms: readonly Pick<UpsellArmRow, 'id' | 'key' | 'baseWeightBp'>[],
-  weightLines: readonly { at: Date; weightsBp: Record<string, number> }[],
-  assignedAt: readonly Date[],
-): Record<string, number> {
-  const lines = [...weightLines].sort((a, b) => a.at.getTime() - b.at.getTime());
-  const times = assignedAt.map((date) => date.getTime()).sort((a, b) => a - b);
-  const expected: Record<string, number> = Object.fromEntries(arms.map((arm) => [arm.id, 0]));
-  const base: Record<string, number> = Object.fromEntries(arms.map((arm) => [arm.key, arm.baseWeightBp]));
-  let cursor = -1;
-  let current = base;
-  for (const time of times) {
-    while (cursor + 1 < lines.length && (lines[cursor + 1]?.at.getTime() ?? Infinity) <= time) {
-      cursor += 1;
-      current = lines[cursor]?.weightsBp ?? current;
-    }
-    for (const arm of arms) expected[arm.id] = (expected[arm.id] ?? 0) + (current[arm.key] ?? 0) / ALLOCATE_TOTAL_BP;
-  }
-  return expected;
-}
-
-interface TickReadings {
-  arms: ArmStats[];
-  nTotal: number;
-  recentAssignments: { total: number; byArm: Record<string, number> };
-  sinceWinner?: DecideInput['sinceWinner'];
-  lastPauseOrRollbackAt: Date | null;
-  log: UpsellDecisionLogRow[];
-}
-
-/** Toutes les lectures d'une expérience, dans une transaction sous `statement_timeout`. */
-async function readExperiment(found: UpsellExperimentWithArms, config: DecideInput['experiment']['config'], now: Date): Promise<TickReadings> {
-  const { experiment, arms } = found;
-  return requireUpsellDb().transaction(async (tx) => {
-    const executor: UpsellExecutor = tx;
-    await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${UPSELL_TICK_STATEMENT_TIMEOUT_MS}`));
-
-    const filter = { experimentId: experiment.id, now, maturityMinutes: config.maturity_minutes };
-    const mature = await getUpsellArmStats(filter, executor);
-    const amounts = await getUpsellArmAmounts(filter, executor);
-    // CO-17 : le contrôle de répartition porte sur toutes les fiches affectées non forcées.
-    const all = await getUpsellArmStats({ ...filter, mature: false }, executor);
-    const recent = await getUpsellArmStats({ ...filter, mature: false, from: new Date(now.getTime() - config.starved_hours * HOUR_MS) }, executor);
-    const log = await upsellDecisionLogRepo.list(experiment.id, { limit: 2000 }, executor);
-    const assigned = await tx
-      .select({ assignedAt: upsellAssignment.assignedAt })
-      .from(upsellAssignment)
-      .where(and(eq(upsellAssignment.experimentId, experiment.id), eq(upsellAssignment.forced, false)));
-
-    const weightLines = log.flatMap((line) => {
-      const weightsBp = weightsOf(line);
-      return weightsBp ? [{ at: line.at, weightsBp }] : [];
-    });
-    const expected = expectedDrawnByArm(arms, weightLines, assigned.map((row) => row.assignedAt));
-
-    const armStats: ArmStats[] = arms.map((arm) => {
-      const counted = mature.find((row) => row.armId === arm.id);
-      return {
-        armId: arm.id,
-        key: arm.key,
-        isControl: arm.isControl,
-        status: arm.status,
-        baseWeightBp: arm.baseWeightBp,
-        weightBp: arm.weightBp,
-        n: counted?.assigned ?? 0,
-        orders: counted?.orders ?? 0,
-        amounts: amounts.find((row) => row.armId === arm.id)?.amounts ?? new Map<number, number>(),
-        drawn: all.find((row) => row.armId === arm.id)?.assigned ?? 0,
-        expectedDrawn: expected[arm.id] ?? 0,
-      };
-    });
-
-    let sinceWinner: DecideInput['sinceWinner'];
-    if (experiment.status === 'completed' && experiment.winnerArmId && experiment.endedAt) {
-      const since = await getUpsellArmStats({ ...filter, from: experiment.endedAt }, executor);
-      const winner = since.find((row) => row.armId === experiment.winnerArmId);
-      const control = since.find((row) => row.isControl);
-      if (winner && control && !winner.isControl) {
-        sinceWinner = { winner: { n: winner.assigned, orders: winner.orders }, control: { n: control.assigned, orders: control.orders } };
-      }
-    }
-
-    const lastHeavy = log.find((line) => line.kind === 'pause_arm' || line.kind === 'rollback');
-    return {
-      arms: armStats,
-      nTotal: armStats.reduce((sum, arm) => sum + arm.n, 0),
-      recentAssignments: {
-        total: recent.reduce((sum, row) => sum + row.assigned, 0),
-        byArm: Object.fromEntries(recent.map((row) => [row.armId, row.assigned])),
-      },
-      ...(sinceWinner ? { sinceWinner } : {}),
-      lastPauseOrRollbackAt: lastHeavy ? lastHeavy.at : null,
-      log,
-    };
-  });
-}
-
 function assertOk<T>(result: { ok: true; value: T } | { ok: false; code: string; details?: Record<string, unknown> }, step: string): T {
   if (result.ok) return result.value;
   throw new Error(`${step}: ${result.code}${result.details ? ` ${JSON.stringify(result.details)}` : ''}`);
@@ -227,7 +112,7 @@ async function applyActions(
   found: UpsellExperimentWithArms,
   input: DecideInput,
   out: DecideOutput,
-  readings: TickReadings,
+  readings: ExperimentReadings,
   deps: TickDeps,
 ): Promise<string[]> {
   const { experiment, arms } = found;
@@ -403,40 +288,21 @@ async function processExperiment(row: UpsellExperimentRow, now: Date, deps: Tick
   const config = UPSELL_STRATEGY_CONFIG_SCHEMAS[experiment.strategy].parse(experiment.strategyConfig);
   const settings = await upsellSettingsRepo.get();
 
-  let readings: TickReadings;
+  let readings: ExperimentReadings;
   const readStartedAt = deps.clock();
   try {
-    readings = await readExperiment(found, config, now);
+    readings = await readExperimentReadings(found, config, now, { statementTimeoutMs: UPSELL_TICK_STATEMENT_TIMEOUT_MS });
   } catch (error) {
     if (isTimeout(error)) logger.warn(UPSELL_LOG.tickTimeout, { experiment: experiment.id, step: 'stats', took_ms: deps.clock() - readStartedAt });
     throw error;
   }
 
-  const seed = tickSeed(experiment.id, now);
-  const input: DecideInput = {
-    experiment: {
-      id: experiment.id,
-      key: experiment.key,
-      status: experiment.status,
-      strategy: experiment.strategy,
-      config,
-      holdoutPct: experiment.holdoutPct,
-      autoSwitch: experiment.autoSwitch,
-      minDays: experiment.minDays,
-      minPerArm: experiment.minPerArm,
-      startedAt: experiment.startedAt,
-      winnerArmId: experiment.winnerArmId,
-      winnerAt: experiment.winnerArmId ? experiment.endedAt : null,
-    },
-    settings: { guardrailDropBp: settings?.guardrailDropBp ?? 150 },
-    arms: readings.arms,
+  const input = buildDecideInput(found, config, readings, {
     now,
-    rng: mulberry32(seed),
-    seed,
-    lastPauseOrRollbackAt: readings.lastPauseOrRollbackAt,
-    recentAssignments: readings.recentAssignments,
-    ...(readings.sinceWinner ? { sinceWinner: readings.sinceWinner } : {}),
-  };
+    startedAt: experiment.startedAt,
+    status: experiment.status,
+    guardrailDropBp: settings?.guardrailDropBp ?? UPSELL_DEFAULT_GUARDRAIL_DROP_BP,
+  });
   // Calcul pur : s'il lève, rien n'a encore été écrit.
   const out = deps.decide(input);
 

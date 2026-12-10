@@ -5,8 +5,9 @@
  *   - chaque action qui change ce que voient les clientes demande une confirmation et le droit publish ;
  *   - avant 7 jours et 400 fiches mûres par bras : chiffres affichés, aucun gagnant (BO-09) ;
  *   - « Annuler la bascule » en un clic, avec confirmation.
- * Et : les chiffres du moteur viennent de `decide`, appelé par la page côté
- * serveur (jamais recalculés dans le composant).
+ * Et : les chiffres du moteur viennent de `decide`, lu côté serveur par
+ * `experiment/readings.ts` (CO-34) — par la page au premier affichage, puis
+ * dans la réponse de la route de statistiques ; jamais recalculés ici.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -64,8 +65,12 @@ vi.mock('next/navigation', async () => ({
   },
 }));
 vi.mock('@/lib/auth/require-admin', () => ({ requireAdmin: async () => ({ adminId: 'adm_1', email: 'a@example.invalid' }) }));
+// La page lit ses droits par `canUpsell` (CO-33) : `requireUpsell` ne doit plus y être appelée.
+const guardCalls = vi.hoisted(() => ({ require: 0 }));
 vi.mock('@/lib/upsell/admin/guard', () => ({
+  canUpsell: async (action: string) => server.rights.includes(action),
   requireUpsell: async (action: string) => {
+    guardCalls.require += 1;
     if (!server.rights.includes(action)) throw new Error('forbidden');
     return { adminId: 'adm_1' };
   },
@@ -83,7 +88,10 @@ vi.mock('@/lib/upsell/db/repos/decision-log', () => ({ UPSELL_TICK_ACTOR: 'syste
 vi.mock('@/lib/upsell/db/repos/settings', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/upsell/db/repos/settings')>();
   const chain = { from: () => chain, where: () => Promise.resolve(server.assigned) };
-  return { ...original, requireUpsellDb: () => ({ select: () => chain }), upsellSettingsRepo: { ...original.upsellSettingsRepo, get: async () => server.settings } };
+  // La lecture commune (`experiment/readings.ts`) ouvre une transaction bornée par `statement_timeout`.
+  const tx = { select: () => chain, execute: async () => undefined };
+  const db = { ...tx, transaction: async <T,>(work: (executor: typeof tx) => Promise<T>): Promise<T> => work(tx) };
+  return { ...original, requireUpsellDb: () => db, upsellSettingsRepo: { ...original.upsellSettingsRepo, get: async () => server.settings } };
 });
 vi.mock('@/lib/upsell/stats/queries', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/upsell/stats/queries')>();
@@ -213,7 +221,7 @@ const engineArm = (over: Partial<ExperimentEngineArm> = {}): ExperimentEngineArm
   expectedLossPct: 1.6,
   meanMad: 39,
   gapMad: null,
-  gapInterval90Mad: null,
+  gapInterval95Mad: null,
   guardrail: 'not_judged',
   orderRateDropProbability: null,
   orderRateDeltaPoints: null,
@@ -239,8 +247,8 @@ const engine = (over: Partial<ExperimentEngineView> = {}): ExperimentEngineView 
   alerts: [],
   arms: {
     uar_temoin: engineArm({ matureLeads: 310, probBest: 0.07, guardrail: 'reference', meanMad: 38.6 }),
-    uar_a: engineArm({ matureLeads: 305, probBest: 0.71, meanMad: 41.2, gapMad: 2.6, gapInterval90Mad: [-0.4, 5.6] }),
-    uar_b: engineArm({ matureLeads: 298, probBest: 0.22, meanMad: 40.1, gapMad: 1.5, gapInterval90Mad: [-1.6, 4.6] }),
+    uar_a: engineArm({ matureLeads: 305, probBest: 0.71, meanMad: 41.2, gapMad: 2.6, gapInterval95Mad: [-0.4, 5.6] }),
+    uar_b: engineArm({ matureLeads: 298, probBest: 0.22, meanMad: 40.1, gapMad: 1.5, gapInterval95Mad: [-1.6, 4.6] }),
   },
   ...over,
 });
@@ -256,8 +264,8 @@ const engineReady = (over: Partial<ExperimentEngineView> = {}): ExperimentEngine
     readyArmId: 'uar_a',
     arms: {
       uar_temoin: engineArm({ matureLeads: 430, probBest: 0.01, guardrail: 'reference', meanMad: 38.6 }),
-      uar_a: engineArm({ matureLeads: 425, probBest: 0.96, expectedLossPct: 0.1, meanMad: 41.5, gapMad: 2.9, gapInterval90Mad: [0.3, 5.5], guardrail: 'ok', orderRateDropProbability: 0.2, orderRateDeltaPoints: -0.4 }),
-      uar_b: engineArm({ matureLeads: 420, probBest: 0.03, meanMad: 37.2, gapMad: -1.4, gapInterval90Mad: [-2.9, -0.1], guardrail: 'warning', orderRateDropProbability: 0.93, orderRateDeltaPoints: -2.2 }),
+      uar_a: engineArm({ matureLeads: 425, probBest: 0.96, expectedLossPct: 0.1, meanMad: 41.5, gapMad: 2.9, gapInterval95Mad: [0.3, 5.5], guardrail: 'ok', orderRateDropProbability: 0.2, orderRateDeltaPoints: -0.4 }),
+      uar_b: engineArm({ matureLeads: 420, probBest: 0.03, meanMad: 37.2, gapMad: -1.4, gapInterval95Mad: [-2.9, -0.1], guardrail: 'warning', orderRateDropProbability: 0.93, orderRateDeltaPoints: -2.2 }),
     },
     ...over,
   });
@@ -469,6 +477,45 @@ describe('ExperimentDetail — seuils atteints', () => {
     expect(screen.getByTestId('experiment-winner-refused')).toHaveTextContent(upsellText('upsell.experience.confirmer.gagnant_refus', { seuil: '1,5' }));
     fireEvent.click(screen.getByTestId('upsell-confirm-ok'));
     expect(api.act).not.toHaveBeenCalled();
+  });
+});
+
+// Décision CO-34 : le composant LIT le moteur rendu par la route de statistiques.
+describe('ExperimentDetail — moteur lu dans la réponse de la route de statistiques [CO-34]', () => {
+  it('la réponse porte `engine` : elle remplace le premier jeu passé par la page (écart et intervalle à 95 %)', async () => {
+    const ready = engineReady();
+    const fromRoute: ExperimentEngineView = {
+      ...ready,
+      arms: { ...ready.arms, uar_a: { ...(ready.arms.uar_a as ExperimentEngineArm), gapMad: 3.1, gapInterval95Mad: [0.2, 6.4] } },
+    };
+    api.stats.mockResolvedValue({ ...stats(), engine: fromRoute });
+    // La page n'a rien pu lire : sans la route, l'écran resterait « avant les seuils ».
+    await show({ engine: null });
+    expect(text(await screen.findByTestId('experiment-thresholds-met'))).not.toBe('');
+    expect(screen.queryByTestId('experiment-thresholds')).not.toBeInTheDocument();
+    await waitFor(() => expect(text(screen.getByTestId('experiment-arm-a'))).toContain('+3,10 MAD [+0,20 ; +6,40]'));
+  });
+
+  it('`engine: null` dans la réponse : le calcul a échoué côté serveur, le jeu de la page n\'est pas gardé', async () => {
+    api.stats.mockResolvedValue({ ...stats(), engine: null });
+    await show({ engine: engineReady() });
+    await waitFor(() => expect(screen.queryByTestId('experiment-thresholds-met')).not.toBeInTheDocument());
+    expect(screen.getByTestId('experiment-thresholds')).toBeInTheDocument();
+  });
+
+  it('réponse sans `engine` (forme d\'avant CO-34) : le jeu de la page reste affiché', async () => {
+    await show({ engine: engineReady() });
+    expect(await screen.findByTestId('experiment-thresholds-met')).toBeInTheDocument();
+    expect(text(screen.getByTestId('experiment-arm-a'))).toContain('+2,90 MAD [+0,30 ; +5,50]');
+  });
+
+  it('le composant n\'importe du serveur que des types : ni `decide`, ni tirage, ni lecture', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const source = readFileSync(resolve(__dirname, 'ExperimentDetail.tsx'), 'utf8');
+    expect(source).toMatch(/import type \{[^}]*\} from '@\/lib\/upsell\/experiment\/readings';/u);
+    expect(source).not.toMatch(/^import \{[^}]*\} from '@\/lib\/upsell\/experiment\//mu);
+    expect(source).not.toMatch(/posteriorMeanDraws|mulberry32|\bdecide\(/u);
   });
 });
 
@@ -922,7 +969,7 @@ describe('ExperimentsList', () => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('page /admin/upsell/experiments/[id] — le moteur (decide) calculé côté serveur', () => {
+describe('page /admin/upsell/experiments/[id] — le moteur (decide) lu côté serveur par la lecture commune', () => {
   const START = new Date('2026-12-01T08:00:00.000Z');
   const serverArm = (key: string, over: Record<string, unknown> = {}) => ({
     id: `uar_${key}`,
@@ -990,6 +1037,27 @@ describe('page /admin/upsell/experiments/[id] — le moteur (decide) calculé c�
 
   beforeEach(() => {
     Object.assign(server, { rights: ['read', 'write', 'publish', 'delete'], fail: false, settings: { guardrailDropBp: 150 } });
+    guardCalls.require = 0;
+  });
+
+  it('la page lit le moteur dans la lecture commune et ses droits par canUpsell : ni tirage rejoué, ni requireUpsell [CO-33, CO-34]', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const source = readFileSync(resolve(process.cwd(), 'src/app/admin/upsell/experiments/[id]/page.tsx'), 'utf8');
+    const code = source.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '');
+    expect(code).toContain("from '@/lib/upsell/experiment/readings'");
+    expect(code).not.toMatch(/posteriorMeanDraws|mulberry32|experiment\/decide|experiment\/thompson|requireUpsell/u);
+
+    seed([
+      { key: 'temoin', n: 150, orders: 60, duo: 0 },
+      { key: 'a', n: 148, orders: 58, duo: 9 },
+    ]);
+    server.rights = ['read'];
+    const props = await load(new Date(START.getTime() + 3.5 * DAY));
+    expect(props.engine).not.toBeNull();
+    expect(props.canPublish).toBe(false);
+    // Un rôle en lecture seule n'écrit aucun refus au journal : la garde qui journalise n'est pas appelée.
+    expect(guardCalls.require).toBe(0);
   });
 
   it('avant les seuils : chiffres du moteur présents, seuils non atteints, date au plus tôt, garde-fou non jugé', async () => {
@@ -1014,9 +1082,10 @@ describe('page /admin/upsell/experiments/[id] — le moteur (decide) calculé c�
     expect(view.arms.uar_temoin?.gapMad).toBeNull();
     const a = view.arms.uar_a as ExperimentEngineArm;
     expect(a.gapMad).toBeCloseTo((a.meanMad ?? 0) - (view.arms.uar_temoin?.meanMad ?? 0), 10);
-    const [low, high] = a.gapInterval90Mad as [number, number];
+    const [low, high] = a.gapInterval95Mad as [number, number];
     expect(low).toBeLessThan(a.gapMad as number);
     expect(high).toBeGreaterThan(a.gapMad as number);
+    expect(view.arms.uar_temoin?.gapInterval95Mad).toBeNull();
     expect(view.srm?.failing).toBe(false);
     expect(props.canPublish).toBe(true);
   });
@@ -1048,7 +1117,7 @@ describe('page /admin/upsell/experiments/[id] — le moteur (decide) calculé c�
     expect(view.arms.uar_a?.probBest).toBeGreaterThanOrEqual(0.95);
     expect(view.arms.uar_a?.guardrail).toBe('ok');
     expect(view.arms.uar_a?.orderRateDeltaPoints).toBeCloseTo(((1180 - 1170) / 3000) * 100, 10);
-    const [low] = view.arms.uar_a?.gapInterval90Mad as [number, number];
+    const [low] = view.arms.uar_a?.gapInterval95Mad as [number, number];
     expect(low).toBeGreaterThan(0);
   });
 

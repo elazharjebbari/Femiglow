@@ -347,3 +347,21 @@ export const upsellApi = {
     update: (body: SettingsPatch) => upsellApiCall<SettingsResult>('PATCH', '/settings', { body }),
   },
 } as const;
+
+// ─── Statistiques : ce que le moteur rend (décision CO-34) ───────────────────
+// Ajout en fin de fichier, sans rien renommer : `StatsResult` est complétée par fusion de
+// déclaration. Types seulement : rien du serveur n'entre dans le navigateur.
+
+/** Sortie de `decide` pour l'expérience entière : bras en tête, blocages, alertes, répartition. */
+export type StatsEngine = import('@/lib/upsell/experiment/readings').UpsellExperimentEngine;
+/** Par bras : probabilité d'être le meilleur, écart au témoin et son intervalle à 95 %, garde-fou. */
+export type StatsEngineArm = import('@/lib/upsell/experiment/readings').UpsellExperimentEngineArm;
+
+export interface StatsResult {
+  /**
+   * Chiffres du moteur, toujours sur l'expérience entière (les filtres de la requête ne s'y
+   * appliquent pas). `null` : brouillon, expérience jamais lancée, ou calcul en échec.
+   * Facultatif dans le type pour les réponses construites avant CO-34 ; la route le rend toujours.
+   */
+  engine?: StatsEngine | null;
+}

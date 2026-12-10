@@ -111,6 +111,12 @@ export interface DecideOutput {
     meanMad: Record<string, number>;
     /** Intervalle à 90 % du revenu par fiche du bras (pas de l'écart au témoin). */
     interval90Mad: Record<string, [number, number]>;
+    /**
+     * Intervalle à 95 % de l'ÉCART de revenu par fiche au témoin (bras − témoin),
+     * lu tirage par tirage sur les tirages de revenu ci-dessus (décision CO-34).
+     * Seulement pour les encadrés tirés avec le témoin ; aucun appel de plus au générateur.
+     */
+    gapInterval95Mad: Record<string, [number, number]>;
     /** Seulement pour les encadrés jugés (400 fiches mûres dans le bras et dans le témoin). */
     orderRateDropProb: Record<string, number>;
     srm: SrmResult | null;
@@ -130,6 +136,9 @@ const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 /** `arm_starved` : l'expérience doit avoir reçu plus de 100 fiches sur la fenêtre. */
 const STARVED_MIN_EXPERIMENT_LEADS = 100;
+
+/** Couverture de l'intervalle de l'écart au témoin affiché par l'admin (experience-pilotage.md §2). */
+const GAP_INTERVAL_COVERAGE = 0.95;
 
 const THOMPSON_DEFAULTS = { floor_bp: 1000, control_weight_bp: null, warmup_per_arm: 100, min_change_bp: 50 } as const;
 
@@ -218,6 +227,7 @@ function emptyOutput(input: DecideInput, daysElapsed: number): DecideOutput {
       expectedLossMad: {},
       meanMad: {},
       interval90Mad: {},
+      gapInterval95Mad: {},
       orderRateDropProb: {},
       srm: null,
       daysElapsed,
@@ -252,6 +262,14 @@ function revenueDiagnostics(
     out.diagnostics.meanMad[arm.armId] = means[index] ?? 0;
     out.diagnostics.interval90Mad[arm.armId] = drawsInterval(draws, index);
   });
+  // Écart au témoin : même tirage pour le bras et pour le témoin (colonne 0), puis les centiles 2,5 et 97,5.
+  if (set[0]?.isControl) {
+    set.forEach((arm, index) => {
+      if (index === 0) return;
+      const gaps = draws.map((row) => [(row[index] ?? 0) - (row[0] ?? 0)]);
+      out.diagnostics.gapInterval95Mad[arm.armId] = drawsInterval(gaps, 0, GAP_INTERVAL_COVERAGE);
+    });
+  }
   return { draws, means, probBest, loss };
 }
 

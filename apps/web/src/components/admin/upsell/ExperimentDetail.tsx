@@ -8,7 +8,9 @@
  *   - les comptes et K01 à K06 : `GET /api/admin/upsell/stats` ;
  *   - probabilité d'être le meilleur, écart au témoin et son intervalle, état
  *     du garde-fou, contrôle de répartition, seuils : le moteur (`decide`),
- *     calculé par la page côté serveur et reçu dans `engine`.
+ *     lu côté serveur par `experiment/readings.ts` (CO-34). La page en passe un
+ *     premier jeu dans `engine` ; chaque réponse de la route de statistiques
+ *     en porte un plus récent (`engine`), qui le remplace.
  * Ce composant ne recalcule aucun de ces chiffres : il les met en forme.
  *
  * Règles tenues ici :
@@ -28,6 +30,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { UpsellArmStatus, UpsellDevice, UpsellLocale, UpsellStrategy } from '@/lib/upsell/contracts';
+import type { UpsellEngineGuardrailState, UpsellExperimentEngine, UpsellExperimentEngineArm } from '@/lib/upsell/experiment/readings';
 
 import {
   isUpsellApiError,
@@ -58,53 +61,15 @@ import {
   UpsellConfirm,
 } from './UpsellTabs';
 
-// ─── Ce que la page (serveur) passe du moteur ────────────────────────────────
+// ─── Ce que le serveur rend du moteur ────────────────────────────────────────
+// Les formes sont celles de `experiment/readings.ts` (CO-34) : la page les passe au premier
+// affichage, `GET /api/admin/upsell/stats` les rend ensuite dans `engine`. Types seulement :
+// aucun code du serveur n'entre dans ce composant.
 
-export type ExperimentGuardrailState = 'reference' | 'not_judged' | 'ok' | 'warning' | 'breached';
-
+export type ExperimentGuardrailState = UpsellEngineGuardrailState;
 /** Chiffres du moteur pour un bras. Nul : non calculé (bras hors comparaison, pas de fiche mûre). */
-export interface ExperimentEngineArm {
-  /** Fiches mûres du bras (affectées depuis 60 minutes au moins). */
-  matureLeads: number;
-  probBest: number | null;
-  expectedLossMad: number | null;
-  /** Perte attendue en % du revenu par fiche du témoin. */
-  expectedLossPct: number | null;
-  meanMad: number | null;
-  /** Écart de revenu par fiche au témoin, en MAD, et son intervalle à 90 %. */
-  gapMad: number | null;
-  gapInterval90Mad: [number, number] | null;
-  guardrail: ExperimentGuardrailState;
-  orderRateDropProbability: number | null;
-  /** Taux de commande du bras moins celui du témoin, en points (fiches mûres). */
-  orderRateDeltaPoints: number | null;
-}
-
-export interface ExperimentEngineView {
-  generatedAt: string;
-  seed: number;
-  draws: number;
-  daysElapsed: number;
-  /** 7 jours pleins ET l'effectif minimum dans le plus petit bras comparé. */
-  thresholdsMet: boolean;
-  earliestDecisionAt: string | null;
-  smallestArmLeads: number;
-  blockers: string[];
-  leaderArmId: string | null;
-  /** Le bras qui remplit les conditions de bascule ; nul avant les seuils. */
-  readyArmId: string | null;
-  guardrailBlocksLeader: boolean;
-  guardrailDropBp: number;
-  guardrailMinPerArm: number;
-  probBestMin: number;
-  srm: {
-    failing: boolean;
-    pValue: number;
-    byArm: Array<{ armId: string; key: string; expectedPct: number; observedPct: number }>;
-  } | null;
-  alerts: Array<{ code: string; armId: string | null; value: number | null }>;
-  arms: Record<string, ExperimentEngineArm>;
-}
+export type ExperimentEngineArm = UpsellExperimentEngineArm;
+export type ExperimentEngineView = UpsellExperimentEngine;
 
 export interface ExperimentDetailProps {
   experimentId: string;
@@ -112,7 +77,7 @@ export interface ExperimentDetailProps {
   canPublish: boolean;
   /** Déclarer un gagnant malgré une répartition anormale (droit `delete`, superadmin par défaut). */
   canOverrideSrm: boolean;
-  /** Chiffres du moteur calculés par la page ; nul : brouillon, ou calcul indisponible. */
+  /** Chiffres du moteur lus par la page au premier affichage ; nul : brouillon, ou lecture indisponible. */
   engine: ExperimentEngineView | null;
   /** Horloge, pour les tests. */
   now?: () => Date;
@@ -196,8 +161,11 @@ function errorText(error: unknown, statusLabel: string, otherName?: string): str
 
 // ─── Composant ───────────────────────────────────────────────────────────────
 
-export function ExperimentDetail({ experimentId, canWrite, canPublish, canOverrideSrm, engine, now = () => new Date() }: ExperimentDetailProps) {
+export function ExperimentDetail({ experimentId, canWrite, canPublish, canOverrideSrm, engine: initialEngine, now = () => new Date() }: ExperimentDetailProps) {
   const router = useRouter();
+  // Moteur rendu par la route de statistiques ; `undefined` tant qu'aucune réponse n'en a porté.
+  const [liveEngine, setLiveEngine] = useState<ExperimentEngineView | null | undefined>(undefined);
+  const engine = liveEngine === undefined ? initialEngine : liveEngine;
   const [detail, setDetail] = useState<Async<ExperimentDetailData>>({ status: 'loading' });
   const [stats, setStats] = useState<Async<StatsResult>>({ status: 'loading' });
   const [settings, setSettings] = useState<SettingsResult | null>(null);
@@ -234,6 +202,8 @@ export function ExperimentDetail({ experimentId, canWrite, canPublish, canOverri
     try {
       const value = await upsellApi.stats({ experiment: experimentId, ...(locale ? { locale } : {}), ...(device ? { device } : {}) });
       setStats({ status: 'ready', value });
+      // Le moteur porte sur l'expérience entière, quelle que soit la découpe demandée.
+      if (value.engine !== undefined) setLiveEngine(value.engine);
     } catch {
       setStats({ status: 'error' });
     }
@@ -984,8 +954,8 @@ function ArmsTable({
 }
 
 function GapCell({ figures, verdictAllowed, srmFailing }: { figures: ExperimentEngineArm | undefined; verdictAllowed: boolean; srmFailing: boolean }) {
-  if (!figures || figures.gapMad === null || figures.gapInterval90Mad === null) return <span className="text-stone-400">{DASH}</span>;
-  const [low, high] = figures.gapInterval90Mad;
+  if (!figures || figures.gapMad === null || figures.gapInterval95Mad === null) return <span className="text-stone-400">{DASH}</span>;
+  const [low, high] = figures.gapInterval95Mad;
   const containsZero = low <= 0 && high >= 0;
   const text = `${formatUpsellSigned(figures.gapMad, 2)} ${upsellText('upsell.commun.devise')} [${formatUpsellSigned(low, 2)} ; ${formatUpsellSigned(high, 2)}]`;
   // Avant les seuils, ou répartition anormale : gris, sans couleur de verdict (P2).

@@ -14,6 +14,23 @@ vi.mock('@/lib/auth/require-admin', () => ({ getAdminSession: mocks.getAdminSess
 vi.mock('@/lib/legal/permissions', () => ({ getAdminRole: mocks.getAdminRole }));
 vi.mock('@/lib/admin-config/resolve', () => ({ getSection: mocks.getSection }));
 vi.mock('@/lib/logging/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+// CO-34 : la vraie lecture commune, avec une panne déclenchable pour le cas « calcul en échec ».
+const engineSwitch = vi.hoisted(() => ({ fail: false, calls: 0 }));
+vi.mock('@/lib/upsell/experiment/readings', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/upsell/experiment/readings')>();
+  return {
+    ...original,
+    loadExperimentEngine: async (...args: Parameters<typeof original.loadExperimentEngine>) => {
+      engineSwitch.calls += 1;
+      if (engineSwitch.fail) throw new Error('lecture du moteur impossible');
+      return original.loadExperimentEngine(...args);
+    },
+  };
+});
+
+import { logger } from '@/lib/logging/logger';
+import { UPSELL_LOG } from '@/lib/upsell/contracts';
+import { tickSeed, type UpsellExperimentEngine } from '@/lib/upsell/experiment/readings';
 
 import { GET } from './route';
 
@@ -93,6 +110,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  engineSwitch.fail = false;
+  engineSwitch.calls = 0;
 });
 
 interface StatsBody {
@@ -101,6 +120,7 @@ interface StatsBody {
   arms: Array<{ key: string; isControl: boolean; assigned: number; orders: number; ordersWithUpsell: number; revenueNetCents: number; takeRate: number | null }>;
   total: { assigned: number; orders: number; revenueNetCents: number };
   exclusions: { forced: number; immature: number };
+  engine: UpsellExperimentEngine | null;
 }
 
 describe('GET /stats', () => {
@@ -169,6 +189,79 @@ describe('GET /stats', () => {
     const response = await GET(req('GET', `${BASE}?experiment=uex_inconnue000000000001`));
     expect(response.status).toBe(404);
     expect(await errorCode(response)).toBe('upsell_not_found');
+    const audit = await bench.client.query<{ n: number }>('SELECT count(*)::int AS n FROM audit_events');
+    expect(audit.rows[0]?.n).toBe(0);
+  });
+});
+
+// Décision CO-34 : la route rend aussi la sortie de `decide`, lue comme la tâche planifiée.
+describe('GET /stats — moteur (decide) [CO-34]', () => {
+  it('par bras : probabilité, écart au témoin et intervalle à 95 % ; bras en tête, blocages, graine de l\'heure', async () => {
+    as('viewer');
+    const body = await read<StatsBody>(await GET(req('GET', `${BASE}?experiment=${EXPERIMENT}`)));
+    const engine = body.engine;
+    if (!engine) throw new Error('moteur attendu');
+
+    expect(engine.seed).toBe(tickSeed(EXPERIMENT, new Date(engine.generatedAt)));
+    expect(engine.draws).toBe(10_000);
+    expect(Object.keys(engine.arms).sort()).toEqual([ARM_A, CONTROL].sort());
+    // Fiches mûres, fiche forcée exclue : les comptes du moteur sont ceux du tableau.
+    expect(engine.arms[CONTROL]).toMatchObject({ matureLeads: 2, guardrail: 'reference', gapMad: null, gapInterval95Mad: null });
+    const a = engine.arms[ARM_A];
+    if (!a || a.gapMad === null || a.gapInterval95Mad === null) throw new Error('écart attendu pour le bras A');
+    expect(a.matureLeads).toBe(3);
+    expect(a.guardrail).toBe('not_judged');
+    expect(a.gapMad).toBeCloseTo((a.meanMad ?? 0) - (engine.arms[CONTROL]?.meanMad ?? 0), 10);
+    expect(a.gapInterval95Mad[0]).toBeLessThan(a.gapMad);
+    expect(a.gapInterval95Mad[1]).toBeGreaterThan(a.gapMad);
+    expect((a.probBest ?? 0) + (engine.arms[CONTROL]?.probBest ?? 0)).toBeCloseTo(1, 5);
+
+    // 3 jours, 5 fiches : rien ne peut basculer, et la route le dit comme `decide`.
+    expect([CONTROL, ARM_A]).toContain(engine.leaderArmId);
+    expect(engine.blockers).toEqual(expect.arrayContaining(['min_days', `min_per_arm:${CONTROL}`, `min_per_arm:${ARM_A}`, 'auto_switch_off']));
+    expect(engine.thresholdsMet).toBe(false);
+    expect(engine.readyArmId).toBeNull();
+    expect(engine.smallestArmLeads).toBe(2);
+    expect(engine.alerts).toEqual([]);
+    expect(engine.srm).toBeNull();
+  });
+
+  it('les filtres découpent les comptes, pas le moteur : il porte toujours sur l\'expérience entière', async () => {
+    as('viewer');
+    const whole = await read<StatsBody>(await GET(req('GET', `${BASE}?experiment=${EXPERIMENT}`)));
+    const arabic = await read<StatsBody>(await GET(req('GET', `${BASE}?experiment=${EXPERIMENT}&locale=ar&maturity=all`)));
+    expect(arabic.total).toMatchObject({ assigned: 1 });
+    expect(arabic.engine?.arms[ARM_A]?.matureLeads).toBe(3);
+    // Même heure, mêmes chiffres : même sortie (sauf au passage d'une heure pendant le test).
+    if (arabic.engine?.seed === whole.engine?.seed) expect(arabic.engine?.arms).toEqual(whole.engine?.arms);
+  });
+
+  it('calcul du moteur en échec : les comptes sont rendus, `engine` est nul, journal nommé', async () => {
+    as('viewer');
+    engineSwitch.fail = true;
+    const response = await GET(req('GET', `${BASE}?experiment=${EXPERIMENT}`));
+    expect(response.status).toBe(200);
+    const body = await read<StatsBody>(response);
+    expect(body.engine).toBeNull();
+    expect(body.total).toMatchObject({ assigned: 5, orders: 3 });
+    expect(logger.error).toHaveBeenCalledWith(UPSELL_LOG.adminStatsFailed, {
+      screen: 'stats_engine',
+      experiment_id: EXPERIMENT,
+      message: 'lecture du moteur impossible',
+    });
+  });
+
+  it('sans le droit read, ou expérience inconnue : le moteur n\'est pas lu ; la lecture n\'écrit rien', async () => {
+    as(null);
+    await GET(req('GET', `${BASE}?experiment=${EXPERIMENT}`));
+    as('viewer');
+    await GET(req('GET', `${BASE}?experiment=uex_inconnue000000000001`));
+    expect(engineSwitch.calls).toBe(0);
+
+    await GET(req('GET', `${BASE}?experiment=${EXPERIMENT}`));
+    expect(engineSwitch.calls).toBe(1);
+    const log = await bench.client.query<{ n: number }>('SELECT count(*)::int AS n FROM upsell_decision_log');
+    expect(log.rows[0]?.n).toBe(0);
     const audit = await bench.client.query<{ n: number }>('SELECT count(*)::int AS n FROM audit_events');
     expect(audit.rows[0]?.n).toBe(0);
   });
