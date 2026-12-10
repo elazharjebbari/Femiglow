@@ -24,7 +24,7 @@ import { logAuditEvent } from '@/lib/audit/log-event';
 import type { AdminSession } from '@/lib/auth/session';
 import { HttpError } from '@/lib/errors/http-error';
 import { requireSameOrigin } from '@/lib/legal/csrf';
-import { productVariants, products } from '@/lib/db/schema';
+import { media, productVariants, products } from '@/lib/db/schema';
 import { logger } from '@/lib/logging/logger';
 import { requireUpsell } from '@/lib/upsell/admin/guard';
 import {
@@ -34,11 +34,17 @@ import {
   UPSELL_ERROR_CODES,
   UPSELL_ERROR_HTTP_STATUS,
   UPSELL_LOG,
+  UPSELL_LOCALES,
   UPSELL_OFFER_STATUSES,
   UPSELL_OFFER_TYPES,
+  UPSELL_PLACEMENTS,
+  UPSELL_PRICE_CASES,
+  UPSELL_TEMPLATES,
+  upsellContentSchema,
   upsellEligibilitySchema,
   upsellKeySchema,
   upsellOfferLinesSchema,
+  upsellStyleSchema,
   type UpsellAdminErrorCode,
   type UpsellErrorCode,
   type UpsellExperimentStatus,
@@ -360,3 +366,69 @@ export const upsellSettingsPatchSchema = z
   .partial()
   .strict()
   .refine((patch) => Object.keys(patch).some((key) => key !== 'expectedUpdatedAt'), { message: 'Aucun champ à modifier.' });
+
+/** Vrai si l'image existe dans la médiathèque (table `media`, AR18). */
+export async function mediaExists(mediaId: string, executor: UpsellExecutor = requireUpsellDb()): Promise<boolean> {
+  const rows = await executor.select({ id: media.id }).from(media).where(eq(media.id, mediaId)).limit(1);
+  return rows.length > 0;
+}
+
+const presentationShape = {
+  offerId: upsellObjectId,
+  name: z.string().trim().min(1).max(80),
+  template: z.enum(UPSELL_TEMPLATES),
+  placement: z.enum(UPSELL_PLACEMENTS),
+  content: upsellContentSchema,
+  /** Un brouillon peut porter un style incomplet ; la publication contrôle (`D1-style`). */
+  style: upsellStyleSchema.partial().strict(),
+  mediaId: z.string().min(1).max(120).nullable(),
+};
+
+export const upsellPresentationCreateSchema = z
+  .object({
+    offerId: presentationShape.offerId,
+    name: presentationShape.name,
+    template: presentationShape.template,
+    placement: presentationShape.placement.optional(),
+    content: presentationShape.content.optional(),
+    style: presentationShape.style.optional(),
+    mediaId: presentationShape.mediaId.optional(),
+  })
+  .strict();
+
+/** Dupliquer en variante ; avec `asNewVersion`, version suivante d'une présentation publiée. */
+export const upsellPresentationDuplicateSchema = z
+  .object({
+    duplicateFrom: upsellObjectId,
+    asNewVersion: z.boolean().optional(),
+    name: presentationShape.name.optional(),
+    offerId: presentationShape.offerId.optional(),
+  })
+  .strict()
+  .refine((input) => input.asNewVersion !== true || (input.name === undefined && input.offerId === undefined), {
+    message: 'Une nouvelle version garde le nom et l\'offre de sa source.',
+  });
+
+export const upsellPresentationPatchSchema = z
+  .object({ ...presentationShape, status: z.literal('archived'), expectedUpdatedAt })
+  .partial()
+  .strict()
+  .refine((patch) => Object.keys(patch).some((key) => key !== 'expectedUpdatedAt'), { message: 'Aucun champ à modifier.' });
+
+export const upsellVersionedBodySchema = z.object({ expectedUpdatedAt: expectedUpdatedAt.optional() }).strict();
+
+/** Aperçu : une présentation rangée (`presentationId`), ou un contenu en cours de saisie (`template` requis). */
+export const upsellPreviewSchema = z
+  .object({
+    presentationId: upsellObjectId.optional(),
+    template: presentationShape.template.optional(),
+    content: presentationShape.content.optional(),
+    style: presentationShape.style.optional(),
+    offerId: upsellObjectId.optional(),
+    locale: z.enum(UPSELL_LOCALES).optional(),
+    priceCase: z.enum(UPSELL_PRICE_CASES).optional(),
+  })
+  .strict()
+  .refine((input) => input.presentationId !== undefined || input.template !== undefined, {
+    message: 'presentationId ou template requis.',
+  });
