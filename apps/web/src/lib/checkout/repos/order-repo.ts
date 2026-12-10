@@ -43,7 +43,12 @@ type OrderItemRow = typeof orderItems.$inferSelect;
 type RecentOrder = Pick<
   OrderRow,
   'id' | 'totalCents' | 'currency' | 'couponCode' | 'discountCents'
->;
+> & {
+  /** Montant d'upsell de la commande EXISTANTE (0 sans 2e kit). */
+  upsellCents: number;
+  /** Unités de la commande existante, toutes lignes. */
+  itemsCount: number;
+};
 
 import { DbUnavailableError } from './idempotency-repo';
 import { stockRepo, type StockSnapshot } from './stock-repo';
@@ -508,12 +513,20 @@ export const orderRepo = {
    * Commande récente du même numéro pour le même panier, ou `null`. Une cliente
    * qui repasse commande juste après la première la confirme une seconde fois :
    * elle ne doit pas créer une deuxième carte à traiter.
+   *
+   * L'empreinte se calcule sur les lignes PRINCIPALES seulement, des deux côtés
+   * (AR07, D15) : même numéro et même kit = même commande, avec ou sans 2e kit.
+   * La commande rendue dit ce qu'elle contient vraiment (`upsellCents`,
+   * `itemsCount`). Une ligne d'avant la migration vaut `main`.
    */
   async findRecentDuplicate(input: {
     phoneE164: string;
-    items: Array<{ sku: string; quantity: number }>;
+    items: Array<{ sku: string; quantity: number; kind?: 'main' | 'upsell' }>;
     since: Date;
   }): Promise<RecentOrder | null> {
+    const mainItems = input.items.filter((item) => !isUpsellLine(item));
+    // Sans ligne principale, rien à comparer : la commande répondra 400.
+    if (mainItems.length === 0) return null;
     const conn = requireDb();
     const recent = await conn
       .select({
@@ -522,6 +535,7 @@ export const orderRepo = {
         currency: orders.currency,
         couponCode: orders.couponCode,
         discountCents: orders.discountCents,
+        upsellCents: orders.upsellCents,
       })
       .from(orders)
       .innerJoin(chatLead, eq(orders.chatLeadId, chatLead.id))
@@ -530,19 +544,31 @@ export const orderRepo = {
       .limit(5);
     if (recent.length === 0) return null;
 
-    const bySku = await resolveVariantsBySku(conn, input.items.map((i) => i.sku));
+    const bySku = await resolveVariantsBySku(conn, mainItems.map((i) => i.sku));
     const wanted = basketKey(
-      input.items.map((i) => ({ sku: bySku.get(i.sku)?.sku ?? i.sku, quantity: i.quantity })),
+      mainItems.map((i) => ({ sku: bySku.get(i.sku)?.sku ?? i.sku, quantity: i.quantity })),
     );
     const lines = await conn
-      .select({ orderId: orderItems.orderId, sku: orderItems.sku, quantity: orderItems.quantity })
+      .select({
+        orderId: orderItems.orderId,
+        sku: orderItems.sku,
+        quantity: orderItems.quantity,
+        lineKind: orderItems.lineKind,
+      })
       .from(orderItems)
       .where(inArray(orderItems.orderId, recent.map((order) => order.id)));
-    return (
-      recent.find(
-        (order) => basketKey(lines.filter((line) => line.orderId === order.id)) === wanted,
-      ) ?? null
+    const found = recent.find(
+      (order) =>
+        basketKey(lines.filter((line) => line.orderId === order.id && line.lineKind !== 'upsell')) === wanted,
     );
+    if (!found) return null;
+    return {
+      ...found,
+      upsellCents: found.upsellCents ?? 0,
+      itemsCount: lines
+        .filter((line) => line.orderId === found.id)
+        .reduce((sum, line) => sum + (line.quantity ?? 0), 0),
+    };
   },
 
   async createOrder(input: CreateOrderInput): Promise<OrderRowOut> {
@@ -791,12 +817,25 @@ export const orderRepo = {
     // 2. Réserve le stock pour chaque variant (CAS). Rollback partiel
     //    si l'un échoue.
     //    Lignes principales d'abord, lignes d'upsell ensuite (AR10).
+    //    Une ligne principale qui manque : `stock_insufficient`, comme avant.
+    //    Une ligne d'upsell qui manque : tout est libéré, puis
+    //    `upsell_unavailable` (raison `stock`) — le 2e kit ne bloque jamais le
+    //    premier, que le navigateur recommande seul.
     const stockLines = [...variantMatches, ...upsellMatches];
     const reservations: StockSnapshot[] = [];
     try {
-      for (const v of stockLines) {
+      for (let i = 0; i < stockLines.length; i += 1) {
+        const v = stockLines[i]!;
         const snap = await stockRepo.reserve(v.variantId, v.quantity);
         if (!snap) {
+          if (i >= variantMatches.length) {
+            await logOrderUpsell('warn', 'unavailable', {
+              leadId: input.chatLeadId,
+              reason: 'stock',
+              offerId: upsellSummary?.offerId ?? null,
+            });
+            throw new UpsellUnavailableError('stock', computedTotal - upsellCents);
+          }
           throw new StockInsufficientError(v.variantId, v.sku, v.quantity);
         }
         reservations.push(snap);
