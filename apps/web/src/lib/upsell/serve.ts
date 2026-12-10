@@ -1,0 +1,362 @@
+/**
+ * Ce que la page sert (UPS-031) — `loadServedUpsell(placement, contexte)` :
+ * l'expérience servie sur l'emplacement, ses bras, les présentations publiées
+ * et les offres publiques, chaque ligne d'offre avec son devis signé.
+ *
+ * Règles :
+ *   - coupe-circuit d'abord (D16) : `CHECKOUT_UPSELL` puis
+ *     `upsell_settings.enabled`. Coupé : `null`, sans aucune autre lecture ;
+ *   - toute erreur, ou une base trop lente : `null` et un journal. La page se
+ *     rend comme aujourd'hui (R1) ;
+ *   - le prix vient toujours de l'offre en base ; rien d'autre que ce que
+ *     `upsellServedSchema` (strict) décrit ne part vers le navigateur : ni
+ *     poids, ni statut, ni secret ;
+ *   - rupture connue (stock épuisé et `sell_when_out` faux, stock.md §4) : la
+ *     présentation n'est pas servie, journal `upsell.hidden_stock` ;
+ *   - recette (AR21, décision ML-1 de mise-en-ligne.md) : service en marche et
+ *     aucune expérience servie, `?upsell=<clé de bras>` désigne un bras du
+ *     brouillon le plus récent de l'emplacement. Sans le paramètre : `null`.
+ *
+ * Le bras d'une fiche n'est pas décidé ici : il est tiré par `assignment.ts`
+ * à l'entrée de l'étape 2 (AR01).
+ */
+import { inArray } from 'drizzle-orm';
+
+import { stockRepo } from '@/lib/checkout/repos/stock-repo';
+import { media } from '@/lib/db/schema';
+import { logger } from '@/lib/logging/logger';
+
+import { isUpsellEnvOn, UPSELL_FORCE_OFF_VALUE } from './config';
+import {
+  UPSELL_LOG,
+  UPSELL_SERVE_LOG,
+  upsellArmKeySchema,
+  upsellEligibilitySchema,
+  upsellOfferLinesSchema,
+  upsellPresentationSchema,
+  upsellServedSchema,
+  type UpsellOfferLine,
+  type UpsellOfferPublic,
+  type UpsellPlacement,
+  type UpsellPresentation,
+  type UpsellServed,
+} from './contracts';
+import { upsellExperimentsRepo, type UpsellExperimentWithArms } from './db/repos/experiments';
+import { upsellOffersRepo } from './db/repos/offers';
+import { upsellPresentationsRepo } from './db/repos/presentations';
+import { requireUpsellDb, upsellSettingsRepo } from './db/repos/settings';
+import type { UpsellArmRow, UpsellOfferRow, UpsellPresentationRow } from './db/schema';
+import { checkUpsellEligibility, type UpsellStockState } from './eligibility';
+import { signUpsellQuote } from './offer-quote';
+
+/** Devise du tunnel : toutes les offres sont en dirhams (référentiel > prix). */
+export const UPSELL_DEFAULT_CURRENCY = 'MAD';
+
+/** Au-delà, la page n'attend plus : rien n'est servi. */
+export const UPSELL_SERVE_TIMEOUT_MS = 1500;
+
+export type UpsellServiceState = 'on' | 'env_off' | 'settings_off';
+
+/**
+ * Les deux interrupteurs, dans l'ordre (D16) : la variable d'abord, sans
+ * requête ; la base ensuite. Une panne de la base remonte à l'appelant.
+ */
+export async function readUpsellServiceState(): Promise<UpsellServiceState> {
+  if (!isUpsellEnvOn()) return 'env_off';
+  return (await upsellSettingsRepo.isEnabled()) ? 'on' : 'settings_off';
+}
+
+/**
+ * Valeur de `?upsell=` : `off`, une clé de bras, ou rien. Une valeur qui n'a
+ * pas la forme d'une clé de bras est ignorée.
+ */
+export function readForcedArmKey(raw: unknown): { off: boolean; key: string | null } {
+  if (typeof raw !== 'string') return { off: false, key: null };
+  const value = raw.trim().toLowerCase();
+  if (value === '') return { off: false, key: null };
+  if (value === UPSELL_FORCE_OFF_VALUE) return { off: true, key: null };
+  return { off: false, key: upsellArmKeySchema.safeParse(value).success ? value : null };
+}
+
+export interface ResolvedUpsellExperiment {
+  found: UpsellExperimentWithArms;
+  /** Vrai : brouillon de recette (ML-1), jamais servi sans `?upsell=<clé de bras>`. */
+  draft: boolean;
+}
+
+/**
+ * L'expérience de l'emplacement : celle qui est servie (AR05) ; à défaut, et
+ * seulement avec une clé de bras forcée, le brouillon le plus récent s'il porte
+ * ce bras (ML-1).
+ */
+export async function resolveUpsellExperiment(
+  placement: UpsellPlacement,
+  forcedArmKey: string | null,
+): Promise<ResolvedUpsellExperiment | null> {
+  const served = await upsellExperimentsRepo.getServed(placement);
+  if (served) return { found: served, draft: false };
+  if (forcedArmKey === null) return null;
+  const [latestDraft] = await upsellExperimentsRepo.list({ status: 'draft', placement });
+  if (!latestDraft) return null;
+  const draft = await upsellExperimentsRepo.getById(latestDraft.id);
+  if (!draft || !draft.arms.some((arm) => arm.key === forcedArmKey)) return null;
+  return { found: draft, draft: true };
+}
+
+/** Ce qu'un bras montre : sa présentation et son offre, et si elles peuvent être servies. */
+export interface UpsellArmMaterial {
+  arm: UpsellArmRow;
+  presentation: UpsellPresentationRow | null;
+  offer: UpsellOfferRow | null;
+  /** Lignes de l'offre, validées ; vide si l'offre est illisible. */
+  lines: UpsellOfferLine[];
+  /** Présentation publiée, offre active et lisible, bras non arrêté. Toujours faux pour le témoin. */
+  servable: boolean;
+}
+
+/** Présentation et offre de chaque bras, lues en base (le témoin n'en a pas). */
+export async function loadArmMaterials(arms: readonly UpsellArmRow[]): Promise<UpsellArmMaterial[]> {
+  const presentations = new Map<string, UpsellPresentationRow | null>();
+  const offers = new Map<string, UpsellOfferRow | null>();
+  const materials: UpsellArmMaterial[] = [];
+  for (const arm of arms) {
+    let presentation: UpsellPresentationRow | null = null;
+    let offer: UpsellOfferRow | null = null;
+    if (arm.presentationId !== null) {
+      if (!presentations.has(arm.presentationId)) {
+        presentations.set(arm.presentationId, await upsellPresentationsRepo.getById(arm.presentationId));
+      }
+      presentation = presentations.get(arm.presentationId) ?? null;
+    }
+    if (presentation) {
+      if (!offers.has(presentation.offerId)) offers.set(presentation.offerId, await upsellOffersRepo.getById(presentation.offerId));
+      offer = offers.get(presentation.offerId) ?? null;
+    }
+    const parsedLines = offer ? upsellOfferLinesSchema.safeParse(offer.lines) : null;
+    const lines = parsedLines?.success ? parsedLines.data : [];
+    materials.push({
+      arm,
+      presentation,
+      offer,
+      lines,
+      servable:
+        !arm.isControl &&
+        arm.status !== 'stopped' &&
+        presentation?.status === 'published' &&
+        offer?.status === 'active' &&
+        lines.length > 0,
+    });
+  }
+  return materials;
+}
+
+/** État du stock par SKU, avec la même lecture que l'indicateur de stock. SKU sans compteur : nul. */
+export async function readUpsellStock(skus: readonly string[]): Promise<Record<string, UpsellStockState | null>> {
+  const out: Record<string, UpsellStockState | null> = {};
+  for (const sku of new Set(skus)) {
+    const snapshot = await stockRepo.getBySku(sku);
+    out[sku] = snapshot ? { available: snapshot.available, reserved: snapshot.reserved, sellWhenOut: snapshot.sellWhenOut } : null;
+  }
+  return out;
+}
+
+/** Offre telle que le navigateur la reçoit : prix de la base, devis signé par ligne. */
+export function toPublicOffer(offer: UpsellOfferRow, lines: readonly UpsellOfferLine[], currency: string, nowMs: number): UpsellOfferPublic {
+  const eligibility = upsellEligibilitySchema.safeParse(offer.eligibility ?? {});
+  return {
+    offerId: offer.id,
+    key: offer.key,
+    type: offer.type,
+    crmLabel: offer.crmLabel,
+    currency,
+    maxPerOrder: offer.maxPerOrder,
+    mainSkus: eligibility.success ? eligibility.data.mainSkus : [],
+    lines: lines.map((line) => {
+      const quote = signUpsellQuote(
+        {
+          off: offer.id,
+          sku: line.sku,
+          unit: line.unitPriceCents,
+          unitc: line.unitPriceWithCodeCents,
+          qty: line.quantity,
+          cmp: line.compareAtSource === 'fixed' ? line.compareAtUnitPriceCents : null,
+          cur: currency,
+        },
+        nowMs,
+      );
+      const { priceQuote: _stored, ...rest } = line;
+      return quote === null ? rest : { ...rest, priceQuote: quote };
+    }),
+  };
+}
+
+export interface LoadServedUpsellContext {
+  /** Horloge de la page (expiration des devis). Défaut : maintenant. */
+  now?: Date;
+  /** Valeur brute de `?upsell=` (clé de bras, ou `off`). Ignorée quand le service est coupé. */
+  forcedArmKey?: string | null;
+  /** Lignes principales du panier que la page sert, pour le contrôle de stock. Défaut : une unité du SKU de l'offre. */
+  cartItems?: ReadonlyArray<{ sku: string; quantity: number }>;
+  /** Devise du panier. Défaut : MAD. */
+  currency?: string;
+}
+
+export interface LoadServedUpsellOptions {
+  /** Défaut : `UPSELL_SERVE_TIMEOUT_MS`. */
+  timeoutMs?: number;
+}
+
+async function readMedia(ids: readonly string[]): Promise<Map<string, { src: string; alt: string }>> {
+  const out = new Map<string, { src: string; alt: string }>();
+  if (ids.length === 0) return out;
+  const rows = await requireUpsellDb()
+    .select({ id: media.id, src: media.originalUrl, alt: media.alt, status: media.status, deletedAt: media.deletedAt })
+    .from(media)
+    .where(inArray(media.id, [...new Set(ids)]));
+  for (const row of rows) {
+    if (row.deletedAt === null && row.status === 'ready' && typeof row.src === 'string' && row.src !== '') {
+      out.set(row.id, { src: row.src, alt: row.alt ?? '' });
+    }
+  }
+  return out;
+}
+
+async function load(placement: UpsellPlacement, context: LoadServedUpsellContext): Promise<UpsellServed | null> {
+  if ((await readUpsellServiceState()) !== 'on') return null;
+
+  const forced = readForcedArmKey(context.forcedArmKey);
+  if (forced.off) return null;
+
+  const resolved = await resolveUpsellExperiment(placement, forced.key);
+  if (!resolved) return null;
+  const { experiment, arms } = resolved.found;
+  // Une clé qui ne désigne aucun bras de l'expérience n'est pas une recette.
+  const forcedArm = forced.key === null ? null : (arms.find((arm) => arm.key === forced.key) ?? null);
+
+  const materials = await loadArmMaterials(arms);
+  const currency = context.currency ?? UPSELL_DEFAULT_CURRENCY;
+  const nowMs = (context.now ?? new Date()).getTime();
+
+  // Rupture connue : l'offre n'est pas servie (stock.md §4).
+  const offerRows = new Map<string, { offer: UpsellOfferRow; lines: UpsellOfferLine[] }>();
+  for (const material of materials) {
+    if (material.servable && material.offer) offerRows.set(material.offer.id, { offer: material.offer, lines: material.lines });
+  }
+  const stock = await readUpsellStock([...offerRows.values()].flatMap(({ lines }) => lines.map((line) => line.sku)));
+  const hiddenByStock = new Set<string>();
+  for (const { offer, lines } of offerRows.values()) {
+    const cartItems =
+      context.cartItems ?? lines.map((line) => ({ sku: line.sku, quantity: offer.type === 'extra_unit' ? 1 : 0 }));
+    // Seul le stock est jugé ici : langue, appareil, code et ville le sont à l'affectation et à l'affichage.
+    const verdict = checkUpsellEligibility(
+      { type: offer.type, lines, eligibility: {} },
+      { locale: 'fr', device: null, promoCodeApplied: false, cartItems, stock },
+    );
+    if (!verdict.eligible && verdict.reason === 'stock') {
+      hiddenByStock.add(offer.id);
+      logger.info(UPSELL_LOG.hiddenStock, { experimentId: experiment.id, offerId: offer.id, placement });
+    }
+  }
+
+  const mediaIds = materials.flatMap((m) => (m.servable && m.presentation?.mediaId ? [m.presentation.mediaId] : []));
+  const mediaById = await readMedia(mediaIds);
+
+  const presentations = new Map<string, UpsellPresentation>();
+  const offers = new Map<string, UpsellOfferPublic>();
+  for (const material of materials) {
+    const { arm, presentation, offer } = material;
+    if (arm.isControl || !presentation || presentations.has(presentation.id)) continue;
+    if (!material.servable || !offer) {
+      logger.info(UPSELL_SERVE_LOG.presentationSkipped, {
+        experimentId: experiment.id,
+        armId: arm.id,
+        presentationId: presentation.id,
+        reason: arm.status === 'stopped' ? 'arm_stopped' : presentation.status !== 'published' ? 'not_published' : 'offer_unavailable',
+      });
+      continue;
+    }
+    if (hiddenByStock.has(offer.id)) continue;
+    const parsed = upsellPresentationSchema.safeParse({
+      presentationId: presentation.id,
+      offerId: offer.id,
+      template: presentation.template,
+      placement: presentation.placement,
+      content: presentation.content,
+      style: presentation.style,
+      media: presentation.mediaId ? (mediaById.get(presentation.mediaId) ?? null) : null,
+    });
+    if (!parsed.success) {
+      logger.warn(UPSELL_SERVE_LOG.presentationSkipped, {
+        experimentId: experiment.id,
+        armId: arm.id,
+        presentationId: presentation.id,
+        reason: 'invalid_shape',
+      });
+      continue;
+    }
+    presentations.set(presentation.id, parsed.data);
+    if (!offers.has(offer.id)) offers.set(offer.id, toPublicOffer(offer, material.lines, currency, nowMs));
+  }
+
+  // Recette sur un brouillon : le bras demandé doit pouvoir être montré (ML-1).
+  if (resolved.draft && forcedArm && !forcedArm.isControl && !(forcedArm.presentationId && presentations.has(forcedArm.presentationId))) {
+    return null;
+  }
+  // Plus rien à montrer : le formulaire d'aujourd'hui.
+  if (presentations.size === 0) return null;
+
+  const served = upsellServedSchema.safeParse({
+    experimentId: experiment.id,
+    experimentKey: experiment.key,
+    placement,
+    forcedArmKey: forcedArm ? forcedArm.key : null,
+    arms: arms.map((arm) => ({
+      armId: arm.id,
+      key: arm.key,
+      isControl: arm.isControl,
+      presentationId: arm.presentationId !== null && presentations.has(arm.presentationId) ? arm.presentationId : null,
+    })),
+    presentations: [...presentations.values()],
+    offers: [...offers.values()],
+  });
+  if (!served.success) {
+    logger.error(UPSELL_SERVE_LOG.failed, { placement, experimentId: experiment.id, step: 'shape', issues: served.error.issues.length });
+    return null;
+  }
+  return served.data;
+}
+
+/**
+ * Ce que la page passe au formulaire, ou `null` (coupé, rien à servir, erreur,
+ * base trop lente). Ne lève jamais.
+ */
+export async function loadServedUpsell(
+  placement: UpsellPlacement,
+  context: LoadServedUpsellContext = {},
+  options: LoadServedUpsellOptions = {},
+): Promise<UpsellServed | null> {
+  const timeoutMs = options.timeoutMs ?? UPSELL_SERVE_TIMEOUT_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timedOut = Symbol('timeout');
+    const work = load(placement, context);
+    // Si le délai gagne, la lecture en cours ne doit pas devenir un rejet non attrapé.
+    work.catch(() => undefined);
+    const result = await Promise.race([
+      work,
+      new Promise<typeof timedOut>((resolve) => {
+        timer = setTimeout(() => resolve(timedOut), timeoutMs);
+      }),
+    ]);
+    if (result === timedOut) {
+      logger.warn(UPSELL_SERVE_LOG.failed, { placement, step: 'timeout', timeout_ms: timeoutMs });
+      return null;
+    }
+    return result;
+  } catch (error) {
+    logger.error(UPSELL_SERVE_LOG.failed, { placement, step: 'load', error: error instanceof Error ? error.message : String(error) });
+    return null;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}

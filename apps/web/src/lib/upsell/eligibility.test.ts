@@ -54,18 +54,27 @@ describe('checkUpsellEligibility — conditions de l\'offre', () => {
     expect(checkUpsellEligibility(offre(vide), fiche({ locale: 'en', device: null, citySlug: null }))).toEqual(OUI);
   });
 
-  it('l\'offre du jeu d\'exemple est servie en français et en arabe, pas en anglais', () => {
+  it('l\'offre du jeu d\'exemple est servie en français, en arabe, et en anglais (CO-14 : en vaut fr)', () => {
     const exemple = loadUpsellExamples().upsell_offer;
     const o: UpsellEligibilityOffer = { type: exemple.type, lines: exemple.lines, eligibility: exemple.eligibility };
     expect(checkUpsellEligibility(o, fiche({ locale: 'fr' }))).toEqual(OUI);
     expect(checkUpsellEligibility(o, fiche({ locale: 'ar' }))).toEqual(OUI);
-    expect(checkUpsellEligibility(o, fiche({ locale: 'en' }))).toEqual(non('locale'));
+    expect(checkUpsellEligibility(o, fiche({ locale: 'en' }))).toEqual(OUI);
   });
 
   it('langue', () => {
     const o = offre({ locales: ['ar'] });
     expect(checkUpsellEligibility(o, fiche({ locale: 'ar' }))).toEqual(OUI);
     expect(checkUpsellEligibility(o, fiche({ locale: 'fr' }))).toEqual(non('locale'));
+  });
+
+  it('langue : une fiche en anglais suit la condition du français (CO-14)', () => {
+    expect(checkUpsellEligibility(offre({ locales: ['fr'] }), fiche({ locale: 'en' }))).toEqual(OUI);
+    expect(checkUpsellEligibility(offre({ locales: ['en'] }), fiche({ locale: 'en' }))).toEqual(OUI);
+    // Offre réservée à l'arabe : l'anglais est refusé, comme le français.
+    expect(checkUpsellEligibility(offre({ locales: ['ar'] }), fiche({ locale: 'en' }))).toEqual(non('locale'));
+    // L'inverse n'est pas vrai : une offre réservée à l'anglais n'est pas servie en français.
+    expect(checkUpsellEligibility(offre({ locales: ['en'] }), fiche({ locale: 'fr' }))).toEqual(non('locale'));
   });
 
   it('appareil ; appareil inconnu refusé seulement si l\'offre pose la condition', () => {

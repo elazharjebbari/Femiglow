@@ -797,3 +797,60 @@ export const UPSELL_ADMIN_GUARD_LOG = {
   rbacUnreadable: 'upsell.admin.rbac_unreadable',
 } as const;
 export type UpsellAdminGuardLogName = (typeof UPSELL_ADMIN_GUARD_LOG)[keyof typeof UPSELL_ADMIN_GUARD_LOG];
+
+/**
+ * Ajout du lot 2 (décision CO-08, UPS-031) : ce que la page passe au formulaire
+ * — l'expérience servie sur l'emplacement, ses bras, les présentations
+ * publiées et les offres publiques (lignes avec devis signé). Écrit par
+ * `serve.ts` (`loadServedUpsell`), lu par `use-upsell.ts`.
+ *
+ * Aucun poids, aucun statut, aucun secret : le bras d'une fiche n'est pas ici,
+ * il est tiré par le serveur et reçu en réponse de `PATCH …/upsell` (AR01).
+ */
+export const upsellServedArmSchema = z
+  .object({
+    armId: z.string().min(8).max(60),
+    key: upsellArmKeySchema,
+    isControl: z.boolean(),
+    /** Nul pour le témoin, et pour un bras dont la présentation n'est pas servie. */
+    presentationId: z.string().min(8).max(60).nullable(),
+  })
+  .strict();
+export type UpsellServedArm = z.infer<typeof upsellServedArmSchema>;
+
+export const upsellServedSchema = z
+  .object({
+    experimentId: z.string().min(8).max(60),
+    experimentKey: upsellKeySchema,
+    placement: z.enum(UPSELL_PLACEMENTS),
+    /**
+     * Recette (AR21) : clé de bras de `?upsell=<clé de bras>`, reconnue par le
+     * serveur ; nul hors recette. Le formulaire la renvoie dans `forcedArmKey`.
+     */
+    forcedArmKey: upsellArmKeySchema.nullable(),
+    arms: z.array(upsellServedArmSchema).min(1).max(20),
+    presentations: z.array(upsellPresentationSchema).max(20),
+    offers: z.array(upsellOfferPublicSchema).max(20),
+  })
+  .strict();
+export interface UpsellServed {
+  experimentId: string;
+  experimentKey: string;
+  placement: UpsellPlacement;
+  forcedArmKey: string | null;
+  arms: UpsellServedArm[];
+  presentations: UpsellPresentation[];
+  offers: UpsellOfferPublic[];
+}
+
+/**
+ * Ajout du lot 2 (UPS-031) : journaux du chargement par la page (`serve.ts`).
+ * `upsell.hidden_stock` (plus haut) reste le journal d'une rupture connue.
+ */
+export const UPSELL_SERVE_LOG = {
+  /** Erreur ou base trop lente : rien n'est servi, la page se rend comme aujourd'hui. */
+  failed: 'upsell.serve.failed',
+  /** Une présentation n'est pas servie (non publiée, offre non active, forme illisible). */
+  presentationSkipped: 'upsell.serve.presentation_skipped',
+} as const;
+export type UpsellServeLogName = (typeof UPSELL_SERVE_LOG)[keyof typeof UPSELL_SERVE_LOG];

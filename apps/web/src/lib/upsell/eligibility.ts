@@ -95,7 +95,13 @@ function evaluate(offer: UpsellEligibilityOffer, context: UpsellEligibilityConte
     return refuse('offer_lines');
   }
 
-  if (rules.locales.length > 0 && !rules.locales.includes(context.locale)) return refuse('locale');
+  // CO-14 : une fiche affichée en anglais lit les textes français (périmètre v1,
+  // comme à l'envoi de la commande) ; pour la condition de langue, `en` vaut `fr`.
+  if (rules.locales.length > 0) {
+    const localeOk =
+      rules.locales.includes(context.locale) || (context.locale === 'en' && rules.locales.includes('fr'));
+    if (!localeOk) return refuse('locale');
+  }
 
   if (rules.devices.length > 0 && (context.device === null || !rules.devices.includes(context.device))) {
     return refuse('device');

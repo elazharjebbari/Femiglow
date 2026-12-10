@@ -1,0 +1,282 @@
+// @vitest-environment node
+/**
+ * Ce que la page sert (UPS-031), sur un vrai PostgreSQL en mémoire : coupé,
+ * pas d'expérience, expérience servie, rupture connue, offre archivée, recette
+ * sur un brouillon (ML-1), erreur et base lente.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { productStock } from '@/lib/db/schema';
+import { logger } from '@/lib/logging/logger';
+import { loadUpsellExamples } from '@/lib/upsell/__fixtures__';
+import { createUpsellTestDb, type UpsellTestDb } from '@/test/upsell/pglite';
+
+const envSwitch = vi.hoisted(() => ({ on: true }));
+vi.mock('./config', async (original) => ({
+  ...(await original<typeof import('./config')>()),
+  isUpsellEnvOn: () => envSwitch.on,
+}));
+
+import { UPSELL_LOG, UPSELL_SERVE_LOG, upsellServedSchema } from './contracts';
+import { verifyUpsellQuote } from './offer-quote';
+import { loadServedUpsell, readForcedArmKey } from './serve';
+
+let bench: UpsellTestDb;
+
+const examples = loadUpsellExamples();
+const OFFER = examples.upsell_offer;
+const EXPERIMENT = examples.upsell_experiment.id;
+const SKU = 'FEMI-KIT-100';
+const VARIANT = 'pvar_0c01jxc1yn4kjp3b';
+const NOW = new Date('2026-12-14T10:00:00.000Z');
+const SECRET = 'secret-de-test-pour-le-devis-upsell-0123456789';
+
+const exec = (sql: string, params: unknown[] = []) => bench.client.query(sql, params);
+
+async function seed(options: { experimentStatus?: 'running' | 'draft' | 'paused' } = {}): Promise<void> {
+  const status = options.experimentStatus ?? 'running';
+  await exec(`UPDATE upsell_settings SET enabled = true WHERE id = 'default'`);
+  await exec(
+    `INSERT INTO upsell_offer (id, key, name, type, status, lines, eligibility, crm_label) VALUES ($1, $2, $3, $4, 'active', $5::jsonb, $6::jsonb, $7)`,
+    [OFFER.id, OFFER.key, OFFER.name, OFFER.type, JSON.stringify(OFFER.lines), JSON.stringify(OFFER.eligibility), OFFER.crm_label],
+  );
+  for (const p of examples.upsell_presentation) {
+    await exec(
+      `INSERT INTO upsell_presentation (id, offer_id, name, template, status, version, content, style) VALUES ($1, $2, $3, $4, 'published', 1, $5::jsonb, $6::jsonb)`,
+      [p.id, p.offer_id, p.name, p.template, JSON.stringify(p.content), JSON.stringify(p.style)],
+    );
+  }
+  await exec(
+    `INSERT INTO upsell_experiment (id, key, name, status, started_at) VALUES ($1, 'duo-lancement', 'Lancement', $2, $3)`,
+    [EXPERIMENT, status, status === 'draft' ? null : NOW.toISOString()],
+  );
+  for (const arm of examples.upsell_arm) {
+    await exec(
+      `INSERT INTO upsell_arm (id, experiment_id, key, label, is_control, presentation_id, base_weight_bp, weight_bp) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [arm.id, arm.experiment_id, arm.key, arm.label, arm.is_control, arm.presentation_id, arm.base_weight_bp, arm.weight_bp],
+    );
+  }
+  await exec(`INSERT INTO product_stock (variant_id, sku, available, reserved, threshold_low, sell_when_out) VALUES ($1, $2, 500, 0, 5, true)`, [
+    VARIANT,
+    SKU,
+  ]);
+}
+
+beforeAll(async () => {
+  bench = await createUpsellTestDb({ bind: true, extraTables: [productStock] });
+});
+
+afterAll(async () => {
+  await bench.close();
+});
+
+beforeEach(async () => {
+  envSwitch.on = true;
+  process.env.PRICE_QUOTE_SECRET = SECRET;
+  await bench.client.exec(
+    `TRUNCATE upsell_decision_log, upsell_assignment, upsell_arm, upsell_experiment, upsell_presentation, upsell_offer, product_stock, media CASCADE`,
+  );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete process.env.PRICE_QUOTE_SECRET;
+});
+
+describe('loadServedUpsell — coupe-circuit', () => {
+  it('CHECKOUT_UPSELL coupé : null, aucune requête', async () => {
+    await seed();
+    envSwitch.on = false;
+    const query = vi.spyOn(bench.client, 'query');
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a' })).toBeNull();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('interrupteur de l\'admin coupé : null après la seule lecture du réglage', async () => {
+    await seed();
+    await exec(`UPDATE upsell_settings SET enabled = false WHERE id = 'default'`);
+    const query = vi.spyOn(bench.client, 'query');
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a' })).toBeNull();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(String(query.mock.calls[0]?.[0])).toContain('upsell_settings');
+  });
+});
+
+describe('loadServedUpsell — expérience servie', () => {
+  it('rend l\'expérience, ses bras, les présentations publiées et l\'offre, au prix de la base', async () => {
+    await seed();
+    const served = await loadServedUpsell('step2_inline', { now: NOW });
+    expect(served).not.toBeNull();
+    expect(upsellServedSchema.safeParse(served).success).toBe(true);
+    expect(served?.experimentId).toBe(EXPERIMENT);
+    expect(served?.experimentKey).toBe('duo-lancement');
+    expect(served?.forcedArmKey).toBeNull();
+    expect(served?.arms.map((arm) => [arm.key, arm.isControl, arm.presentationId])).toEqual([
+      ['temoin', true, null],
+      ['a', false, 'upr_cartecasea0000000001'],
+      ['b', false, 'upr_cartephotob000000001'],
+      ['c', false, 'upr_cartecasec0000000001'],
+    ]);
+    expect(served?.presentations.map((p) => p.presentationId).sort()).toEqual(
+      ['upr_cartecasea0000000001', 'upr_cartecasec0000000001', 'upr_cartephotob000000001'].sort(),
+    );
+    expect(served?.offers).toHaveLength(1);
+    const [offer] = served?.offers ?? [];
+    expect(offer).toMatchObject({ offerId: OFFER.id, key: 'duo-maman', crmLabel: 'Kit duo', currency: 'MAD', type: 'extra_unit' });
+    const [line] = offer?.lines ?? [];
+    expect(line).toMatchObject({ sku: SKU, quantity: 1, unitPriceCents: 9900, unitPriceWithCodeCents: 5900 });
+  });
+
+  it('le prix servi suit l\'offre en base, et le devis signé porte les deux prix', async () => {
+    await seed();
+    const lines = [{ ...OFFER.lines[0], unitPriceCents: 10900, unitPriceWithCodeCents: 6900 }];
+    await exec(`UPDATE upsell_offer SET lines = $1::jsonb WHERE id = $2`, [JSON.stringify(lines), OFFER.id]);
+    const served = await loadServedUpsell('step2_inline', { now: NOW });
+    const line = served?.offers[0]?.lines[0];
+    expect(line?.unitPriceCents).toBe(10900);
+    expect(line?.unitPriceWithCodeCents).toBe(6900);
+    const quote = verifyUpsellQuote(line?.priceQuote, { sku: SKU, currency: 'MAD' }, NOW.getTime() + 1000);
+    expect(quote).toMatchObject({ off: OFFER.id, unit: 10900, unitc: 6900, qty: 1 });
+  });
+
+  it('aucun secret ni donnée interne dans ce qui part au navigateur', async () => {
+    await seed();
+    const served = await loadServedUpsell('step2_inline', { now: NOW });
+    const text = JSON.stringify(served);
+    expect(text).not.toContain(SECRET);
+    for (const forbidden of ['weightBp', 'weight_bp', 'baseWeightBp', 'holdout', 'strategy', 'createdBy', 'eligibility', '"status"']) {
+      expect(text).not.toContain(forbidden);
+    }
+  });
+
+  it('sans secret de devis : servi quand même, lignes sans priceQuote', async () => {
+    await seed();
+    delete process.env.PRICE_QUOTE_SECRET;
+    const served = await loadServedUpsell('step2_inline', { now: NOW });
+    expect(served?.offers[0]?.lines[0]?.priceQuote).toBeUndefined();
+    expect(served?.offers[0]?.lines[0]?.unitPriceCents).toBe(9900);
+  });
+
+  it('expérience completed encore servie (AR05) : gagnant et témoin', async () => {
+    await seed();
+    await exec(`UPDATE upsell_experiment SET status = 'completed', ended_at = $1, winner_arm_id = 'uar_brasa000000000000001' WHERE id = $2`, [
+      NOW.toISOString(),
+      EXPERIMENT,
+    ]);
+    await exec(`UPDATE upsell_arm SET status = 'winner', weight_bp = 9000 WHERE key = 'a'`);
+    await exec(`UPDATE upsell_arm SET weight_bp = 1000 WHERE key = 'temoin'`);
+    await exec(`UPDATE upsell_arm SET status = 'stopped', weight_bp = 0 WHERE key IN ('b', 'c')`);
+    const served = await loadServedUpsell('step2_inline', { now: NOW });
+    expect(served?.presentations.map((p) => p.presentationId)).toEqual(['upr_cartecasea0000000001']);
+    expect(served?.arms.find((arm) => arm.key === 'b')?.presentationId).toBeNull();
+  });
+
+  it('expérience en pause, ou aucune expérience : null', async () => {
+    await seed({ experimentStatus: 'paused' });
+    expect(await loadServedUpsell('step2_inline', { now: NOW })).toBeNull();
+    await exec(`DELETE FROM upsell_arm`);
+    await exec(`DELETE FROM upsell_experiment`);
+    expect(await loadServedUpsell('step2_inline', { now: NOW })).toBeNull();
+  });
+
+  it('une présentation dont l\'offre est archivée n\'est pas servie', async () => {
+    await seed();
+    await exec(
+      `INSERT INTO upsell_offer (id, key, name, type, status, lines, eligibility, crm_label) VALUES ('uof_archivee000000000001', 'duo-ancienne', 'Ancienne', 'extra_unit', 'archived', $1::jsonb, '{}'::jsonb, 'Kit duo')`,
+      [JSON.stringify(OFFER.lines)],
+    );
+    await exec(`UPDATE upsell_presentation SET offer_id = 'uof_archivee000000000001' WHERE id = 'upr_cartephotob000000001'`);
+    const info = vi.spyOn(logger, 'info');
+    const served = await loadServedUpsell('step2_inline', { now: NOW });
+    expect(served?.presentations.map((p) => p.presentationId).sort()).toEqual(['upr_cartecasea0000000001', 'upr_cartecasec0000000001']);
+    expect(served?.arms.find((arm) => arm.key === 'b')?.presentationId).toBeNull();
+    expect(served?.offers.map((o) => o.offerId)).toEqual([OFFER.id]);
+    expect(info).toHaveBeenCalledWith(UPSELL_SERVE_LOG.presentationSkipped, expect.objectContaining({ reason: 'offer_unavailable' }));
+  });
+});
+
+describe('loadServedUpsell — rupture connue', () => {
+  it('stock épuisé et sell_when_out faux : rien n\'est servi, journal upsell.hidden_stock', async () => {
+    await seed();
+    await exec(`UPDATE product_stock SET available = 1, sell_when_out = false`);
+    const info = vi.spyOn(logger, 'info');
+    expect(await loadServedUpsell('step2_inline', { now: NOW })).toBeNull();
+    expect(info).toHaveBeenCalledWith(UPSELL_LOG.hiddenStock, expect.objectContaining({ offerId: OFFER.id, experimentId: EXPERIMENT }));
+  });
+
+  it('deux unités vendables et sell_when_out faux : servi ; stock à zéro mais sell_when_out vrai : servi', async () => {
+    await seed();
+    await exec(`UPDATE product_stock SET available = 2, sell_when_out = false`);
+    expect(await loadServedUpsell('step2_inline', { now: NOW })).not.toBeNull();
+    await exec(`UPDATE product_stock SET available = 0, sell_when_out = true`);
+    expect(await loadServedUpsell('step2_inline', { now: NOW })).not.toBeNull();
+  });
+
+  it('variante sans compteur de stock : non servie', async () => {
+    await seed();
+    await exec(`DELETE FROM product_stock`);
+    expect(await loadServedUpsell('step2_inline', { now: NOW })).toBeNull();
+  });
+});
+
+describe('loadServedUpsell — recette sur un brouillon (AR21, ML-1)', () => {
+  it('aucune expérience servie : sans ?upsell, null ; avec ?upsell=<clé>, le brouillon le plus récent', async () => {
+    await seed({ experimentStatus: 'draft' });
+    expect(await loadServedUpsell('step2_inline', { now: NOW })).toBeNull();
+    const served = await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a' });
+    expect(served?.experimentId).toBe(EXPERIMENT);
+    expect(served?.forcedArmKey).toBe('a');
+    expect(served?.presentations.length).toBe(3);
+  });
+
+  it('clé inconnue du brouillon, ou ?upsell=off : null', async () => {
+    await seed({ experimentStatus: 'draft' });
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'z' })).toBeNull();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'off' })).toBeNull();
+  });
+
+  it('brouillon dont la présentation du bras n\'est pas publiée : null', async () => {
+    await seed({ experimentStatus: 'draft' });
+    await exec(`UPDATE upsell_presentation SET status = 'draft' WHERE id = 'upr_cartecasea0000000001'`);
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a' })).toBeNull();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'c' })).not.toBeNull();
+  });
+
+  it('expérience servie : ?upsell=<clé> est repris dans forcedArmKey, ?upsell=off ne sert rien', async () => {
+    await seed();
+    expect((await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: ' B ' }))?.forcedArmKey).toBe('b');
+    expect((await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'inconnu' }))?.forcedArmKey).toBeNull();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'off' })).toBeNull();
+  });
+
+  it('readForcedArmKey : off, clé, valeur illisible', () => {
+    expect(readForcedArmKey('off')).toEqual({ off: true, key: null });
+    expect(readForcedArmKey('Temoin')).toEqual({ off: false, key: 'temoin' });
+    expect(readForcedArmKey('a b')).toEqual({ off: false, key: null });
+    expect(readForcedArmKey(undefined)).toEqual({ off: false, key: null });
+  });
+});
+
+describe('loadServedUpsell — erreurs', () => {
+  it('exception de la base : null et journal upsell.serve.failed', async () => {
+    await seed();
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    vi.spyOn(bench.client, 'query').mockRejectedValue(new Error('base en panne'));
+    expect(await loadServedUpsell('step2_inline', { now: NOW })).toBeNull();
+    expect(error).toHaveBeenCalledWith(UPSELL_SERVE_LOG.failed, expect.objectContaining({ step: 'load' }));
+  });
+
+  it('base lente : null après le délai, journal upsell.serve.failed (timeout)', async () => {
+    await seed();
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const real = bench.client.query.bind(bench.client);
+    vi.spyOn(bench.client, 'query').mockImplementation(async (...args: Parameters<typeof real>) => {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      return real(...args);
+    });
+    expect(await loadServedUpsell('step2_inline', { now: NOW }, { timeoutMs: 20 })).toBeNull();
+    expect(warn).toHaveBeenCalledWith(UPSELL_SERVE_LOG.failed, expect.objectContaining({ step: 'timeout' }));
+    // Laisse finir la lecture abandonnée avant le test suivant.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  });
+});
