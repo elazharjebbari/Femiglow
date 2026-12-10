@@ -58,7 +58,7 @@ Coché et décoché : même hauteur partout.
 | `gabarits.md` §6 | « · » entre le libellé et le prix de `ligne_discrete` | §2.6 : la ponctuation vient des textes | aucun signe dans le code : un espace |
 | `composants.md` §5 | props sans devise ; `viewRef: Ref` | le gabarit écrit lui-même le prix de référence | prop `priceFormat` ; `viewRef` en fonction de rappel |
 | `accessibilite.md` §2 | sous-texte dans le libellé et en `aria-describedby` | il serait lu deux fois | sous-texte caché du nom, lu une fois comme description |
-| `gabarits.md` §5 | `bascule_duo` : écart de 6 px dans la ligne de prix | « +99 MAD 199 MAD » dépasse de 2 px | 4 px |
+| `prototypes/cliente.html` | `bascule_duo` : écart de 6 px dans la ligne de prix | « +99 MAD 199 MAD » dépasse de 2 px | 4 px |
 
 ## 6. Fichiers touchés hors des listes
 
