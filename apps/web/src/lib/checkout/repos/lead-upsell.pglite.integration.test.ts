@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { productStock } from '@/lib/db/schema';
 import { logger } from '@/lib/logging/logger';
 import { loadUpsellExamples } from '@/lib/upsell/__fixtures__';
+import { signUpsellForceToken } from '@/lib/upsell/force-token';
 import { allocate } from '@/lib/upsell/experiment/allocate';
 import { createUpsellTestDb, type UpsellTestDb } from '@/test/upsell/pglite';
 
@@ -304,12 +305,15 @@ describe('route PATCH …/upsell sur la base — coche et décoche (D14)', () =>
 
   it('assign par la route, puis offre archivée après la coche : la ligne quitte le panier', async () => {
     await seed();
-    const assigned = await patch({ action: 'assign', locale: 'fr', device: 'mobile', forcedArmKey: 'a' });
+    // Le bras se force par un lien de recette signé (revue I3) : clé de bras + jeton.
+    process.env.PRICE_QUOTE_SECRET = 'secret-de-test-pour-les-liens-de-recette-0123';
+    const recipe = { forcedArmKey: 'a', forcedArmToken: signUpsellForceToken({ experimentId: EXPERIMENT, armKey: 'a' }) ?? '' };
+    const assigned = await patch({ action: 'assign', locale: 'fr', device: 'mobile', ...recipe });
     expect(assigned.body).toMatchObject({ applied: true, armId: ARM_A, isControl: false, selected: false, cartTotalCents: 19900 });
     await state(true);
     expect((await leadRow()).cart_snapshot?.items).toHaveLength(2);
     // Retour sur la fiche : la réponse du tirage reprend la coche.
-    expect((await patch({ action: 'assign', locale: 'fr', device: 'mobile', forcedArmKey: 'a' })).body).toMatchObject({
+    expect((await patch({ action: 'assign', locale: 'fr', device: 'mobile', ...recipe })).body).toMatchObject({
       selected: true,
       upsellCents: 9900,
       cartTotalCents: 29800,
