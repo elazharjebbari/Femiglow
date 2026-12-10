@@ -11,6 +11,10 @@
 #                                           à l'ancienne version en cas d'échec
 #   bash bin/deployer-upsell.sh annuler     remet la version précédente (.next-prev) ; la base ne bouge pas
 #
+# À la bascule (et au retour arrière), les fichiers statiques de la version quittée sont recopiés
+# dans la version servie, sans écrasement : une cliente en cours de formulaire sur l'ancien code
+# ne reçoit pas de 404 sur un morceau chargé à la demande (revue B1).
+#
 # Ordre : verifier → preparer → migrer → (bin/compiler-mac.sh) → installer.
 #
 # Ce que le script ne fait jamais : allumer le service (upsell_settings.enabled reste à false,
@@ -181,6 +185,15 @@ code_http() { # adresse [délai] — 000 si aucune réponse
 # Page lue EN ENTIER avant la recherche : avec « set -o pipefail », un « curl | grep -q »
 # échoue quand grep s'arrête au premier résultat — faux négatif constaté le 11/11/2026.
 page() { curl -s -m 30 "$1" || true; }
+# [revue B1] Fichiers statiques d'une version recopiés dans une autre, SANS écrasement. Une cliente
+# qui a ouvert /kit avant une bascule charge encore, à l'étape 2, des morceaux à la demande de
+# l'ancienne version (noms à empreinte) : ils doivent rester servis après la bascule, sinon 404
+# et commande perdue. Un fichier déjà présent à l'arrivée n'est jamais remplacé.
+garder_statiques() { # dossier-source dossier-arrivée (deux dossiers de compilation)
+  [ -d "$1/static" ] || return 0
+  mkdir -p "$2/static"
+  rsync -a --ignore-existing "$1/static/" "$2/static/"
+}
 exiger_source() {
   [ "$(git rev-parse HEAD)" = "$COMMIT" ] \
     || refus "la source du serveur est à $(git rev-parse --short HEAD), le commit attendu est ${COMMIT:0:8}. Lancer « preparer »."
@@ -326,6 +339,8 @@ if [ "$MODE" = annuler ]; then
   cd apps/web
   test -s .next-prev/BUILD_ID || refus "aucune version précédente (.next-prev)."
   log "en ligne : $(cat .next/BUILD_ID) ; retour à : $(cat .next-prev/BUILD_ID)"
+  # Les clientes arrivées sur la version retirée gardent ses fichiers statiques (revue B1).
+  garder_statiques .next .next-prev || log "ATTENTION : fichiers statiques de la version retirée non recopiés"
   rm -rf .next-failed; mv .next .next-failed; mv .next-prev .next
   rm -rf .next/cache/fetch-cache
   systemctl restart femiglow || log "redémarrage : code $?"
@@ -425,6 +440,16 @@ if [ "$OK" != 1 ]; then
 fi
 
 log "essai réussi : bascule"
+# Revue B1 : les fichiers statiques de la version en ligne restent servis par la nouvelle (copie
+# sans écrasement, après l'essai : l'essai a porté sur la compilation telle qu'envoyée). En cas
+# d'échec de la copie : aucune bascule. L'ancienne version reste entière dans .next-prev pour « annuler ».
+AVANT_COPIE=$(find .next-build/static -type f | wc -l)
+if ! garder_statiques .next .next-build; then
+  log "ECHEC : fichiers statiques de la version en ligne non recopiés ; aucune bascule, le site n'a pas changé"
+  rm -rf .next-build; exit 4
+fi
+chown -R --reference=.next .next-build/static
+log "fichiers statiques : $AVANT_COPIE dans la compilation, $(find .next-build/static -type f | wc -l) après reprise de ceux de la version en ligne"
 rm -rf .next-prev
 mv .next .next-prev
 if ! mv .next-build .next; then
@@ -449,6 +474,7 @@ for _ in $(seq 1 30); do
   fi
 done
 log "ECHEC après bascule : retour à la version précédente"
+garder_statiques .next .next-prev || log "ATTENTION : fichiers statiques de la version retirée non recopiés"
 rm -rf .next-failed; mv .next .next-failed; mv .next-prev .next
 systemctl restart femiglow || log "redémarrage : code $?"
 sleep 5

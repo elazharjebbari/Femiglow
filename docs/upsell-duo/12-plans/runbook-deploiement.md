@@ -110,7 +110,7 @@ bash bin/deployer-upsell.sh installer
 | 4.3 | Contrôles sur le serveur | Source = commit attendu ; migration jouée, aucune en attente ; `upsell_settings.enabled = f` ; compilation reçue = compilation envoyée ; port 8019 libre | « REFUS » (code 3). Le script n'allume ni ne coupe le service : s'il est allumé, il refuse |
 | 4.4 | **Essai sur le port 8019**, le site en ligne n'est pas touché | 200 sur `/api/health`, `/kit`, `/ar/kit`, `/`, `/legal/cgv`, `/sitemap.xml`, `/admin/login`, `/api/checkout/stock/<variante>`, la recherche de ville, un fichier `/_next/static/chunks/…` ; `/kit` contient la ligne livraison et le devis signé | « ESSAI EN ECHEC : aucune bascule » (code 4). Le site n'a pas changé |
 | 4.5 | Contrôle propre à l'upsell, sur 8019 | `/admin/upsell` redirige vers la connexion ; `/kit` et `/ar/kit` ne contiennent **pas** `data-testid="wizard-upsell"` (service coupé) ; le fichier qui porte l'encadré est servi ; l'interrupteur vaut toujours `f` | Aucune bascule |
-| 4.6 | Bascule : `.next` → `.next-prev`, `.next-build` → `.next`, redémarrage | — | — |
+| 4.6 | Bascule : les fichiers statiques de la version en ligne sont d'abord recopiés dans `.next-build/static`, **sans écrasement** (revue B1 : une cliente en cours de formulaire sur l'ancien code charge encore ses morceaux à la demande, sans 404) ; puis `.next` → `.next-prev` (entier, pour `annuler`), `.next-build` → `.next`, redémarrage | Ligne « fichiers statiques : N dans la compilation, M après reprise… », M ≥ N | Copie en échec : aucune bascule (code 4), le site n'a pas changé |
 | 4.7 | **Retour automatique** | Dans les 30 secondes, sur 8011 : `/kit` et `/ar/kit` répondent 200, `/kit` porte la ligne livraison et aucun encadré | Le script remet `.next-prev`, garde la version fautive dans `.next-failed` et redémarre ; code de retour 5 |
 | 4.8 | Dernière ligne | « OK : … en ligne » puis `upsell_settings.enabled = f` et « FIN » | Interrupteur autre que `f` : « ETAT INATTENDU » (code 6), à constater |
 
@@ -151,7 +151,7 @@ Trois autres garde-fous couvrent le même cas : une branche upsell qui ne contie
 bash bin/deployer-upsell.sh annuler
 ```
 
-Remet `.next-prev` en ligne et redémarre ; la version retirée est gardée dans `.next-failed`. Attendu : `/kit` et `/ar/kit` répondent 200 dans les 30 secondes, sinon code 5. La base reste telle quelle : les tables `upsell_*` et les six colonnes ne gênent pas l'ancien code. On n'efface rien, on ne joue aucune migration inverse. La source du serveur reste sur la branche de l'upsell (comme après `preparer`) ; la branche et le commit d'avant sont dans `/root/deploy-upsell.avant`.
+Remet `.next-prev` en ligne et redémarre ; la version retirée est gardée dans `.next-failed`, et ses fichiers statiques sont recopiés sans écrasement dans la version remise (les clientes arrivées sur la version retirée gardent leurs morceaux ; revue B1). Attendu : `/kit` et `/ar/kit` répondent 200 dans les 30 secondes, sinon code 5. La base reste telle quelle : les tables `upsell_*` et les six colonnes ne gênent pas l'ancien code. On n'efface rien, on ne joue aucune migration inverse. La source du serveur reste sur la branche de l'upsell (comme après `preparer`) ; la branche et le commit d'avant sont dans `/root/deploy-upsell.avant`.
 
 Il n'y a qu'un cran de retour : une seconde installation remplace `.next-prev`. Avant de relancer `installer` après un `annuler`, comprendre pourquoi la première a été retirée.
 
@@ -172,7 +172,8 @@ Codes de retour : 1 mode inconnu · 2 refus sur le Mac · 3 refus sur le serveur
 ## 9. Non vérifié
 
 - `bin/deployer-upsell.sh` est écrit (UPS-056) et **n'a jamais tourné** : ni contre le serveur, ni en local. Contrôlé par `bash -n` (partie Mac et partie serveur), par relecture contre `deployer-stock.sh` et `deployer-accuse.sh`, et par l'essai de quelques fragments isolés. `shellcheck` n'est pas installé sur le Mac. Le premier `verifier` est donc aussi le premier essai réel du script : le lire ligne à ligne.
-- Présents sur le serveur, supposés d'après les deux modèles ou non vus du tout : `flock`, `sha256sum`, `pg_restore`, `ss`, `df --output`, bash 4.4 ou plus, `node` dans le chemin de root, l'utilisateur `nodeapp`, le service `femiglow`.
+- La reprise des fichiers statiques (revue B1) utilise `rsync -a --ignore-existing` sur le serveur ; la fonction a été essayée sur le Mac dans un dossier temporaire (`apps/web/scripts/__tests__/deployer-upsell.test.ts`), pas sur le serveur. Les fichiers statiques s'accumulent d'une installation à l'autre (quelques Mo par version) : rien ne les purge. Déployer reste à faire à l'heure creuse.
+- Présents sur le serveur, supposés d'après les deux modèles ou non vus du tout : `rsync`, `flock`, `sha256sum`, `pg_restore`, `ss`, `df --output`, bash 4.4 ou plus, `node` dans le chemin de root, l'utilisateur `nodeapp`, le service `femiglow`.
 - Le code de la redirection de `/admin/upsell` sans session (302, 303, 307 ou 308 acceptés) n'a pas été observé.
 - Une migration de la voix déjà jouée en base alors que ni la source servie ni la branche ne portent son fichier ne serait pas vue par le garde-fou de renumérotation.
 - Version de PostgreSQL en production, taille de `orders` et de `chat_lead`, espace disque : non lus.
