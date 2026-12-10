@@ -32,6 +32,21 @@ function composeAddress(line1: string | null, line2: string | null): string | un
   return `${a}, ${b}`;
 }
 
+/**
+ * Mention d'upsell de la note d'abandon : `upsell:coché +59 MAD` (ou +99 sans
+ * code promo — le montant est celui écrit sur la fiche à la coche). Nul quand
+ * la case n'est pas cochée ou que l'état de la fiche est illisible.
+ */
+function upsellAbandonNote(
+  state: ChatLeadRow['upsellState'] | undefined,
+  currency: string,
+): string | null {
+  if (!state || state.selected !== true) return null;
+  const cents = state.upsellCents;
+  if (typeof cents !== 'number' || !Number.isFinite(cents) || cents <= 0) return null;
+  return `upsell:coché +${Math.round(cents) / 100} ${currency}`;
+}
+
 export interface CartAbandonWebhookResult {
   status: DispatchToAllChannelsResult['status'];
   attempts: number;
@@ -60,11 +75,13 @@ export async function dispatchCartAbandonWebhook(
       : items.length > 1
         ? items.map((i) => i.name).join(' + ')
         : undefined;
+  // AR08 — SKU dédoublonnés, comme dans `order.created` : le kit et le 2e kit
+  // portent le même SKU, qui ne doit apparaître qu'une fois sur la carte.
   const productSku =
     items.length === 1
       ? items[0]?.sku
       : items.length > 1
-        ? items.map((i) => i.sku).join(', ')
+        ? [...new Set(items.map((i) => i.sku))].join(', ')
         : undefined;
   const quantity = Math.max(1, items.reduce((acc, it) => acc + (it.quantity ?? 0), 0));
   // Le panier persisté porte le total AVANT remise ; un code promo appliqué
@@ -94,6 +111,11 @@ export async function dispatchCartAbandonWebhook(
         : `promo:${couponCode}`,
     );
   }
+  // Upsell « 2e kit » (D14) — la cliente avait coché puis est partie. « coché »
+  // dit à l'équipe d'appel que c'est une intention, pas une commande. Toujours
+  // en dernier ; rien n'est ajouté pour une fiche sans 2e kit.
+  const upsellNote = upsellAbandonNote(lead.upsellState, currency);
+  if (upsellNote) noteParts.push(upsellNote);
 
   const result = await dispatchToAllChannels({
     source: 'cart-abandon',

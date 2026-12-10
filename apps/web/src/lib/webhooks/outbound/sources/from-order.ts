@@ -29,6 +29,11 @@ export interface OrderWebhookContext {
     name: string;
     quantity: number;
     variantKey?: string | null;
+    /**
+     * Nature de la ligne écrite en base (`order_items.line_kind`). Absente ou
+     * `main` : ligne principale. Sert à garder `product_variant` (AR08).
+     */
+    lineKind?: 'main' | 'upsell' | null;
   }>;
   /** Lead wizard (chat_lead row) — sert pour les coordonnées + adresse. */
   lead: Pick<
@@ -53,6 +58,12 @@ export interface OrderWebhookContext {
   paymentMethod?: string;
   /** IP client si disponible. */
   ip?: string | null;
+  /**
+   * Upsell « 2e kit » (D13) — contexte interne, PAS la charge utile : clé de
+   * l'offre et montant réellement facturé pour les lignes d'upsell
+   * (`orders.upsell_cents`). Absent ou nul : la note est celle d'aujourd'hui.
+   */
+  upsell?: { offerKey: string; cents: number } | null;
 }
 
 const COUNTRY_LABEL: Record<string, string> = {
@@ -141,7 +152,17 @@ export async function dispatchOrderWebhook(
 
   const productNames = joinUnique(ctx.items.map((i) => i.name));
   const productSkus = joinUnique(ctx.items.map((i) => i.sku), ', ');
-  const productVariant = ctx.items.length === 1 ? ctx.items[0]?.variantKey ?? undefined : undefined;
+  // AR08 — une seule ligne principale, les autres étant des lignes d'upsell :
+  // `product_variant` reste celui de la ligne principale (sinon le champ
+  // disparaîtrait de la carte dès que la cliente prend le 2e kit).
+  const mainItems = ctx.items.filter((i) => i.lineKind !== 'upsell');
+  const variantItem =
+    ctx.items.length === 1
+      ? ctx.items[0]
+      : mainItems.length === 1 && mainItems.length < ctx.items.length
+        ? mainItems[0]
+        : undefined;
+  const productVariant = variantItem?.variantKey ?? undefined;
   const quantity = ctx.items.reduce((acc, it) => acc + (it.quantity ?? 0), 0);
   const totalPrice = Math.round(ctx.order.totalCents) / 100;
   // Promo — la carte CRM/Trello doit montrer le NET *et* d'où vient l'écart
@@ -165,6 +186,14 @@ export async function dispatchOrderWebhook(
         ? `promo:${couponCode} -${discountAmount} ${currencyLabel}`
         : `promo:${couponCode}`,
     );
+  }
+  // Upsell « 2e kit » (D13) — même canal que `promo:` : la note arrive sur la
+  // carte sans toucher au schéma strict. Toujours en dernier.
+  const upsellKey = ctx.upsell?.offerKey?.trim();
+  const upsellCents = ctx.upsell?.cents;
+  if (upsellKey && typeof upsellCents === 'number' && Number.isFinite(upsellCents) && upsellCents >= 0) {
+    const currencyLabel = (ctx.order.currency || 'MAD').toUpperCase();
+    noteParts.push(`upsell:${upsellKey} +${Math.round(upsellCents) / 100} ${currencyLabel}`);
   }
 
   const countryCode = (ctx.lead.shippingCountry ?? 'MA').toUpperCase();

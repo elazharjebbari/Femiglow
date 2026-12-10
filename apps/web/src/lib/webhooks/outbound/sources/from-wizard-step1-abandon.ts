@@ -13,6 +13,21 @@ export interface LeadStep1AbandonWebhookResult {
   lastError?: string;
 }
 
+/**
+ * Mention d'upsell de la note d'abandon : `upsell:coché +59 MAD` (ou +99 sans
+ * code promo — le montant est celui écrit sur la fiche à la coche). Nul quand
+ * la case n'est pas cochée ou que l'état de la fiche est illisible.
+ */
+function upsellAbandonNote(
+  state: ChatLeadRow['upsellState'] | undefined,
+  currency: string,
+): string | null {
+  if (!state || state.selected !== true) return null;
+  const cents = state.upsellCents;
+  if (typeof cents !== 'number' || !Number.isFinite(cents) || cents <= 0) return null;
+  return `upsell:coché +${Math.round(cents) / 100} ${currency}`;
+}
+
 export async function dispatchLeadStep1AbandonWebhook(
   lead: ChatLeadRow,
 ): Promise<LeadStep1AbandonWebhookResult> {
@@ -20,6 +35,14 @@ export async function dispatchLeadStep1AbandonWebhook(
   if (!phone.ok) {
     return { status: 'skipped', attempts: 0, lastError: `invalid-phone:${phone.reason}` };
   }
+
+  const currency = (lead.cartCurrency ?? lead.cartSnapshot?.currency ?? 'MAD').toUpperCase();
+  // D14 — quantité lue dans le panier de la fiche (réécrit à chaque coche du
+  // 2e kit), même formule que `cart.abandoned`. Sans panier : 1, comme avant.
+  const quantity = Math.max(
+    1,
+    (lead.cartSnapshot?.items ?? []).reduce((acc, it) => acc + (it.quantity ?? 0), 0),
+  );
 
   const result = await dispatchToAllChannels({
     source: 'lead-step1-abandon',
@@ -36,9 +59,15 @@ export async function dispatchLeadStep1AbandonWebhook(
       // Déjà saisies à l'étape 2, sans l'avoir terminée.
       address: lead.shippingAddressLine1?.trim() || undefined,
       city: lead.shippingCity ?? undefined,
-      currency: (lead.cartCurrency ?? lead.cartSnapshot?.currency ?? 'MAD').toUpperCase(),
-      quantity: 1,
-      note: ['step1-abandoned', googleAdsWebhookNote(lead), lead.formId ? `form:${lead.formId}` : null]
+      currency,
+      quantity,
+      note: [
+        'step1-abandoned',
+        googleAdsWebhookNote(lead),
+        lead.formId ? `form:${lead.formId}` : null,
+        // Upsell « 2e kit » (D14) — toujours en dernier ; rien sans 2e kit coché.
+        upsellAbandonNote(lead.upsellState, currency),
+      ]
         .filter(Boolean)
         .join(' | '),
     },
