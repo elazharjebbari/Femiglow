@@ -245,4 +245,13 @@ export const dictionaryAr: WizardDictionary = {
     notifyErrorUnexpected: 'خطأ غير متوقع.',
     unavailable: 'المخزون غير متاح.',
   },
+  upsell: {
+    announceAdded: 'أُضيف الكيت الثاني.',
+    announceRemoved: 'أُزيل الكيت الثاني.',
+    announcePriceChanged: 'تم تحديث سعر الكيت الثاني.',
+    // Le duel « كيتان » porte le nombre : `kits` n'est pas repris (textes.csv).
+    thankYouContent: (_kits, total) => `كيتان · ${total} + التوصيل`,
+    thankYouUnavailable: 'كيت واحد. الكيت الثاني لم يعد متوفرًا.',
+    recapDuoLine: (price) => `منها الكيت الثاني ${price}`,
+  },
 };

@@ -244,4 +244,12 @@ export const dictionaryFr: WizardDictionary = {
     notifyErrorUnexpected: 'Erreur inattendue.',
     unavailable: 'Stock indisponible.',
   },
+  upsell: {
+    announceAdded: '2e kit ajouté.',
+    announceRemoved: '2e kit retiré.',
+    announcePriceChanged: 'Prix du 2e kit mis à jour.',
+    thankYouContent: (kits, total) => `${kits} kits · ${total} + livraison`,
+    thankYouUnavailable: "1 kit. Le 2e n'était plus disponible.",
+    recapDuoLine: (price) => `dont 2e kit ${price}`,
+  },
 };
