@@ -89,7 +89,7 @@ En développement, une compilation à la demande peut dépasser les deux délais
 |---|---|---|
 | `src/components/checkout/upsell/upsell.css`, `templates/CarteCase.test.tsx` | UPS-054 | Fondu simple, demandé par le chef d'orchestre après lecture d'une capture |
 | `src/components/admin/upsell/PhonePreview.tsx`, `PhonePreview.styles.test.ts` (créé) | UPS-055 | Défaut d'intégration vu dans le navigateur : l'aperçu perdait ses styles et annonçait 95 px |
-| `docs/upsell-duo/12-plans/captures/` (48 fichiers) | UPS-054, UPS-055 | Demandé par la consigne |
+| `docs/upsell-duo/12-plans/captures/` (47 fichiers) | UPS-054, UPS-055 | Demandé par la consigne |
 
 ## 7. Noms ajoutés
 
