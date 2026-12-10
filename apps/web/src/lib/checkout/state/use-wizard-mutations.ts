@@ -67,6 +67,7 @@ import type { EmitOptions } from '@/lib/tracking/client';
 import {
   composeLiveCart,
   readUpsellOrderRef,
+  recordUpsellOrderResult,
   signalUpsellLineRefused,
   UpsellServedContext,
 } from '@/lib/upsell/client';
@@ -687,6 +688,14 @@ export function useAddressMutation(): {
           res = await wizardClient.createOrder(buildOrderInput(null));
         }
         setOrderId(res.orderId);
+        // Upsell (CO-27) — ce que le serveur a compté, pour le remerciement.
+        // Seulement quand la page sert l'upsell : sinon rien n'est gardé.
+        if (upsellServed) {
+          recordUpsellOrderResult(leadId, {
+            upsellCents: res.upsellCents,
+            itemsCount: res.itemsCount,
+          });
+        }
         // Phase 3 — mémorise le code de fidélité émis (affiché au ThankYouStep).
         if (res.loyalty) setLoyalty(res.loyalty);
         // Conversion principale — identity complète hydratée

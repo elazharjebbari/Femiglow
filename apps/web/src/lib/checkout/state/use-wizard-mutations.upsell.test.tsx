@@ -621,3 +621,32 @@ describe("panier envoyé avec la fiche (étape 1)", () => {
     expect(lead.value).toBe(199);
   });
 });
+
+describe('réponse de la commande gardée pour le remerciement (CO-27)', () => {
+  it('2e kit commandé : le montant et les unités comptés par le serveur sont gardés pour la fiche', async () => {
+    assignArmA(true);
+    orderResponses = [created({ upsellCents: 9900, itemsCount: 2 }, 31800)];
+    await confirm(SERVED);
+    expect(getUpsellSession().leadId).toBe(LEAD);
+    expect(getUpsellSession().order).toEqual({ upsellCents: 9900, itemsCount: 2 });
+  });
+
+  it('doublon à un kit, case cochée : 0 et 1 sont gardés — le remerciement dira un kit', async () => {
+    assignArmA(true);
+    orderResponses = [() => json({ orderId: 'o_exemple0000000000002', status: 'pending_confirmation', totalCents: 21900, currency: 'MAD', upsellCents: 0, itemsCount: 1 })];
+    await confirm(SERVED);
+    expect(getUpsellSession().order).toEqual({ upsellCents: 0, itemsCount: 1 });
+  });
+
+  it('serveur ancien (réponse sans les champs) : rangés à null', async () => {
+    assignArmA(true);
+    orderResponses = [created({}, 31800)];
+    await confirm(SERVED);
+    expect(getUpsellSession().order).toEqual({ upsellCents: null, itemsCount: null });
+  });
+
+  it('service coupé : rien n’est gardé', async () => {
+    await confirm(null);
+    expect(getUpsellSession().order).toBeNull();
+  });
+});

@@ -87,9 +87,12 @@ const AMOUNT_SLOT = '\u0000';
 /**
  * Ligne du remerciement (AR16, AR10), ou `null` — et c'est le cas de toute
  * commande sans 2e kit : le remerciement est alors celui d'avant l'upsell.
- *  - 2e kit commandé : « 2 kits · 158 MAD + livraison ». Les montants sont ceux
- *    du panier composé au moment de la commande ; la remise reste plafonnée
- *    aux lignes principales (AR06) ; la devise est celle du formulaire (AR12) ;
+ *  - 2e kit commandé : « 2 kits · 158 MAD + livraison ». C'est la RÉPONSE du
+ *    serveur à la commande qui dit s'il y a un 2e kit et combien d'unités
+ *    (CO-27), pas la case : un doublon d'une commande à un kit, case cochée,
+ *    n'affiche rien. Le montant hors livraison est celui du panier envoyé, que
+ *    le serveur a accepté ; la remise reste plafonnée aux lignes principales
+ *    (AR06) ; la devise est celle du formulaire (AR12) ;
  *  - 2e kit refusé par le serveur à la commande : « 1 kit. Le 2e n'était plus
  *    disponible. »
  * Aucune offre, aucun bouton ici : l'emplacement `thank_you` est en version 1.1.
@@ -103,12 +106,16 @@ function useUpsellThankYouLine(): { kind: 'content' | 'unavailable'; node: React
   const session = useSyncExternalStore(subscribeUpsellSession, getUpsellSession, getServerUpsellSession);
 
   if (served === null) return null;
-  if (upsellSessionFor(session, leadId).refusal !== null) {
+  const visit = upsellSessionFor(session, leadId);
+  if (visit.refusal !== null) {
     return { kind: 'unavailable', node: t.upsell.thankYouUnavailable };
   }
+  // Sans réponse du serveur (page rechargée), ou sans 2e kit compté par lui : rien.
+  const ordered = visit.order;
+  if (!ordered || ordered.upsellCents === null || ordered.upsellCents <= 0) return null;
   if (!cart || !cart.items.some((item) => item.kind === 'upsell')) return null;
 
-  const kits = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  const kits = ordered.itemsCount ?? cart.items.reduce((sum, item) => sum + item.quantity, 0);
   const mainSubtotalCents = cart.items
     .filter((item) => item.kind !== 'upsell')
     .reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);

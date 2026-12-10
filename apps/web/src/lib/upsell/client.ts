@@ -318,11 +318,25 @@ export interface UpsellLineRefusal {
   reason: string | null;
 }
 
+/**
+ * Ce que le serveur a répondu à la commande (décision CO-27) : montant des
+ * lignes d'upsell réellement commandées et nombre d'unités. `null` quand la
+ * réponse ne porte pas le champ. Le remerciement lit ceci, pas le panier
+ * composé : une commande reconnue comme doublon d'une commande à un kit rend
+ * `upsellCents: 0`, même case cochée.
+ */
+export interface UpsellOrderOutcome {
+  upsellCents: number | null;
+  itemsCount: number | null;
+}
+
 export interface UpsellSession {
   leadId: string | null;
   assign: UpsellAssignStatus;
   assignment: UpsellSessionAssignment | null;
   refusal: UpsellLineRefusal | null;
+  /** Réponse de la commande, une fois passée ; `null` avant. */
+  order: UpsellOrderOutcome | null;
   /** La carte n'a pas pu être rendue : nom du journal écrit. Rien n'est composé. */
   blocked: UpsellLogName | null;
 }
@@ -332,6 +346,7 @@ const EMPTY_SESSION: UpsellSession = Object.freeze({
   assign: 'idle',
   assignment: null,
   refusal: null,
+  order: null,
   blocked: null,
 });
 
@@ -407,6 +422,21 @@ export function signalUpsellLineRefused(input: {
     reason: input.reason ?? null,
     offerId: input.offerId ?? null,
     armId: input.armId ?? null,
+  });
+}
+
+/**
+ * La commande est passée : garde ce que le serveur a compté (CO-27). Une valeur
+ * absente ou qui n'est pas un entier positif ou nul est rangée à `null`.
+ */
+export function recordUpsellOrderResult(
+  leadId: string,
+  response: { upsellCents?: number | null; itemsCount?: number | null },
+): void {
+  const count = (value: number | null | undefined) =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+  patchSession(leadId, {
+    order: { upsellCents: count(response.upsellCents), itemsCount: count(response.itemsCount) },
   });
 }
 
@@ -511,6 +541,11 @@ export function composeLiveCart(
   if (input.base === null || !input.selection || input.selection.selected !== true) return null;
   const target = resolveLiveUpsell(input);
   if (!target) return null;
+  // La commande est passée et le serveur dit qu'elle ne porte pas de 2e kit
+  // (doublon d'une commande à un kit) : plus rien n'est composé pour la fiche.
+  if (input.leadId !== null && upsellSessionFor(input.session ?? session, input.leadId).order?.upsellCents === 0) {
+    return null;
+  }
   const composed = composeCart(
     input.base,
     { ...input.selection, promoCodeApplied: input.promoCodeApplied },

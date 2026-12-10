@@ -15,7 +15,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CartSnapshot } from '@/lib/checkout/schemas/common';
 import { useWizardStore } from '@/lib/checkout/state/wizard-store';
-import { UpsellServedContext, resetUpsellSession, signalUpsellLineRefused } from '@/lib/upsell/client';
+import {
+  UpsellServedContext,
+  recordUpsellOrderResult,
+  resetUpsellSession,
+  signalUpsellLineRefused,
+} from '@/lib/upsell/client';
 import type { UpsellSelection, UpsellServed } from '@/lib/upsell/contracts';
 
 vi.mock('@/lib/checkout/state/use-wizard-mutations', () => ({
@@ -175,6 +180,11 @@ function tree(root: Element): string {
   return out.join('\n');
 }
 
+/** Ce que fait l'envoi de la commande : il garde la réponse du serveur (CO-27). */
+function serverAnswered(upsellCents: number, itemsCount: number) {
+  recordUpsellOrderResult(LEAD, { upsellCents, itemsCount });
+}
+
 const step = () => screen.getByTestId('wizard-step-thankyou');
 const upsellLine = () => screen.queryByTestId('wizard-thankyou-upsell');
 
@@ -262,6 +272,7 @@ describe('ThankYouStep — COUPE-07 : sans 2e kit, le remerciement d’aujourd�
 describe('ThankYouStep — 2e kit commandé (AR16)', () => {
   it('sans code : « 2 kits · 298 MAD + livraison », dans la zone d’état, sous le sous-titre', () => {
     seed({ upsell: SELECTED });
+    serverAnswered(9900, 2);
     renderStep(SERVED);
     const line = upsellLine()!;
     expect(line).toHaveTextContent('2 kits · 298 MAD + livraison');
@@ -272,12 +283,14 @@ describe('ThankYouStep — 2e kit commandé (AR16)', () => {
 
   it('avec le code promo : « 2 kits · 158 MAD + livraison » (99 + 59)', () => {
     seed({ upsell: SELECTED, code: true });
+    serverAnswered(5900, 2);
     renderStep(SERVED);
     expect(upsellLine()).toHaveTextContent('2 kits · 158 MAD + livraison');
   });
 
   it('une seule ligne de plus : sans elle, l’arbre est celui d’aujourd’hui ; ni offre, ni bouton ajouté', () => {
     seed({ upsell: SELECTED });
+    serverAnswered(9900, 2);
     renderStep(SERVED);
     const copy = step().cloneNode(true) as Element;
     copy.querySelector('[data-testid="wizard-thankyou-upsell"]')!.remove();
@@ -288,6 +301,7 @@ describe('ThankYouStep — 2e kit commandé (AR16)', () => {
 
   it('arabe : texte arabe, devise du formulaire, montant de gauche à droite', () => {
     seed({ upsell: SELECTED, code: true, language: 'ar' });
+    serverAnswered(5900, 2);
     renderStep(SERVED);
     const line = upsellLine()!;
     expect(line).toHaveTextContent('كيتان · 158 درهم + التوصيل');
@@ -298,6 +312,7 @@ describe('ThankYouStep — 2e kit commandé (AR16)', () => {
 
   it('anglais : devise « MAD » (AR29)', () => {
     seed({ upsell: SELECTED, language: 'en' });
+    serverAnswered(9900, 2);
     // La carte en anglais lit les textes français de la présentation (CO-14).
     renderStep(SERVED);
     expect(upsellLine()).toHaveTextContent('2 kits · 298 MAD + delivery');
@@ -305,8 +320,40 @@ describe('ThankYouStep — 2e kit commandé (AR16)', () => {
 
   it('ni exclamation, ni emoji dans la ligne (D22)', () => {
     seed({ upsell: SELECTED });
+    serverAnswered(9900, 2);
     renderStep(SERVED);
     expect(upsellLine()!.textContent).not.toMatch(/[!\p{Extended_Pictographic}]/u);
+  });
+});
+
+describe('ThankYouStep — c’est la réponse du serveur qui compte (CO-27)', () => {
+  it('doublon d’une commande à un kit, case cochée : le serveur compte 0, le remerciement est celui d’un kit', () => {
+    seed({ upsell: SELECTED });
+    serverAnswered(0, 1);
+    renderStep(SERVED);
+    expect(upsellLine()).toBeNull();
+    expect(tree(step())).toBe(REFERENCE);
+  });
+
+  it('case cochée mais aucune réponse gardée (page rechargée) : pas de ligne', () => {
+    seed({ upsell: SELECTED });
+    renderStep(SERVED);
+    expect(upsellLine()).toBeNull();
+    expect(tree(step())).toBe(REFERENCE);
+  });
+
+  it('réponse sans les champs d’upsell (ancien serveur) : pas de ligne', () => {
+    seed({ upsell: SELECTED });
+    recordUpsellOrderResult(LEAD, {});
+    renderStep(SERVED);
+    expect(upsellLine()).toBeNull();
+  });
+
+  it('la réponse d’une autre fiche ne compte pas', () => {
+    seed({ upsell: SELECTED });
+    recordUpsellOrderResult('cl_autrefiche00000000001', { upsellCents: 9900, itemsCount: 2 });
+    renderStep(SERVED);
+    expect(upsellLine()).toBeNull();
   });
 });
 

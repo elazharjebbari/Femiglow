@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CartSnapshot } from '@/lib/checkout/schemas/common';
 import { useWizardStore, type WizardFormContext } from '@/lib/checkout/state/wizard-store';
-import { resetUpsellSession } from '@/lib/upsell/client';
+import { recordUpsellOrderResult, resetUpsellSession } from '@/lib/upsell/client';
 import type { UpsellSelection, UpsellServed } from '@/lib/upsell/contracts';
 
 vi.mock('@/lib/checkout/use-shipping-config', () => ({
@@ -392,6 +392,26 @@ describe('WizardShell — récapitulatif composé (AR15)', () => {
     render(shell({ upsell: SERVED }));
     await screen.findByTestId('wizard-step-address');
     expect(recapTotal()).toHaveTextContent('20 MAD');
+  });
+
+  it('commande passée, le serveur n’a pas compté de 2e kit (doublon à un kit) : récapitulatif d’un kit, même case cochée (CO-27)', async () => {
+    seedAddress(SELECTED);
+    useWizardStore.setState({ currentStep: 'thank_you', orderId: 'o_test_abc' });
+    recordUpsellOrderResult(LEAD, { upsellCents: 0, itemsCount: 1 });
+    render(shell({ upsell: SERVED }));
+    await screen.findByTestId('wizard-step-thankyou');
+    expect(recap()).toHaveTextContent('1 × Pack FemiGlow');
+    expect(recapTotal()).toHaveTextContent('219 MAD');
+  });
+
+  it('commande passée avec le 2e kit compté par le serveur : le récapitulatif garde « 2 × »', async () => {
+    seedAddress(SELECTED);
+    useWizardStore.setState({ currentStep: 'thank_you', orderId: 'o_test_abc' });
+    recordUpsellOrderResult(LEAD, { upsellCents: 9900, itemsCount: 2 });
+    render(shell({ upsell: SERVED }));
+    await screen.findByTestId('wizard-step-thankyou');
+    expect(recap()).toHaveTextContent('2 × Pack FemiGlow');
+    expect(recapTotal()).toHaveTextContent('318 MAD');
   });
 
   it('case non cochée, ou bras témoin : récapitulatif d’un kit, arbre d’aujourd’hui', async () => {
