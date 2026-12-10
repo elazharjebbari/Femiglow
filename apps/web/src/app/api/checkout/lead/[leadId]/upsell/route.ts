@@ -83,6 +83,8 @@ async function handleAssign(req: NextRequest, leadId: string, input: UpsellState
     locale: input.locale,
     device: input.device ?? null,
     forcedArmKey: input.forcedArmKey ?? null,
+    // Le forçage n'existe que par un lien de recette signé : le jeton est revérifié ici (revue I3).
+    forcedArmToken: input.forcedArmToken ?? null,
     now: new Date(),
   });
   if (outcome.status === 'skipped') return skip(leadId, 'assign', toStateSkipReason(outcome.reason));

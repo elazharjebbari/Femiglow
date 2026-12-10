@@ -126,33 +126,41 @@ export interface KitCommanderSectionProps {
 }
 
 /**
- * Recette de l'upsell (AR21) : `?upsell=off` masque la carte, `?upsell=<clé de
- * bras>` force un bras. Mêmes valeurs que `UPSELL_FORCE_QUERY_PARAM` et
- * `UPSELL_FORCE_OFF_VALUE` (`lib/upsell/config.ts`, module du serveur : il lit
- * les variables d'environnement et n'est pas importé dans le navigateur).
+ * Recette de l'upsell (AR21) : `?upsell=off` masque la carte ; un LIEN DE
+ * RECETTE `?upsell=<clé de bras>&k=<jeton>` force un bras (revue I3 : la clé
+ * seule ne force plus rien, le jeton est un HMAC vérifié par le serveur).
+ * Mêmes valeurs que `UPSELL_FORCE_QUERY_PARAM`, `UPSELL_FORCE_OFF_VALUE`
+ * (`lib/upsell/config.ts`) et `UPSELL_FORCE_TOKEN_QUERY_PARAM`
+ * (`lib/upsell/force-token.ts`), modules du serveur non importés dans le
+ * navigateur.
  */
 export const UPSELL_QUERY_PARAM = 'upsell';
 export const UPSELL_QUERY_OFF = 'off';
+export const UPSELL_TOKEN_QUERY_PARAM = 'k';
 
 /**
  * Ce que le formulaire reçoit, une fois `?upsell=` lu dans le navigateur.
  * Service coupé (`served` nul) : toujours `null`, le paramètre est ignoré.
  *  - `off` : rien, le formulaire d'aujourd'hui ;
- *  - clé d'un bras servi : ce bras est demandé au tirage (`forcedArmKey`). Le
- *    serveur reste juge : il le reconnaît, marque la fiche « forcée » et
- *    l'écarte des statistiques ;
- *  - autre valeur, ou clé déjà reconnue par le serveur au chargement : inchangé.
+ *  - clé d'un bras servi AVEC son jeton `k` : ce bras est demandé au tirage
+ *    (`forcedArmKey` + `forcedArmToken`). Le serveur reste juge : il vérifie le
+ *    jeton, marque la fiche « forcée » et l'écarte des statistiques ;
+ *  - clé sans jeton (revue I3), autre valeur, ou lien déjà reconnu par le
+ *    serveur au chargement : inchangé, rien n'est demandé.
  */
 export function resolveUpsellForVisit(
   served: UpsellServed | null | undefined,
   rawParam: string | null | undefined,
+  rawToken?: string | null,
 ): UpsellServed | null {
   if (!served) return null;
   const value = (rawParam ?? '').trim().toLowerCase();
   if (value === '') return served;
   if (value === UPSELL_QUERY_OFF) return null;
   if (served.forcedArmKey !== null) return served;
-  return served.arms.some((arm) => arm.key === value) ? { ...served, forcedArmKey: value } : served;
+  const token = (rawToken ?? '').trim();
+  if (token === '' || token.length > 64) return served;
+  return served.arms.some((arm) => arm.key === value) ? { ...served, forcedArmKey: value, forcedArmToken: token } : served;
 }
 
 export interface KitCommanderSheetStrings {
@@ -317,10 +325,8 @@ export function KitCommanderSection({
   const servedUpsell = useMemo(() => {
     if (!upsell) return null;
     if (typeof window === 'undefined') return upsell;
-    return resolveUpsellForVisit(
-      upsell,
-      new URLSearchParams(window.location.search).get(UPSELL_QUERY_PARAM),
-    );
+    const query = new URLSearchParams(window.location.search);
+    return resolveUpsellForVisit(upsell, query.get(UPSELL_QUERY_PARAM), query.get(UPSELL_TOKEN_QUERY_PARAM));
   }, [upsell]);
 
   const formContext = useMemo<WizardFormContext>(

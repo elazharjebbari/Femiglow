@@ -267,6 +267,18 @@ describe('PATCH …/upsell — action assign', () => {
     expect(info).toHaveBeenCalledWith(UPSELL_LOG.stateSaved, expect.objectContaining({ action: 'assign', armId: ARM_A }));
   });
 
+  it('[revue I3] le jeton du lien de recette est passé au tirage, qui le vérifie ; sans lui, nul ; un jeton démesuré est refusé (400)', async () => {
+    mocks.assignLead.mockResolvedValue({ status: 'skipped', reason: 'no_experiment' });
+    await call({ ...ASSIGN, forcedArmKey: 'a', forcedArmToken: 'jeton-du-lien' });
+    expect(mocks.assignLead).toHaveBeenLastCalledWith(expect.objectContaining({ forcedArmKey: 'a', forcedArmToken: 'jeton-du-lien' }));
+    await call({ ...ASSIGN, forcedArmKey: 'a' });
+    expect(mocks.assignLead).toHaveBeenLastCalledWith(expect.objectContaining({ forcedArmKey: 'a', forcedArmToken: null }));
+    mocks.assignLead.mockClear();
+    const res = await call({ ...ASSIGN, forcedArmKey: 'a', forcedArmToken: 'x'.repeat(65) });
+    expect(res.status).toBe(400);
+    expect(mocks.assignLead).not.toHaveBeenCalled();
+  });
+
   it('fiche déjà affectée et cochée : la réponse reprend l\'état de la fiche ; le témoin n\'est jamais coché', async () => {
     const assigned = { status: 'existing', assignmentId: 'uas_x', experimentId: EXPERIMENT, armId: ARM_A, isControl: false, presentationId: PRESENTATION, offerId: OFFER_ID, selected: true };
     mocks.assignLead.mockResolvedValue(assigned);

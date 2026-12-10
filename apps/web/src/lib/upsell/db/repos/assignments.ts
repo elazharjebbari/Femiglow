@@ -148,10 +148,14 @@ export const upsellAssignmentsRepo = {
   },
 
   /**
-   * Bras imposé pour la recette (AR21, `?upsell=<clé de bras>`) : écrit ou met à
-   * jour la ligne de la fiche avec ce bras et `forced = true`. Une ligne forcée
-   * est exclue de toutes les statistiques. Une fiche qui a déjà commandé garde
-   * sa ligne telle quelle.
+   * Bras imposé pour la recette (AR21, lien de recette signé : revue I3) : écrit
+   * la ligne de la fiche avec ce bras et `forced = true`. Une ligne forcée est
+   * exclue de toutes les statistiques.
+   *
+   * Un forçage ne réécrit JAMAIS le bras d'une fiche déjà affectée par tirage
+   * (`forced = false`) : la ligne existante est rendue telle quelle. Seule une
+   * ligne déjà forcée (une fiche de recette) peut changer de bras, tant qu'elle
+   * n'a pas commandé.
    */
   async upsertForced(input: UpsellAssignmentInput): Promise<UpsellAssignmentWriteResult> {
     const conn = requireUpsellDb();
@@ -173,7 +177,7 @@ export const upsellAssignmentsRepo = {
       .onConflictDoUpdate({
         target: [upsellAssignment.chatLeadId, upsellAssignment.experimentId],
         set: { armId: input.armId, forced: true, updatedAt: input.now },
-        setWhere: isNull(upsellAssignment.orderId),
+        setWhere: and(isNull(upsellAssignment.orderId), eq(upsellAssignment.forced, true)),
       })
       .returning();
     const [row] = written;

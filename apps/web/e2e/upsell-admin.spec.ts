@@ -6,7 +6,8 @@
  *   E2E_DATABASE_URL=<base de test> pnpm exec playwright test e2e/upsell-admin.spec.ts --project=chromium
  *
  * Le serveur est lancé avec `ADMIN_BOOTSTRAP_*` (les mêmes valeurs), `CHECKOUT_UPSELL=on`
- * et `PRICE_QUOTE_SECRET`. Le projet `setup` ouvre la session (`.auth/admin.json`).
+ * et `PRICE_QUOTE_SECRET` — cette dernière variable est aussi donnée à Playwright, avec la
+ * même valeur : le bras se choisit par un lien de recette signé (`recipeQuery`, revue I3). Le projet `setup` ouvre la session (`.auth/admin.json`).
  *
  * Couvre E2E-07 et E2E-08 de la matrice : de l'assistant au lancement du premier
  * test sans requête SQL à la main (la base n'est lue que pour CONSTATER), une
@@ -28,6 +29,7 @@ import {
   fillLead,
   freshKit,
   hideDevOverlay,
+  recipeQuery,
   openTestDb,
   prepareShop,
   randomPhone,
@@ -295,7 +297,7 @@ test('la cliente voit la carte du test lancé par l’assistant et commande 2 ki
   const [arm] = await sql<Array<{ key: string }>>`
     SELECT key FROM upsell_arm WHERE experiment_id = ${created.experiment} AND NOT is_control ORDER BY key LIMIT 1`;
   const { context, page } = await clientContext(browser, baseURL!);
-  orderedPhone = await clientStep2(page, `upsell=${arm!.key}`, true);
+  orderedPhone = await clientStep2(page, recipeQuery(created.experiment, arm!.key), true);
   await chooseCity(page);
   const slot = page.getByTestId('wizard-upsell');
   await expect(slot).toHaveAttribute('data-upsell-state', 'idle');
@@ -366,7 +368,7 @@ test('interrupteur coupé depuis l’admin : /kit n’affiche plus la carte au r
   const { context, page: client } = await clientContext(browser, baseURL!);
   const requests: string[] = [];
   client.on('request', (request) => requests.push(new URL(request.url()).pathname));
-  await clientStep2(client, `upsell=${arm!.key}`, false);
+  await clientStep2(client, recipeQuery(created.experiment, arm!.key), false);
   await chooseCity(client);
   await client.waitForTimeout(1_500);
   await expect(client.getByTestId('wizard-upsell')).toHaveCount(0);

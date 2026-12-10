@@ -32,6 +32,7 @@ import { logger } from '@/lib/logging/logger';
 import {
   UPSELL_LOG,
   UPSELL_PLACEMENT_V1,
+  UPSELL_REVIEW_LOG,
   type UpsellDevice,
   type UpsellLeadState,
   type UpsellLocale,
@@ -49,6 +50,7 @@ import {
   readForcedArmKey,
   readUpsellServiceState,
   readUpsellStock,
+  resolveSignedForcedArm,
   resolveUpsellExperiment,
   type UpsellArmMaterial,
 } from './serve';
@@ -65,8 +67,10 @@ export interface AssignInput {
   promoCodeApplied?: boolean;
   /** Étape 2 servie ; `control` (ancienne étape 2) est hors périmètre de la version 1. */
   step2Variant?: 'v2' | 'control';
-  /** Recette : valeur brute de `?upsell=` (clé de bras ou `off`). */
+  /** Recette : valeur brute de `?upsell=` (clé de bras ou `off`). Une clé de bras ne force rien sans jeton valide (revue I3). */
   forcedArmKey?: string | null;
+  /** Recette : jeton `k` du lien de recette, HMAC de la clé de bras dans son expérience. */
+  forcedArmToken?: string | null;
   placement?: UpsellPlacement;
   now: Date;
 }
@@ -197,7 +201,8 @@ async function assign(input: AssignInput, deps: AssignDeps): Promise<AssignOutco
 
   // 3. Expérience servie sur l'emplacement ; à défaut, brouillon de recette (ML-1).
   const placement = input.placement ?? UPSELL_PLACEMENT_V1;
-  const resolved = await resolveUpsellExperiment(placement, forced.key);
+  const forcedToken = typeof input.forcedArmToken === 'string' && input.forcedArmToken !== '' ? input.forcedArmToken : null;
+  const resolved = await resolveUpsellExperiment(placement, forced.key, forcedToken);
   if (!resolved) {
     const paused = await upsellExperimentsRepo.list({ status: 'paused', placement });
     return skipped(paused.length > 0 ? 'experiment_paused' : 'no_experiment');
@@ -215,7 +220,12 @@ async function assign(input: AssignInput, deps: AssignDeps): Promise<AssignOutco
   const facts: EligibilityFacts = { locale: input.locale, device: input.device, promoCodeApplied: input.promoCodeApplied === true };
 
   // 5. Bras forcé pour la recette (AR21) : ligne marquée `forced`, hors statistiques.
-  const forcedArm = forced.key === null ? null : (arms.find((arm) => arm.key === forced.key) ?? null);
+  //    Seulement par un lien de recette signé (revue I3) : la clé seule, ou un jeton faux, ne force rien —
+  //    la fiche suit alors le chemin de toutes les fiches (bras déjà écrit, sinon tirage).
+  const forcedArm = resolveSignedForcedArm(resolved.found, forced.key, forcedToken);
+  if (forced.key !== null && !forcedArm) {
+    logger.info(UPSELL_REVIEW_LOG.forceRefused, { experiment: experiment.id, leadId: input.leadId, token: forcedToken === null ? 'absent' : 'invalid' });
+  }
   if (resolved.draft && !forcedArm) return skipped('no_experiment');
   if (forcedArm) {
     const material = materialOf(forcedArm.id);
@@ -232,6 +242,12 @@ async function assign(input: AssignInput, deps: AssignDeps): Promise<AssignOutco
     });
     const arm = arms.find((candidate) => candidate.id === written.assignment.armId) ?? forcedArm;
     const described = describeArm(written.assignment, arm, materialOf(arm.id));
+    // Fiche déjà affectée par tirage : son bras n'est JAMAIS réécrit par un forçage (revue I3).
+    // Elle garde son bras, reste dans les statistiques, et l'état de la fiche n'est pas touché.
+    if (!written.assignment.forced) {
+      logger.info(UPSELL_REVIEW_LOG.forceKept, { experiment: experiment.id, arm: described.armId, leadId: input.leadId });
+      return { status: 'existing', ...described };
+    }
     if (written.created || lead.upsellState?.armId !== described.armId) {
       await upsellAssignmentsRepo.writeLeadState(input.leadId, { upsellState: freshLeadState(described), now: input.now });
       described.selected = false;

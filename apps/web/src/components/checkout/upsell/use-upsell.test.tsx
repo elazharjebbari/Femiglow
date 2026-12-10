@@ -341,10 +341,18 @@ describe('tirage du bras par le serveur', () => {
     expect(emitMock).not.toHaveBeenCalled();
   });
 
-  it('recette : la clé de bras forcée servie par la page est renvoyée au tirage (AR21)', async () => {
+  it('recette : la clé de bras et le jeton du lien de recette sont renvoyés ensemble au tirage (AR21) [revue I3]', async () => {
+    mount({ ...SERVED, forcedArmKey: 'a', forcedArmToken: 'jeton-du-lien-de-recette' });
+    await wait(0);
+    expect(calls('assign')[0]!.body).toMatchObject({ forcedArmKey: 'a', forcedArmToken: 'jeton-du-lien-de-recette' });
+  });
+
+  it('[revue I3] une clé de bras sans jeton n\'est pas envoyée : rien n\'est forcé depuis le navigateur', async () => {
     mount({ ...SERVED, forcedArmKey: 'a' });
     await wait(0);
-    expect(calls('assign')[0]!.body.forcedArmKey).toBe('a');
+    const body = calls('assign')[0]!.body;
+    expect('forcedArmKey' in body).toBe(false);
+    expect('forcedArmToken' in body).toBe(false);
   });
 
   it("reprise après rechargement : la sélection d'une visite précédente s'affiche tout de suite, sans annonce ni événement", async () => {

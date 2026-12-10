@@ -47,6 +47,7 @@ import { upsellPresentationsRepo } from './db/repos/presentations';
 import { requireUpsellDb, upsellSettingsRepo } from './db/repos/settings';
 import type { UpsellArmRow, UpsellOfferRow, UpsellPresentationRow } from './db/schema';
 import { checkUpsellEligibility, type UpsellStockState } from './eligibility';
+import { verifyUpsellForceToken } from './force-token';
 import { signUpsellQuote } from './offer-quote';
 
 /** Devise du tunnel : toutes les offres sont en dirhams (référentiel > prix). */
@@ -85,21 +86,41 @@ export interface ResolvedUpsellExperiment {
 }
 
 /**
+ * Le bras que force un lien de recette SIGNÉ (revue I3) : la clé désigne un
+ * bras de l'expérience ET le jeton est le HMAC de cette clé dans cette
+ * expérience. `?upsell=<clé>` sans jeton, ou avec un jeton faux : `null`, rien
+ * n'est forcé.
+ */
+export function resolveSignedForcedArm(
+  found: UpsellExperimentWithArms,
+  forcedArmKey: string | null,
+  forcedArmToken: string | null | undefined,
+): UpsellArmRow | null {
+  if (forcedArmKey === null) return null;
+  const arm = found.arms.find((candidate) => candidate.key === forcedArmKey);
+  if (!arm) return null;
+  return verifyUpsellForceToken({ experimentId: found.experiment.id, armKey: arm.key }, forcedArmToken) ? arm : null;
+}
+
+/**
  * L'expérience de l'emplacement : celle qui est servie (AR05) ; à défaut, et
- * seulement avec une clé de bras forcée, le brouillon le plus récent s'il porte
- * ce bras (ML-1).
+ * seulement avec un lien de recette signé (clé de bras + jeton, revue I3), le
+ * brouillon le plus récent s'il porte ce bras (ML-1). Sans jeton valide, un
+ * brouillon n'est jamais rendu.
  */
 export async function resolveUpsellExperiment(
   placement: UpsellPlacement,
   forcedArmKey: string | null,
+  forcedArmToken: string | null = null,
 ): Promise<ResolvedUpsellExperiment | null> {
   const served = await upsellExperimentsRepo.getServed(placement);
   if (served) return { found: served, draft: false };
-  if (forcedArmKey === null) return null;
+  // Sans jeton, aucune lecture des brouillons : `?upsell=<clé>` seul ne coûte rien et ne montre rien.
+  if (forcedArmKey === null || !forcedArmToken) return null;
   const [latestDraft] = await upsellExperimentsRepo.list({ status: 'draft', placement });
   if (!latestDraft) return null;
   const draft = await upsellExperimentsRepo.getById(latestDraft.id);
-  if (!draft || !draft.arms.some((arm) => arm.key === forcedArmKey)) return null;
+  if (!draft || !resolveSignedForcedArm(draft, forcedArmKey, forcedArmToken)) return null;
   return { found: draft, draft: true };
 }
 
@@ -193,8 +214,10 @@ export function toPublicOffer(offer: UpsellOfferRow, lines: readonly UpsellOffer
 export interface LoadServedUpsellContext {
   /** Horloge de la page (expiration des devis). Défaut : maintenant. */
   now?: Date;
-  /** Valeur brute de `?upsell=` (clé de bras, ou `off`). Ignorée quand le service est coupé. */
+  /** Valeur brute de `?upsell=` (clé de bras, ou `off`). Ignorée quand le service est coupé. Une clé de bras ne force rien sans `forcedArmToken` valide (revue I3). */
   forcedArmKey?: string | null;
+  /** Valeur brute de `?k=` : jeton du lien de recette. */
+  forcedArmToken?: string | null;
   /** Lignes principales du panier que la page sert, pour le contrôle de stock. Défaut : une unité du SKU de l'offre. */
   cartItems?: ReadonlyArray<{ sku: string; quantity: number }>;
   /** Devise du panier. Défaut : MAD. */
@@ -267,11 +290,12 @@ async function load(placement: UpsellPlacement, context: LoadServedUpsellContext
   const forced = readForcedArmKey(context.forcedArmKey);
   if (forced.off) return null;
 
-  const resolved = await resolveUpsellExperiment(placement, forced.key);
+  const forcedToken = typeof context.forcedArmToken === 'string' && context.forcedArmToken.trim() !== '' ? context.forcedArmToken.trim() : null;
+  const resolved = await resolveUpsellExperiment(placement, forced.key, forcedToken);
   if (!resolved) return null;
   const { experiment, arms } = resolved.found;
-  // Une clé qui ne désigne aucun bras de l'expérience n'est pas une recette.
-  const forcedArm = forced.key === null ? null : (arms.find((arm) => arm.key === forced.key) ?? null);
+  // Une clé qui ne désigne aucun bras de l'expérience, ou sans jeton valide, n'est pas une recette (revue I3).
+  const forcedArm = resolveSignedForcedArm(resolved.found, forced.key, forcedToken);
 
   const materials = await loadArmMaterials(arms);
   const currency = context.currency ?? UPSELL_DEFAULT_CURRENCY;
@@ -352,6 +376,8 @@ async function load(placement: UpsellPlacement, context: LoadServedUpsellContext
     experimentKey: experiment.key,
     placement,
     forcedArmKey: forcedArm ? forcedArm.key : null,
+    // Le jeton vérifié repart avec la page : le formulaire le renvoie au tirage, qui le revérifie.
+    ...(forcedArm && forcedToken ? { forcedArmToken: forcedToken } : {}),
     arms: arms.map((arm) => ({
       armId: arm.id,
       key: arm.key,

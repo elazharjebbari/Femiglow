@@ -466,8 +466,10 @@ export const upsellStateInputSchema = z
     selected: z.boolean().optional(),
     /** Code promo appliqué dans le navigateur, ou nul. Le serveur le revalide (AR28). */
     couponCode: z.string().trim().min(3).max(40).nullable().optional(),
-    /** Recette seulement (AR21) : clé de bras de `?upsell=<clé de bras>`. */
+    /** Recette seulement (AR21) : clé de bras de `?upsell=<clé de bras>`. Sans `forcedArmToken` valide, elle ne force rien (revue I3). */
     forcedArmKey: z.string().min(1).max(40).optional(),
+    /** Recette seulement : jeton `k` du lien de recette, vérifié par le serveur (HMAC, revue I3). */
+    forcedArmToken: z.string().min(1).max(64).optional(),
     locale: z.enum(UPSELL_LOCALES),
     device: z.enum(UPSELL_DEVICES).optional(),
     anonymousId: z.string().min(1).max(120).optional(),
@@ -828,6 +830,13 @@ export const upsellServedSchema = z
      * serveur ; nul hors recette. Le formulaire la renvoie dans `forcedArmKey`.
      */
     forcedArmKey: upsellArmKeySchema.nullable(),
+    /**
+     * Recette (revue I3) : jeton `k` du lien de recette, présent seulement quand
+     * le serveur l'a vérifié pour `forcedArmKey`, ou quand le navigateur l'a lu
+     * dans l'URL. Le formulaire le renvoie dans `forcedArmToken` ; le serveur
+     * le revérifie au tirage.
+     */
+    forcedArmToken: z.string().min(1).max(64).nullable().optional(),
     arms: z.array(upsellServedArmSchema).min(1).max(20),
     presentations: z.array(upsellPresentationSchema).max(20),
     offers: z.array(upsellOfferPublicSchema).max(20),
@@ -838,6 +847,7 @@ export interface UpsellServed {
   experimentKey: string;
   placement: UpsellPlacement;
   forcedArmKey: string | null;
+  forcedArmToken?: string | null;
   arms: UpsellServedArm[];
   presentations: UpsellPresentation[];
   offers: UpsellOfferPublic[];
@@ -885,3 +895,14 @@ export const CHECKOUT_ORDER_PRICE_LOG = {
   mismatch: 'checkout.order.price_mismatch',
 } as const;
 export type CheckoutOrderPriceLogName = (typeof CHECKOUT_ORDER_PRICE_LOG)[keyof typeof CHECKOUT_ORDER_PRICE_LOG];
+
+/**
+ * Ajout après la revue indépendante (10/12/2026, constats I3 et I4).
+ */
+export const UPSELL_REVIEW_LOG = {
+  /** `?upsell=<clé>` reçu sans jeton, ou avec un jeton qui ne vérifie pas : aucun forçage (I3). */
+  forceRefused: 'upsell.assignment.force_refused',
+  /** Lien de recette valide sur une fiche déjà affectée par tirage : son bras n'est pas réécrit (I3). */
+  forceKept: 'upsell.assignment.force_kept',
+} as const;
+export type UpsellReviewLogName = (typeof UPSELL_REVIEW_LOG)[keyof typeof UPSELL_REVIEW_LOG];

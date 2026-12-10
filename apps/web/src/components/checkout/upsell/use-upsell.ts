@@ -246,7 +246,11 @@ async function requestAssignment(leadId: string, served: UpsellServed, locale: '
     if (device) body.device = device;
     const anonymousId = getAnonymousId();
     if (anonymousId) body.anonymousId = anonymousId.slice(0, 120);
-    if (served.forcedArmKey) body.forcedArmKey = served.forcedArmKey;
+    // Recette : le forçage n'existe que par un lien signé (revue I3). Sans jeton, rien n'est demandé.
+    if (served.forcedArmKey && served.forcedArmToken) {
+      body.forcedArmKey = served.forcedArmKey;
+      body.forcedArmToken = served.forcedArmToken;
+    }
 
     const outcome = await patchUpsellState(leadId, body, { timeoutMs: UPSELL_ASSIGN_TIMEOUT_MS });
     if (outcome.ok && outcome.result.applied) {

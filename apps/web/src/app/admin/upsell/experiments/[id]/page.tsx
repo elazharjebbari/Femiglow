@@ -15,6 +15,11 @@
  * Rien n'est écrit par cette page.
  *
  * Si la lecture échoue, la page s'affiche sans le moteur (`engine = null`).
+ *
+ * Liens de recette (revue indépendante, I3) : pour un compte qui a `upsell:
+ * write`, la page signe ici, côté serveur, un lien `/kit?upsell=<clé>&k=<jeton>`
+ * par bras (`admin/recipe-links.ts`, `force-token.ts`). Le secret ne quitte pas le serveur ; un compte
+ * sans `write` ne reçoit aucun lien.
  */
 import { redirect } from 'next/navigation';
 
@@ -22,6 +27,7 @@ import { ExperimentDetail, type ExperimentEngineView } from '@/components/admin/
 import { requireAdmin } from '@/lib/auth/require-admin';
 import { logger } from '@/lib/logging/logger';
 import { canUpsell } from '@/lib/upsell/admin/guard';
+import { loadRecipeLinks } from '@/lib/upsell/admin/recipe-links';
 import { UPSELL_LOG } from '@/lib/upsell/contracts';
 import { upsellExperimentsRepo } from '@/lib/upsell/db/repos/experiments';
 import { loadExperimentEngine } from '@/lib/upsell/experiment/readings';
@@ -45,6 +51,9 @@ export default async function AdminUpsellExperimentPage({ params }: { params: { 
   if (!(await canUpsell('read'))) redirect('/admin');
   const [canWrite, canPublish, canDelete, engine] = await Promise.all([canUpsell('write'), canUpsell('publish'), canUpsell('delete'), loadEngine(params.id, new Date())]);
 
+  // Les liens de recette ne sont signés que pour un compte qui peut écrire (revue I3).
+  const recipe = canWrite ? await loadRecipeLinks(params.id) : null;
+
   return (
     <ExperimentDetail
       experimentId={params.id}
@@ -53,6 +62,7 @@ export default async function AdminUpsellExperimentPage({ params }: { params: { 
       // Répartition anormale : déclarer un gagnant est réservé à qui a aussi `delete` (matrice-droits.csv).
       canOverrideSrm={canDelete}
       engine={engine}
+      recipeLinks={recipe}
     />
   );
 }

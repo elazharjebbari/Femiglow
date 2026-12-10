@@ -71,12 +71,14 @@ import { __resetKitCheckoutExposureForTests } from '@/lib/checkout/kit-checkout-
 import type { CartSnapshot } from '@/lib/checkout/schemas/common';
 import { useWizardStore } from '@/lib/checkout/state/wizard-store';
 import { UPSELL_FORCE_OFF_VALUE, UPSELL_FORCE_QUERY_PARAM } from '@/lib/upsell/config';
+import { UPSELL_FORCE_TOKEN_QUERY_PARAM } from '@/lib/upsell/force-token';
 import { upsellServedSchema, type UpsellServed } from '@/lib/upsell/contracts';
 
 import {
   KitCommanderSection,
   UPSELL_QUERY_OFF,
   UPSELL_QUERY_PARAM,
+  UPSELL_TOKEN_QUERY_PARAM,
   resolveUpsellForVisit,
   type KitCommanderSectionProps,
 } from './KitCommanderSection';
@@ -87,6 +89,8 @@ import { KitCommanderSectionBound } from './KitCommanderSectionBound';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const EXPERIMENT = 'uex_duolancement00000001';
+/** Un jeton de lien de recette a cette forme ; le navigateur ne le vérifie pas, il le transmet. */
+const TOKEN = 'Zm9yY2UtdG9rZW4tZGUtdGVzdC0wMTIzNDU2Nzg5YWJjZGVm';
 const ARM_A = 'uar_brasa000000000000001';
 const ARM_CONTROL = 'uar_temoin00000000000001';
 const OFFER = 'uof_duomaman000000000001';
@@ -242,26 +246,42 @@ describe('KitCommanderSection — forçage de recette (AR21)', () => {
     expect(shellHasUpsellProp()).toBe(false);
   });
 
-  it('?upsell=<clé d’un bras servi> : le bras est demandé au tirage, le reste est inchangé', () => {
+  it('[revue I3] ?upsell=<clé d’un bras servi> SEUL : rien n’est demandé, la page sert l’expérience comme à tout le monde', () => {
     setSearch('?upsell=a');
     renderSection(SERVED);
-    expect(receivedUpsell()).toEqual({ ...SERVED, forcedArmKey: 'a' });
+    expect(receivedUpsell()).toBe(SERVED);
+    cleanup();
+    setSearch('?upsell=a&k=');
+    renderSection(SERVED);
+    expect(receivedUpsell()).toBe(SERVED);
   });
 
-  it('?upsell=temoin : le témoin peut être forcé lui aussi', () => {
-    setSearch('?upsell=temoin');
+  it('[revue I3] lien de recette ?upsell=<clé>&k=<jeton> : le bras et le jeton sont demandés au tirage, le reste est inchangé', () => {
+    setSearch(`?upsell=a&k=${TOKEN}`);
     renderSection(SERVED);
-    expect(receivedUpsell()?.forcedArmKey).toBe('temoin');
+    expect(receivedUpsell()).toEqual({ ...SERVED, forcedArmKey: 'a', forcedArmToken: TOKEN });
+  });
+
+  it('?upsell=temoin&k=… : le témoin peut être forcé lui aussi', () => {
+    setSearch(`?upsell=temoin&k=${TOKEN}`);
+    renderSection(SERVED);
+    expect(receivedUpsell()).toMatchObject({ forcedArmKey: 'temoin', forcedArmToken: TOKEN });
   });
 
   it('casse et espaces ignorés', () => {
-    setSearch('?upsell=%20A%20');
+    setSearch(`?upsell=%20A%20&k=%20${TOKEN}%20`);
     renderSection(SERVED);
-    expect(receivedUpsell()?.forcedArmKey).toBe('a');
+    expect(receivedUpsell()).toMatchObject({ forcedArmKey: 'a', forcedArmToken: TOKEN });
+  });
+
+  it('jeton démesuré : ignoré sans être transmis', () => {
+    setSearch(`?upsell=a&k=${'x'.repeat(65)}`);
+    renderSection(SERVED);
+    expect(receivedUpsell()).toBe(SERVED);
   });
 
   it('clé inconnue : ignorée, la page sert l’expérience normalement', () => {
-    setSearch('?upsell=zzz');
+    setSearch(`?upsell=zzz&k=${TOKEN}`);
     renderSection(SERVED);
     expect(receivedUpsell()).toBe(SERVED);
   });
@@ -304,6 +324,9 @@ describe('resolveUpsellForVisit', () => {
     [SERVED, 'off', null],
     [SERVED, 'OFF', null],
     [SERVED, 'b', SERVED],
+    // Revue I3 : la clé d'un bras servi, sans jeton, ne change rien.
+    [SERVED, 'a', SERVED],
+    [SERVED, 'temoin', SERVED],
     [SERVED, '<script>', SERVED],
   ] as Array<[UpsellServed | null | undefined, string | null, UpsellServed | null]>)(
     '%#',
@@ -314,10 +337,20 @@ describe('resolveUpsellForVisit', () => {
 
   it('ne modifie jamais l’objet servi', () => {
     const frozen = Object.freeze({ ...SERVED });
-    const forced = resolveUpsellForVisit(frozen, 'a');
+    const forced = resolveUpsellForVisit(frozen, 'a', TOKEN);
     expect(forced).not.toBe(frozen);
     expect(frozen.forcedArmKey).toBeNull();
+    expect('forcedArmToken' in frozen).toBe(false);
     expect(forced?.forcedArmKey).toBe('a');
+    expect(forced?.forcedArmToken).toBe(TOKEN);
+  });
+
+  it.each([null, undefined, '', '   '])('[revue I3] jeton absent (%j) : aucun forçage, même objet', (token) => {
+    expect(resolveUpsellForVisit(SERVED, 'a', token)).toBe(SERVED);
+  });
+
+  it('le nom du paramètre du jeton est celui du module du serveur', () => {
+    expect(UPSELL_TOKEN_QUERY_PARAM).toBe(UPSELL_FORCE_TOKEN_QUERY_PARAM);
   });
 });
 
@@ -339,6 +372,7 @@ describe('KitCommanderSectionBound — loadServedUpsell', () => {
     const cart = element.props.initialCart;
     expect(loadServedUpsell).toHaveBeenCalledWith('step2_inline', {
       forcedArmKey: null,
+      forcedArmToken: null,
       // CO-35 — la langue de la page accompagne désormais l'appel (défaut : fr).
       locale: 'fr',
       cartItems: cart.items.map((item) => ({ sku: item.sku, quantity: item.quantity })),
@@ -363,6 +397,14 @@ describe('KitCommanderSectionBound — loadServedUpsell', () => {
     expect(loadServedUpsell.mock.calls[0]?.[1]).toMatchObject({ forcedArmKey: 'a' });
     await renderBound({ upsellQuery: 'off' });
     expect(loadServedUpsell.mock.calls[1]?.[1]).toMatchObject({ forcedArmKey: 'off' });
+  });
+
+  it('[revue I3] le jeton ?k= du lien de recette est passé tel quel, à côté de la clé (le serveur le vérifie)', async () => {
+    loadServedUpsell.mockResolvedValue(null);
+    await renderBound({ upsellQuery: 'a', upsellToken: TOKEN });
+    expect(loadServedUpsell.mock.calls[0]?.[1]).toMatchObject({ forcedArmKey: 'a', forcedArmToken: TOKEN });
+    await renderBound({ upsellQuery: 'a' });
+    expect(loadServedUpsell.mock.calls[1]?.[1]).toMatchObject({ forcedArmKey: 'a', forcedArmToken: null });
   });
 
   it('service coupé ou rien à servir (null) : la section reçoit null, tout le reste est identique', async () => {
@@ -433,6 +475,8 @@ describe('page /kit — `?upsell=` arrive au composant serveur (recette sur brou
       expect(text).toContain(
         "upsellQuery: typeof searchParams?.upsell === 'string' ? searchParams.upsell : null,",
       );
+      // Revue I3 : le jeton du lien de recette suit le même chemin.
+      expect(text).toContain("upsellToken: typeof searchParams?.k === 'string' ? searchParams.k : null,");
     },
   );
 
@@ -440,14 +484,14 @@ describe('page /kit — `?upsell=` arrive au composant serveur (recette sur brou
     'components/marketing/kit-layout/KitPageLayoutV1.tsx',
     'components/marketing/kit-layout/KitPageLayoutV2.tsx',
   ])('%s : le gabarit la passe à la section de commande', (path) => {
-    expect(read(path)).toContain('<KitCommanderSectionBound locale={locale} upsellQuery={upsellQuery} />');
+    expect(read(path)).toContain('<KitCommanderSectionBound locale={locale} upsellQuery={upsellQuery} upsellToken={upsellToken} />');
   });
 
   it('de la page au chargement : la clé d’un brouillon arrive à loadServedUpsell', async () => {
-    const draft = { ...SERVED, forcedArmKey: 'a' };
+    const draft = { ...SERVED, forcedArmKey: 'a', forcedArmToken: TOKEN };
     loadServedUpsell.mockResolvedValue(draft);
-    const element = await renderBound({ upsellQuery: 'a' });
-    expect(loadServedUpsell.mock.calls[0]?.[1]).toMatchObject({ forcedArmKey: 'a' });
+    const element = await renderBound({ upsellQuery: 'a', upsellToken: TOKEN });
+    expect(loadServedUpsell.mock.calls[0]?.[1]).toMatchObject({ forcedArmKey: 'a', forcedArmToken: TOKEN });
     expect(element.props.upsell).toBe(draft);
   });
 });

@@ -71,4 +71,6 @@ export interface KitPageLayoutProps {
    * `KitCommanderSectionBound`. Ignorée quand le service est coupé.
    */
   upsellQuery?: string | null;
+  /** Recette (revue I3) — valeur brute de `?k=`, jeton du lien de recette, passée telle quelle. */
+  upsellToken?: string | null;
 }

@@ -107,6 +107,8 @@ interface KitPageProps {
     layout?: string;
     /** Upsell « 2e kit », recette (AR21) : `?upsell=<clé de bras>` ou `?upsell=off`. */
     upsell?: string | string[];
+    /** Recette : jeton du lien de recette, `?upsell=<clé de bras>&k=<jeton>` (revue I3). */
+    k?: string | string[];
     /** Code de campagne (`/kit?code=GLOW99`) — voir resolveUrlCouponSeed. */
     code?: string;
     promo?: string;
@@ -232,6 +234,8 @@ export default async function KitPage({ searchParams }: KitPageProps) {
     heroGallery: kitContext.heroGallery,
     // Upsell « 2e kit » : valeur brute de `?upsell=`, jugée par le serveur de l'upsell.
     upsellQuery: typeof searchParams?.upsell === 'string' ? searchParams.upsell : null,
+    // Jeton du lien de recette (`?k=`) : sans lui, une clé de bras ne force rien (revue I3).
+    upsellToken: typeof searchParams?.k === 'string' ? searchParams.k : null,
     // Arbre legacy (`/kit` servi sans i18n) : le bandeau promo géolocalisé
     // reste actif, comme avant.
     promoBannerEnabled: true,

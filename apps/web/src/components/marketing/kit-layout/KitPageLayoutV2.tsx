@@ -70,6 +70,7 @@ export async function KitPageLayoutV2({
   promoBannerEnabled = false,
   heroGallery,
   upsellQuery,
+  upsellToken,
 }: KitPageLayoutProps) {
   const effectiveLocale = locale ?? DEFAULT_LOCALE;
   // Phase 7E — strings de niveau layout (kicker/title JournalGrid) localisées.
@@ -183,7 +184,7 @@ export async function KitPageLayoutV2({
         L'utilisateur arrive ici avec 3 preuves fortes en tête (composition,
         usage, pack) → conversion à chaud maximal sans scroll excessif.
       */}
-      <KitCommanderSectionBound locale={locale} upsellQuery={upsellQuery} />
+      <KitCommanderSectionBound locale={locale} upsellQuery={upsellQuery} upsellToken={upsellToken} />
 
       {/*
         — 6. RÉASSURANCE POST-DÉCISION : Trois mains §4.10 —

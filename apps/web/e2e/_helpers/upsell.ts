@@ -7,7 +7,11 @@
  *
  *  - `seedUpsell` pose une offre, quatre présentations publiées (une par
  *    gabarit), une expérience en cours (témoin + a, b, c, d) et met le service
- *    en marche. Un bras se choisit par `?upsell=<clé>` (recette, AR21).
+ *    en marche. Un bras se choisit par un LIEN DE RECETTE SIGNÉ
+ *    `?upsell=<clé>&k=<jeton>` (AR21, revue I3) : `recipeQuery()` le compose.
+ *    `?upsell=<clé>` seul ne force plus rien. Le jeton se calcule avec
+ *    `PRICE_QUOTE_SECRET` : la même valeur doit être donnée au serveur de
+ *    test ET à la commande Playwright.
  *  - `resetUpsellData` retire TOUTES les données d'upsell de la base de test,
  *    les commandes et les fiches qui en portent, et coupe le service : la base
  *    revient à « aucune donnée d'upsell » (décision CO-36).
@@ -25,6 +29,8 @@ import path from 'node:path';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import postgres from 'postgres';
 
+import { upsellRecipeQuery } from '../../src/lib/upsell/force-token';
+
 export const E2E_DB_URL = process.env.E2E_DATABASE_URL;
 const TEST_DB_PATTERN = /@127\.0\.0\.1:55432\/femiglow_test$/;
 
@@ -37,6 +43,19 @@ export function openTestDb(): Sql {
     throw new Error('E2E_DATABASE_URL doit désigner la base de test 127.0.0.1:55432/femiglow_test');
   }
   return postgres(E2E_DB_URL, { max: 1, onnotice: () => undefined });
+}
+
+/**
+ * Paramètres d'un lien de recette signé pour un bras (revue I3) :
+ * `upsell=<clé>&k=<jeton>`. Le jeton est le même que celui que l'atelier
+ * affiche (« Copier le lien de recette ») : HMAC de la clé de bras dans son
+ * expérience, par `PRICE_QUOTE_SECRET`. Cette variable doit donc valoir, pour
+ * Playwright, ce qu'elle vaut pour le serveur de test.
+ */
+export function recipeQuery(experimentId: string, armKey: string): string {
+  const query = upsellRecipeQuery({ experimentId, armKey });
+  if (!query) throw new Error('PRICE_QUOTE_SECRET requis (32 caractères au moins), identique à celui du serveur de test : sans lui, aucun lien de recette.');
+  return query;
 }
 
 export const KIT_SKU = 'FEMI-KIT-100';

@@ -18,8 +18,9 @@ vi.mock('./config', async (original) => ({
 }));
 
 import { assignLead, recordUpsellState, toStateSkipReason, type AssignInput, type RecordStateInput } from './assignment';
-import { UPSELL_LOG } from './contracts';
+import { UPSELL_LOG, UPSELL_REVIEW_LOG } from './contracts';
 import { allocate } from './experiment/allocate';
+import { signUpsellForceToken } from './force-token';
 import { getUpsellArmStats } from './stats/queries';
 
 let bench: UpsellTestDb;
@@ -116,6 +117,16 @@ const input = (overrides: Partial<AssignInput> = {}): AssignInput => ({
   ...overrides,
 });
 
+const FORCE_SECRET = 'secret-de-test-pour-les-liens-de-recette-0123';
+/** Jeton du lien de recette d'un bras de l'expérience du banc. */
+const tokenOf = (armKey: string): string => {
+  const token = signUpsellForceToken({ experimentId: EXPERIMENT, armKey });
+  if (!token) throw new Error('jeton impossible : secret absent');
+  return token;
+};
+/** Ce que porte un lien de recette `?upsell=<clé>&k=<jeton>`. */
+const recipe = (armKey: string): Pick<AssignInput, 'forcedArmKey' | 'forcedArmToken'> => ({ forcedArmKey: armKey, forcedArmToken: tokenOf(armKey) });
+
 const stateInput = (overrides: Partial<RecordStateInput> = {}): RecordStateInput => ({
   leadId: LEAD,
   experimentId: EXPERIMENT,
@@ -138,6 +149,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   envSwitch.on = true;
+  process.env.PRICE_QUOTE_SECRET = FORCE_SECRET;
   await bench.client.exec(
     `TRUNCATE upsell_decision_log, upsell_assignment, upsell_arm, upsell_experiment, upsell_presentation, upsell_offer, product_stock, order_items, orders, chat_lead CASCADE`,
   );
@@ -316,10 +328,10 @@ describe('assignLead — coupé, hors périmètre, fiche', () => {
   });
 });
 
-describe('assignLead — bras forcé pour la recette (AR21)', () => {
-  it('?upsell=<clé de bras> : bras imposé, ligne forced, exclue des statistiques', async () => {
+describe('assignLead — bras forcé pour la recette (AR21), par lien de recette signé [revue I3]', () => {
+  it('lien de recette signé : bras imposé, ligne forced, exclue des statistiques', async () => {
     await seed();
-    const out = await assignLead(input({ forcedArmKey: 'b' }), { randomSeed: () => seedFor(ARM_A) });
+    const out = await assignLead(input(recipe('b')), { randomSeed: () => seedFor(ARM_A) });
     expect(out).toMatchObject({ status: 'forced', armId: ARM_B, isControl: false, offerId: OFFER.id });
     expect(await rowOf(LEAD)).toMatchObject({ arm_id: ARM_B, forced: true });
     const stats = await getUpsellArmStats({ experimentId: EXPERIMENT, now: later(3600 * 2) });
@@ -327,29 +339,86 @@ describe('assignLead — bras forcé pour la recette (AR21)', () => {
     expect(await leadState(LEAD)).toMatchObject({ armId: ARM_B, selected: false });
   });
 
-  it('une fiche déjà tirée puis forcée change de bras et sort des statistiques', async () => {
+  it('?upsell=<clé> SEUL ne force plus rien : tirage normal, ligne non forcée, comptée', async () => {
     await seed();
-    await assignLead(input(), { randomSeed: () => seedFor(ARM_A) });
-    const out = await assignLead(input({ forcedArmKey: 'temoin', now: later(30) }));
-    expect(out).toMatchObject({ status: 'forced', armId: ARM_CONTROL, isControl: true });
-    expect(await count()).toBe(1);
-    expect(await count('forced')).toBe(1);
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    const out = await assignLead(input({ forcedArmKey: 'b' }), { randomSeed: () => seedFor(ARM_A) });
+    expect(out).toMatchObject({ status: 'assigned', armId: ARM_A });
+    expect(await rowOf(LEAD)).toMatchObject({ arm_id: ARM_A, forced: false });
+    expect(await count('forced')).toBe(0);
+    expect(info).toHaveBeenCalledWith(UPSELL_REVIEW_LOG.forceRefused, { experiment: EXPERIMENT, leadId: LEAD, token: 'absent' });
   });
 
-  it('?upsell=off : rien d\'écrit ; clé inconnue : tirage normal, non forcé', async () => {
+  it.each([
+    ['jeton inventé', () => 'A'.repeat(43)],
+    ['jeton d\'un autre bras', () => tokenOf('a')],
+    ['jeton du même bras dans une autre expérience', () => signUpsellForceToken({ experimentId: 'uex_autre000000000000001', armKey: 'b' }) ?? ''],
+    ['jeton tronqué', () => tokenOf('b').slice(0, 30)],
+    ['jeton trop long', () => 'x'.repeat(65)],
+  ])('%s : aucun forçage, tirage normal', async (_label, token) => {
     await seed();
-    expect(await assignLead(input({ forcedArmKey: 'off' }))).toEqual({ status: 'skipped', reason: 'forced_off' });
-    expect(await count()).toBe(0);
-    const out = await assignLead(input({ forcedArmKey: 'zz' }), { randomSeed: () => seedFor(ARM_A) });
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    const out = await assignLead(input({ forcedArmKey: 'b', forcedArmToken: token() }), { randomSeed: () => seedFor(ARM_A) });
+    expect(out).toMatchObject({ status: 'assigned', armId: ARM_A });
+    expect(await count('forced')).toBe(0);
+    expect(info).toHaveBeenCalledWith(UPSELL_REVIEW_LOG.forceRefused, { experiment: EXPERIMENT, leadId: LEAD, token: 'invalid' });
+  });
+
+  it('sans secret sur le serveur : aucun forçage possible, même avec un jeton fait avec le bon secret', async () => {
+    await seed();
+    const token = tokenOf('b');
+    delete process.env.PRICE_QUOTE_SECRET;
+    const out = await assignLead(input({ forcedArmKey: 'b', forcedArmToken: token }), { randomSeed: () => seedFor(ARM_A) });
     expect(out).toMatchObject({ status: 'assigned', armId: ARM_A });
     expect(await count('forced')).toBe(0);
   });
 
-  it('ML-1 — aucune expérience servie : la clé désigne un bras du brouillon le plus récent ; sans elle, rien', async () => {
+  it('une fiche déjà tirée (témoin) n\'est JAMAIS réécrite par un lien de recette, même signé : AR01 tient', async () => {
+    await seed();
+    await assignLead(input(), { randomSeed: () => seedFor(ARM_CONTROL) });
+    const before = await rowOf(LEAD);
+    const stateBefore = await leadState(LEAD);
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    const out = await assignLead(input({ ...recipe('a'), now: later(30) }));
+    expect(out).toMatchObject({ status: 'existing', armId: ARM_CONTROL, isControl: true, offerId: null });
+    expect(await rowOf(LEAD)).toEqual(before);
+    expect(await leadState(LEAD)).toEqual(stateBefore);
+    expect(await count()).toBe(1);
+    expect(await count('forced')).toBe(0);
+    expect(info).toHaveBeenCalledWith(UPSELL_REVIEW_LOG.forceKept, { experiment: EXPERIMENT, arm: ARM_CONTROL, leadId: LEAD });
+    // Elle reste comptée dans son bras.
+    const stats = await getUpsellArmStats({ experimentId: EXPERIMENT, now: later(3600 * 2) });
+    expect(stats.find((arm) => arm.armId === ARM_CONTROL)?.assigned).toBe(1);
+  });
+
+  it('une fiche de recette (déjà forcée) peut changer de bras par un autre lien signé ; une fois commandée, plus rien ne bouge', async () => {
+    await seed();
+    await assignLead(input(recipe('a')));
+    const out = await assignLead(input({ ...recipe('b'), now: later(30) }));
+    expect(out).toMatchObject({ status: 'forced', armId: ARM_B });
+    expect(await count()).toBe(1);
+    expect(await rowOf(LEAD)).toMatchObject({ arm_id: ARM_B, forced: true });
+    await exec(`UPDATE upsell_assignment SET order_id = 'o_1', order_net_cents = 15800 WHERE chat_lead_id = $1`, [LEAD]);
+    await assignLead(input({ ...recipe('a'), now: later(60) }));
+    expect(await rowOf(LEAD)).toMatchObject({ arm_id: ARM_B, forced: true });
+  });
+
+  it('?upsell=off : rien d\'écrit, sans jeton ; clé inconnue, même « signée » : tirage normal, non forcé', async () => {
+    await seed();
+    expect(await assignLead(input({ forcedArmKey: 'off' }))).toEqual({ status: 'skipped', reason: 'forced_off' });
+    expect(await count()).toBe(0);
+    const out = await assignLead(input(recipe('zz')), { randomSeed: () => seedFor(ARM_A) });
+    expect(out).toMatchObject({ status: 'assigned', armId: ARM_A });
+    expect(await count('forced')).toBe(0);
+  });
+
+  it('ML-1 — aucune expérience servie : seul un lien signé désigne un bras du brouillon le plus récent ; la clé seule, rien', async () => {
     await seed({ experimentStatus: 'draft' });
     expect(await assignLead(input())).toEqual({ status: 'skipped', reason: 'no_experiment' });
+    expect(await assignLead(input({ forcedArmKey: 'a' }))).toEqual({ status: 'skipped', reason: 'no_experiment' });
+    expect(await assignLead(input({ forcedArmKey: 'a', forcedArmToken: tokenOf('b') }))).toEqual({ status: 'skipped', reason: 'no_experiment' });
     expect(await count()).toBe(0);
-    const out = await assignLead(input({ forcedArmKey: 'a' }));
+    const out = await assignLead(input(recipe('a')));
     expect(out).toMatchObject({ status: 'forced', experimentId: EXPERIMENT, armId: ARM_A });
     expect(await rowOf(LEAD)).toMatchObject({ forced: true, arm_id: ARM_A });
   });
@@ -357,9 +426,9 @@ describe('assignLead — bras forcé pour la recette (AR21)', () => {
   it('ML-1 — brouillon dont la présentation du bras n\'est pas publiée, ou l\'offre pas active : rien', async () => {
     await seed({ experimentStatus: 'draft' });
     await exec(`UPDATE upsell_presentation SET status = 'draft' WHERE id = 'upr_cartecasea0000000001'`);
-    expect(await assignLead(input({ forcedArmKey: 'a' }))).toEqual({ status: 'skipped', reason: 'not_eligible' });
+    expect(await assignLead(input(recipe('a')))).toEqual({ status: 'skipped', reason: 'not_eligible' });
     await exec(`UPDATE upsell_offer SET status = 'draft'`);
-    expect(await assignLead(input({ forcedArmKey: 'b' }))).toEqual({ status: 'skipped', reason: 'not_eligible' });
+    expect(await assignLead(input(recipe('b')))).toEqual({ status: 'skipped', reason: 'not_eligible' });
     expect(await count()).toBe(0);
   });
 });
@@ -374,6 +443,7 @@ describe('journaux upsell.assignment.*', () => {
       });
     }
     await assignLead(input(), { randomSeed: () => seedFor(ARM_A) });
+    await assignLead(input({ leadId: LEAD_2, ...recipe('b') }));
     await assignLead(input({ leadId: LEAD_2, forcedArmKey: 'b' }));
     await assignLead(input({ leadId: 'cl_inconnue000000000001' }));
     await recordUpsellState(stateInput({ selected: true }));
@@ -464,7 +534,7 @@ describe('recordUpsellState — exposition et coche', () => {
 
   it('sans écho d\'expérience : celle de l\'état de la fiche ; fiche forcée sur un brouillon : servie', async () => {
     await seed({ experimentStatus: 'draft' });
-    await assignLead(input({ forcedArmKey: 'a' }));
+    await assignLead(input(recipe('a')));
     const out = await recordUpsellState(stateInput({ experimentId: null, selected: true }));
     expect(out).toMatchObject({ status: 'recorded', experimentId: EXPERIMENT, armId: ARM_A, selected: true });
   });

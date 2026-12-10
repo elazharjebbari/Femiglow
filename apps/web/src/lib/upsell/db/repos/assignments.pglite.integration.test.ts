@@ -163,9 +163,19 @@ describe('fiche forcée (AR21)', () => {
     expect(await count('NOT forced')).toBe(0);
   });
 
-  it('une fiche déjà affectée passe au bras imposé, toujours sur une seule ligne', async () => {
-    const first = await upsellAssignmentsRepo.insertIfAbsent(input({ armId: ARM_A }));
+  it('une fiche déjà affectée par tirage n\'est JAMAIS réécrite par un forçage [revue I3]', async () => {
+    const first = await upsellAssignmentsRepo.insertIfAbsent(input({ armId: ARM_CONTROL }));
     expect(first.assignment.forced).toBe(false);
+    const forced = await upsellAssignmentsRepo.upsertForced(input({ armId: ARM_A, now: later(30) }));
+    expect(forced.created).toBe(false);
+    expect(forced.assignment).toMatchObject({ id: first.assignment.id, armId: ARM_CONTROL, forced: false });
+    expect(iso(forced.assignment.updatedAt)).toBe(iso(first.assignment.updatedAt));
+    expect(await count()).toBe(1);
+    expect(await count('forced')).toBe(0);
+  });
+
+  it('une fiche de recette (déjà forcée) passe au nouveau bras imposé, toujours sur une seule ligne', async () => {
+    const first = await upsellAssignmentsRepo.upsertForced(input({ armId: ARM_A }));
     const forced = await upsellAssignmentsRepo.upsertForced(input({ armId: ARM_CONTROL, now: later(30) }));
     expect(forced.created).toBe(false);
     expect(forced.assignment).toMatchObject({ id: first.assignment.id, armId: ARM_CONTROL, forced: true });

@@ -47,6 +47,7 @@ import {
   type StatsResult,
   type UpsellExperimentAction,
 } from './api';
+import { RecipeLinks, type RecipeLink } from './RecipeLinks';
 import { upsellErrorTextKey, upsellExtraText, upsellText, type UpsellTextKey } from './texts';
 import {
   formatUpsellAmount,
@@ -79,6 +80,11 @@ export interface ExperimentDetailProps {
   canOverrideSrm: boolean;
   /** Chiffres du moteur lus par la page au premier affichage ; nul : brouillon, ou lecture indisponible. */
   engine: ExperimentEngineView | null;
+  /**
+   * Liens de recette signés par le serveur (revue I3), un par bras. Passés par
+   * la page pour un compte qui a `upsell: write` seulement ; absents sinon.
+   */
+  recipeLinks?: { links: readonly RecipeLink[]; unavailable: boolean } | null;
   /** Horloge, pour les tests. */
   now?: () => Date;
 }
@@ -161,7 +167,7 @@ function errorText(error: unknown, statusLabel: string, otherName?: string): str
 
 // ─── Composant ───────────────────────────────────────────────────────────────
 
-export function ExperimentDetail({ experimentId, canWrite, canPublish, canOverrideSrm, engine: initialEngine, now = () => new Date() }: ExperimentDetailProps) {
+export function ExperimentDetail({ experimentId, canWrite, canPublish, canOverrideSrm, engine: initialEngine, recipeLinks = null, now = () => new Date() }: ExperimentDetailProps) {
   const router = useRouter();
   // Moteur rendu par la route de statistiques ; `undefined` tant qu'aucune réponse n'en a porté.
   const [liveEngine, setLiveEngine] = useState<ExperimentEngineView | null | undefined>(undefined);
@@ -701,6 +707,9 @@ export function ExperimentDetail({ experimentId, canWrite, canPublish, canOverri
           <Journal log={log} arms={arms} />
         </section>
       ) : null}
+
+      {/* Revue I3 : le forçage d'un bras passe par un lien signé, donné ici à qui peut écrire. */}
+      {canWrite && recipeLinks ? <RecipeLinks links={recipeLinks.links} unavailable={recipeLinks.unavailable} /> : null}
     </div>
   );
 }

@@ -18,6 +18,8 @@ vi.mock('./config', async (original) => ({
 }));
 
 import { UPSELL_LOG, UPSELL_SERVE_LOG, upsellServedSchema } from './contracts';
+import { upsellExperimentsRepo } from './db/repos/experiments';
+import { signUpsellForceToken } from './force-token';
 import { verifyUpsellQuote } from './offer-quote';
 import { loadServedUpsell, readForcedArmKey, readUpsellMedia, resolveUpsellImageAlt } from './serve';
 
@@ -219,33 +221,68 @@ describe('loadServedUpsell — rupture connue', () => {
   });
 });
 
-describe('loadServedUpsell — recette sur un brouillon (AR21, ML-1)', () => {
-  it('aucune expérience servie : sans ?upsell, null ; avec ?upsell=<clé>, le brouillon le plus récent', async () => {
+describe('loadServedUpsell — recette par lien signé (AR21, ML-1) [revue I3]', () => {
+  /** Jeton du lien de recette d'un bras de l'expérience du banc. */
+  const tokenOf = (armKey: string, experimentId: string = EXPERIMENT): string => {
+    const token = signUpsellForceToken({ experimentId, armKey });
+    if (!token) throw new Error('jeton impossible : secret absent');
+    return token;
+  };
+
+  it('aucune expérience servie : sans ?upsell, null ; avec le lien signé, le brouillon le plus récent', async () => {
     await seed({ experimentStatus: 'draft' });
     expect(await loadServedUpsell('step2_inline', { now: NOW })).toBeNull();
-    const served = await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a' });
+    const served = await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a', forcedArmToken: tokenOf('a') });
     expect(served?.experimentId).toBe(EXPERIMENT);
     expect(served?.forcedArmKey).toBe('a');
+    // Le jeton vérifié repart avec la page : le formulaire le renverra au tirage.
+    expect(served?.forcedArmToken).toBe(tokenOf('a'));
     expect(served?.presentations.length).toBe(3);
+  });
+
+  it('brouillon : ?upsell=<clé> SEUL, jeton faux, jeton d\'un autre bras ou d\'une autre expérience → null, et les brouillons ne sont même pas lus sans jeton', async () => {
+    await seed({ experimentStatus: 'draft' });
+    const list = vi.spyOn(upsellExperimentsRepo, 'list');
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a' })).toBeNull();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a', forcedArmToken: '   ' })).toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a', forcedArmToken: 'A'.repeat(43) })).toBeNull();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a', forcedArmToken: tokenOf('b') })).toBeNull();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a', forcedArmToken: tokenOf('a', 'uex_autre000000000000001') })).toBeNull();
+  });
+
+  it('sans secret sur le serveur : aucun lien de recette n\'est reconnu', async () => {
+    await seed({ experimentStatus: 'draft' });
+    const token = tokenOf('a');
+    delete process.env.PRICE_QUOTE_SECRET;
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a', forcedArmToken: token })).toBeNull();
   });
 
   it('clé inconnue du brouillon, ou ?upsell=off : null', async () => {
     await seed({ experimentStatus: 'draft' });
-    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'z' })).toBeNull();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'z', forcedArmToken: tokenOf('z') })).toBeNull();
     expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'off' })).toBeNull();
   });
 
   it('brouillon dont la présentation du bras n\'est pas publiée : null', async () => {
     await seed({ experimentStatus: 'draft' });
     await exec(`UPDATE upsell_presentation SET status = 'draft' WHERE id = 'upr_cartecasea0000000001'`);
-    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a' })).toBeNull();
-    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'c' })).not.toBeNull();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'a', forcedArmToken: tokenOf('a') })).toBeNull();
+    expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'c', forcedArmToken: tokenOf('c') })).not.toBeNull();
   });
 
-  it('expérience servie : ?upsell=<clé> est repris dans forcedArmKey, ?upsell=off ne sert rien', async () => {
+  it('expérience servie : le lien signé est repris dans forcedArmKey ; la clé seule est ignorée (la page reste celle de tout le monde) ; ?upsell=off ne sert rien', async () => {
     await seed();
-    expect((await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: ' B ' }))?.forcedArmKey).toBe('b');
-    expect((await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'inconnu' }))?.forcedArmKey).toBeNull();
+    const signed = await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: ' B ', forcedArmToken: ` ${tokenOf('b')} ` });
+    expect(signed?.forcedArmKey).toBe('b');
+    expect(signed?.forcedArmToken).toBe(tokenOf('b'));
+    const plain = await loadServedUpsell('step2_inline', { now: NOW });
+    const keyOnly = await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'b' });
+    expect(keyOnly?.forcedArmKey).toBeNull();
+    expect(keyOnly).toEqual(plain);
+    expect(plain && 'forcedArmToken' in plain).toBe(false);
+    expect((await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'b', forcedArmToken: tokenOf('a') }))?.forcedArmKey).toBeNull();
+    expect((await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'inconnu', forcedArmToken: tokenOf('inconnu') }))?.forcedArmKey).toBeNull();
     expect(await loadServedUpsell('step2_inline', { now: NOW, forcedArmKey: 'off' })).toBeNull();
   });
 

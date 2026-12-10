@@ -9,7 +9,7 @@ Toutes les actions de ce fichier sont faites par le propriétaire, ou par un age
 | Palier | État | Qui voit la carte | Durée | Tâche |
 |---|---|---|---|---|
 | P0 | Déployé, **service coupé deux fois** : variable `CHECKOUT_UPSELL` absente de l'environnement du serveur (coupe-circuit fermé par défaut, CO-41 : l'upsell ne lit alors rien en base) et `upsell_settings.enabled = false` | Personne. Formulaire identique à aujourd'hui | 24 h au moins | UPS-061 |
-| P1 | **Interne** : le propriétaire a ajouté `CHECKOUT_UPSELL=on` à l'environnement du serveur et redémarré le service (§1 bis), puis ouvert l'interrupteur de l'admin ; expérience du premier test créée et laissée **en brouillon** | Seulement qui ouvre `/kit?upsell=<clé de bras>` | Le temps de la recette (un à deux jours) | UPS-062 |
+| P1 | **Interne** : le propriétaire a ajouté `CHECKOUT_UPSELL=on` à l'environnement du serveur et redémarré le service (§1 bis), puis ouvert l'interrupteur de l'admin ; expérience du premier test créée et laissée **en brouillon** | Seulement qui ouvre un **lien de recette signé** `/kit?upsell=<clé de bras>&k=<jeton>`, copié dans l'atelier (détail de l'expérience, « Copier le lien de recette », droit `write`) | Le temps de la recette (un à deux jours) | UPS-062 |
 | P2 | **Premier test** : parts fixes, témoin, `auto_switch` à faux, décision à la main (Q9, AR23) | Les fiches tirées dans un bras A, B ou C ; le témoin ne voit rien | 7 jours pleins au moins, 42 au plus | UPS-063 |
 | P3 | **Décision à 7 jours** : gagnant déclaré à la main, test prolongé, ou arrêt | Après bascule : le gagnant, moins la part témoin gardée (10 %) | — | UPS-064 |
 | P4 | **Bilan livraison à 14 jours** après la décision : K07 et K08 relevés dans Trello | Inchangé | — | UPS-065 |
@@ -31,9 +31,11 @@ Tant que la variable n'est pas posée, l'interrupteur de l'admin n'a aucun effet
 
 L'arbitrage AR21 dit : `?upsell=<clé de bras>` force un bras, et il est ignoré quand le service est coupé. `09-experimentation/moteur.md` ne force un bras que sur une expérience **servie**. Or au palier P1 aucune expérience ne doit être servie au public.
 
-Règle retenue : service en marche et aucune expérience servie sur l'emplacement, le paramètre `?upsell=<clé>` désigne un bras de l'expérience **en brouillon** la plus récente de cet emplacement, si ses présentations sont publiées et son offre active. Sans le paramètre, rien n'est servi. La fiche est marquée `forced` : hors statistiques. Portée par UPS-031 et UPS-032.
+Règle retenue : service en marche et aucune expérience servie sur l'emplacement, un **lien de recette signé** désigne un bras de l'expérience **en brouillon** la plus récente de cet emplacement, si ses présentations sont publiées et son offre active. Sans lien signé, rien n'est servi. La fiche est marquée `forced` : hors statistiques. Portée par UPS-031 et UPS-032.
 
-Conséquence acceptée : pendant P1, quelqu'un qui devine `?upsell=a` voit l'offre et peut commander un 2e kit à 59 MAD. C'est une vraie commande, à un prix voulu. P1 dure un à deux jours.
+**Modifiée le 10/12/2026 après la revue indépendante (constat I3) : le forçage est signé.** `?upsell=<clé>` seul ne force plus rien (`?upsell=off`, lui, reste permis à tous : il masque la carte). Le lien de recette est `?upsell=<clé>&k=<jeton>` ; le jeton est un HMAC de la clé de bras, dans son expérience, par le secret du devis de prix (`PRICE_QUOTE_SECRET`), vérifié en temps constant au rendu de la page et au tirage (`PATCH …/upsell`). Sans secret sur le serveur : aucun forçage. Les liens se copient dans l'atelier, détail de l'expérience, un bouton « Copier le lien de recette » par bras, pour un compte qui a `upsell: write`. Un lien de recette ne réécrit jamais le bras d'une fiche déjà tirée au sort (une fiche du témoin reste au témoin, AR01) ; seule une fiche de recette, déjà forcée, peut changer de bras par un autre lien.
+
+La conséquence acceptée à l'origine (« quelqu'un qui devine `?upsell=a` voit l'offre ») ne tient plus : il faut le lien. Un lien de recette qui fuit (recopié dans une publicité) reste utilisable par qui l'a, pour cette expérience seulement : ne pas le diffuser ; changer de secret l'invalide, avec les devis en cours.
 
 Si cette règle est refusée : la recette interne se fait sur un serveur local seulement, et P2 commence sans essai en production. Non recommandé : l'essai Baiti et Trello (Q5) demande la production.
 
@@ -103,4 +105,5 @@ Les commandes déjà passées avec un 2e kit restent telles quelles, à tous les
 - Ce que Baiti fait d'une commande à 2 kits (Q5) : c'est l'objet de l'essai de P1.
 - L'ouverture (§1 bis) et le niveau 2 du retour arrière supposent que le service relit ses variables au redémarrage, comme les autres variables de `src/lib/env.ts`. Non essayé. L'endroit où le service `femiglow` prend ses variables (unité systemd, fichier d'environnement) n'a pas été lu : c'est le propriétaire qui le sait.
 - Le libellé des réglages de l'atelier dit « La variable du serveur (CHECKOUT_UPSELL) est sur off » quand le serveur coupe ; depuis CO-41 c'est aussi le cas quand la variable est simplement absente. Libellé à reformuler (« n'autorise pas le service »), non modifié ici.
-- La décision ML-1 n'est pas dans le référentiel : à valider.
+- La décision ML-1 n'est pas dans le référentiel : à valider. L'arbitrage AR21 du référentiel (« `?upsell=<clé de bras>` ») est précisé par le forçage signé (revue I3) : le référentiel n'a pas été retouché.
+- Les parcours Playwright qui choisissent un bras par l'adresse doivent passer par `recipeQuery()` (`e2e/_helpers/upsell.ts`), avec `PRICE_QUOTE_SECRET` donné à Playwright comme au serveur de test. `e2e/upsell-admin.spec.ts` est converti ; `e2e/upsell-step2.spec.ts` ne l'est pas encore (fichier en cours de modification par une autre voie le 10/12/2026). Aucun des deux n'a été relancé après ce changement.
