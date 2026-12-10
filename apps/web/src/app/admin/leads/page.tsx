@@ -22,16 +22,21 @@ export default async function AdminLeadsPage({
   const filters = parsed.success ? parsed.data : leadFiltersSchema.parse({});
   const { period, ...listFilters } = filters;
   // UPS-053 — filtre « Upsell » et filtre de bras (posé par un lien de l'atelier).
-  const upsell = readUpsellFilter(searchParams.upsell);
-  const arm = readArmFilter(searchParams.arm);
-  const { rows, total, page, pageSize, sourceStats } = await listLeads({
+  const askedUpsell = readUpsellFilter(searchParams.upsell);
+  const askedArm = readArmFilter(searchParams.arm);
+  const { rows, total, page, pageSize, sourceStats, upsellVisible } = await listLeads({
     ...listFilters,
     ...(period === 'all' ? {} : { from: new Date(Date.now() - Number(period) * 86_400_000) }),
-    ...(upsell ? { upsell } : {}),
-    ...(arm ? { arm } : {}),
+    ...(askedUpsell ? { upsell: askedUpsell } : {}),
+    ...(askedArm ? { arm: askedArm } : {}),
   });
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const query = { ...filters, upsell, arm };
+  // CO-36 — service coupé et aucune donnée d'upsell en base : l'écran est celui
+  // d'avant (ni colonne « Panier », ni filtre, ni paramètre d'upsell dans les
+  // liens) ; `listLeads` a ignoré les deux filtres.
+  const upsell = upsellVisible ? askedUpsell : undefined;
+  const arm = upsellVisible ? askedArm : undefined;
+  const query = upsellVisible ? { ...filters, upsell, arm } : { ...filters };
   const filtered = Boolean(filters.channel || filters.kind);
 
   return (
@@ -76,7 +81,7 @@ export default async function AdminLeadsPage({
           </span>
         </p>
       ) : null}
-      <form className="mb-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-6" role="search">
+      <form className={`mb-6 grid gap-3 sm:grid-cols-3 ${upsellVisible ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`} role="search">
         {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
         {arm ? <input type="hidden" name="arm" value={arm} /> : null}
         <label className="block">
@@ -133,18 +138,20 @@ export default async function AdminLeadsPage({
             ))}
           </select>
         </label>
-        <label className="block">
-          <span className="block text-xs font-medium text-stone-600">{upsellText('upsell.leads.filtre')}</span>
-          <select
-            name="upsell"
-            defaultValue={upsell ?? ''}
-            className="mt-1 block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">{upsellText('upsell.leads.filtre.tous')}</option>
-            <option value="with">{upsellText('upsell.leads.filtre.with')}</option>
-            <option value="checked">{upsellText('upsell.leads.filtre.checked')}</option>
-          </select>
-        </label>
+        {upsellVisible ? (
+          <label className="block">
+            <span className="block text-xs font-medium text-stone-600">{upsellText('upsell.leads.filtre')}</span>
+            <select
+              name="upsell"
+              defaultValue={upsell ?? ''}
+              className="mt-1 block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">{upsellText('upsell.leads.filtre.tous')}</option>
+              <option value="with">{upsellText('upsell.leads.filtre.with')}</option>
+              <option value="checked">{upsellText('upsell.leads.filtre.checked')}</option>
+            </select>
+          </label>
+        ) : null}
         <label className="block">
           <span className="block text-xs font-medium text-stone-600">Tri</span>
           <select
@@ -158,7 +165,7 @@ export default async function AdminLeadsPage({
         </label>
         <button
           type="submit"
-          className="self-end rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800 sm:col-span-3 sm:w-fit lg:col-span-6"
+          className={`self-end rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800 sm:col-span-3 sm:w-fit ${upsellVisible ? 'lg:col-span-6' : 'lg:col-span-5'}`}
         >
           Appliquer
         </button>
@@ -176,7 +183,7 @@ export default async function AdminLeadsPage({
                 <Th>Source</Th>
                 <Th>Contact</Th>
                 <Th>Ville</Th>
-                <Th>{upsellText('upsell.leads.col.panier')}</Th>
+                {upsellVisible ? <Th>{upsellText('upsell.leads.col.panier')}</Th> : null}
                 <Th>Parcours</Th>
                 <Th>Webhook</Th>
                 <Th>Statut</Th>
@@ -209,9 +216,11 @@ export default async function AdminLeadsPage({
                       ) : null}
                     </div>
                   </Td>
-                  <Td>
-                    <BasketCell basket={l.basket} />
-                  </Td>
+                  {upsellVisible ? (
+                    <Td>
+                      <BasketCell basket={l.basket} />
+                    </Td>
+                  ) : null}
                   <Td>
                     <div className="space-y-1">
                       <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-700">

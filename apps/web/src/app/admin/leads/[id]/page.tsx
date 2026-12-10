@@ -4,7 +4,7 @@ import { AdminShell } from '@/components/admin/AdminShell';
 import { LeadSourceBadge } from '@/components/admin/leads/LeadSourceBadge';
 import { UPSELL_ADMIN_TEXTS, upsellText, type UpsellTextKey } from '@/components/admin/upsell/texts';
 import { getLeadById, nextValidStatuses, sourceOf, type LeadUpsellDetail } from '@/lib/db/queries/leads';
-import { requireUpsell } from '@/lib/upsell/admin/guard';
+import { canUpsell } from '@/lib/upsell/admin/guard';
 import { listLeadEvents } from '@/lib/db/queries/lead-events';
 import { LeadStatusMenu } from '@/components/admin/LeadStatusMenu';
 import { LeadNoteForm } from '@/components/admin/LeadNoteForm';
@@ -20,8 +20,9 @@ export default async function AdminLeadDetailPage({ params }: { params: { id: st
   // UPS-053 — l'upsell de la fiche ; nul sans trace d'upsell (écran d'avant).
   const upsell = data.upsell;
   const orderUpsell = upsell?.order && upsell.order.upsellCents > 0 ? upsell.order : null;
-  // Les liens vers l'atelier ne s'affichent qu'avec le droit upsell:read.
-  const workshop = upsell ? await canReadUpsell(`/admin/leads/${params.id}`) : false;
+  // Les liens vers l'atelier ne s'affichent qu'avec le droit upsell:read, lu
+  // sans journal (CO-33) : un rôle sans ce droit ne fait rien d'interdit ici.
+  const workshop = upsell ? await canReadUpsell() : false;
 
   return (
     <AdminShell adminEmail={session.email} active="leads">
@@ -137,7 +138,20 @@ export default async function AdminLeadDetailPage({ params }: { params: { id: st
             </p>
             <ul className="divide-y divide-stone-100">
               {data.items.map((it) => {
-                const line = upsell?.order?.lines[it.id];
+                // CO-36 — fiche sans trace d'upsell : la ligne d'avant, nœud pour nœud.
+                if (!upsell) {
+                  return (
+                    <li key={it.id} className="flex justify-between py-2">
+                      <span>
+                        {it.name} ×{it.quantity}
+                      </span>
+                      <span className="tabular-nums text-stone-600">
+                        {((it.unitPriceCents * it.quantity) / 100).toFixed(2)}
+                      </span>
+                    </li>
+                  );
+                }
+                const line = upsell.order?.lines[it.id];
                 const isUpsell = line?.kind === 'upsell';
                 const compareAt = isUpsell ? line.compareAtUnitPriceCents : null;
                 return (
@@ -229,10 +243,9 @@ export default async function AdminLeadDetailPage({ params }: { params: { id: st
 }
 
 /** Le rôle a-t-il `upsell: read` ? Jamais d'exception : sans le droit, pas de lien, la fiche reste lisible. */
-async function canReadUpsell(route: string): Promise<boolean> {
+async function canReadUpsell(): Promise<boolean> {
   try {
-    await requireUpsell('read', route);
-    return true;
+    return await canUpsell('read');
   } catch {
     return false;
   }

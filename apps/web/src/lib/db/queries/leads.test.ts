@@ -15,6 +15,10 @@ const fake = vi.hoisted(() => ({
   offers: [] as Array<Record<string, unknown>>,
   arms: [] as Array<Record<string, unknown>>,
   experiments: [] as Array<Record<string, unknown>>,
+  /** CO-36 — `upsell_settings.enabled` ; `null` : la table est illisible (migration non jouée). */
+  enabled: false as boolean | null,
+  /** CO-36 — valeur de la variable serveur `CHECKOUT_UPSELL`. */
+  envSwitch: 'on' as string | undefined,
   /** Tables lues, dans l'ordre : sert à prouver qu'aucune lecture n'est ajoutée sans upsell. */
   reads: [] as string[],
 }));
@@ -50,6 +54,7 @@ vi.mock('@/lib/db/client', async () => {
         if (table === dbSchema.outboundWebhookLog) return chain([]);
         if (table === upsellSchema.upsellOffer) return (fake.reads.push('upsell_offer'), fake.failUpsellTables ? failing() : chain(fake.offers));
         if (table === upsellSchema.upsellArm) return (fake.reads.push('upsell_arm'), fake.failUpsellTables ? failing() : chain(fake.arms));
+        if (table === upsellSchema.upsellSettings) return (fake.reads.push('upsell_settings'), fake.enabled === null ? failing() : chain([{ id: 'default', enabled: fake.enabled }]));
         if (table === upsellSchema.upsellExperiment) return (fake.reads.push('upsell_experiment'), fake.failUpsellTables ? failing() : chain(fake.experiments));
         return (fake.reads.push('leads'), chain(fake.leads));
       },
@@ -63,6 +68,10 @@ vi.mock('@/lib/chat/db/client', async () => {
     ...actual,
     chatDb: () => (fake.on ? { select: () => ({ from: () => (fake.reads.push('chat_lead'), chain(fake.chatLeads)) }) } : actual.chatDb()),
   };
+});
+vi.mock('@/lib/env', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/env')>('@/lib/env');
+  return { ...actual, env: new Proxy(actual.env, { get: (target, key) => (key === 'CHECKOUT_UPSELL' ? fake.envSwitch : Reflect.get(target, key)) }) };
 });
 vi.mock('@/lib/logging/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -78,7 +87,7 @@ import {
 } from './leads';
 
 beforeEach(() => {
-  Object.assign(fake, { on: false, failUpsellTables: false, leads: [], chatLeads: [], orders: [], orderItems: [], offers: [], arms: [], experiments: [], reads: [] });
+  Object.assign(fake, { on: false, failUpsellTables: false, leads: [], chatLeads: [], orders: [], orderItems: [], offers: [], arms: [], experiments: [], enabled: false, envSwitch: 'on', reads: [] });
 });
 
 describe('queries.leads', () => {
@@ -217,6 +226,8 @@ describe('listLeads — panier et filtre « Upsell » (UPS-053)', () => {
   });
 
   it('sans aucune donnée d\'upsell : aucune table d\'upsell ni ligne de commande n\'est lue, les montants s\'affichent', async () => {
+    // CO-36 — variable serveur coupée : pas même la lecture du réglage.
+    fake.envSwitch = 'off';
     fake.chatLeads = [
       wizardLead('cl_cmd'),
       wizardLead('cl_panier', { cartSnapshot: { items: [KIT], totalCents: 19900, currency: 'MAD' } }),
@@ -232,6 +243,57 @@ describe('listLeads — panier et filtre « Upsell » (UPS-053)', () => {
     expect(fake.reads.filter((table) => table.startsWith('upsell_') || table === 'order_items')).toEqual([]);
     // Les mêmes lectures qu'avant ce travail : leads, orders, chat_lead.
     expect(fake.reads).toEqual(['leads', 'orders', 'chat_lead']);
+    expect(result.upsellVisible).toBe(false);
+  });
+
+  describe('upsellVisible — service coupé ET aucune donnée : écran d\'avant (CO-36)', () => {
+    const plain = () => {
+      fake.chatLeads = [wizardLead('cl_cmd'), wizardLead('cl_panier', { cartSnapshot: { items: [KIT], totalCents: 19900, currency: 'MAD' } })];
+      fake.orders = [order('o1', 'cl_cmd')];
+    };
+
+    it('variable en marche, réglage de l\'admin coupé, aucune donnée : faux, une seule lecture de plus (le réglage)', async () => {
+      plain();
+      fake.enabled = false;
+      expect((await listLeads()).upsellVisible).toBe(false);
+      expect(fake.reads).toEqual(['leads', 'orders', 'chat_lead', 'upsell_settings']);
+    });
+
+    it('table des réglages illisible (migration non jouée) : faux, la liste s\'affiche', async () => {
+      plain();
+      fake.enabled = null;
+      const result = await listLeads();
+      expect(result.upsellVisible).toBe(false);
+      expect(result.total).toBe(2);
+    });
+
+    it('service en marche (variable et réglage), aucune donnée : vrai', async () => {
+      plain();
+      fake.enabled = true;
+      expect((await listLeads()).upsellVisible).toBe(true);
+    });
+
+    it.each([
+      ['commande avec 2e kit', () => (fake.orders = [order('o1', 'cl_cmd', { upsellCents: 5900 })])],
+      ['commande d\'un bras, témoin compris', () => (fake.orders = [order('o1', 'cl_cmd', { upsellArmId: 'uar_t' })])],
+      ['fiche entrée dans une expérience', () => (fake.chatLeads = [wizardLead('cl_cmd', { upsellState: { ...STATE, selected: false, upsellCents: 0 } })])],
+    ])('service coupé mais %s : vrai, sans lire le réglage', async (_label, seed) => {
+      plain();
+      fake.envSwitch = 'off';
+      seed();
+      expect((await listLeads()).upsellVisible).toBe(true);
+      expect(fake.reads).not.toContain('upsell_settings');
+    });
+
+    it('rien à montrer : les filtres upsell et arm sont ignorés, la liste est celle d\'avant', async () => {
+      plain();
+      fake.envSwitch = 'off';
+      const unfiltered = await listLeads();
+      const filtered = await listLeads({ upsell: 'with', arm: 'uar_a' });
+      expect(filtered.upsellVisible).toBe(false);
+      expect(filtered.rows.map((row) => row.id)).toEqual(unfiltered.rows.map((row) => row.id));
+      expect(filtered.total).toBe(2);
+    });
   });
 
   it('commande avec 2e kit et fiche cochée : pastilles avec le nom et le type de l\'offre', async () => {
@@ -282,12 +344,16 @@ describe('listLeads — panier et filtre « Upsell » (UPS-053)', () => {
     expect(broken.rows[0]?.basket).toMatchObject({ netCents: 15800, upsell: { state: 'ordered', offer: { id: 'uof_supprimee', name: null } } });
   });
 
-  it('magasin en mémoire (sans base) : un filtre « Upsell » ne retient rien, sans filtre rien ne change', async () => {
+  // CO-36 — avant cette décision, un filtre « Upsell » ne retenait rien en mémoire ;
+  // sans service ni donnée, il est désormais ignoré (écran d'avant).
+  it('magasin en mémoire (sans base) : rien à montrer, un filtre « Upsell » est ignoré, rien ne change', async () => {
     fake.on = false;
     resetMemoryStore();
     await createLead({ email: 'a@x.co' });
-    expect((await listLeads()).rows.map((row) => row.basket)).toEqual([null]);
-    expect((await listLeads({ upsell: 'with' })).total).toBe(0);
+    const plain = await listLeads();
+    expect(plain.rows.map((row) => row.basket)).toEqual([null]);
+    expect(plain.upsellVisible).toBe(false);
+    expect((await listLeads({ upsell: 'with' })).total).toBe(1);
   });
 });
 

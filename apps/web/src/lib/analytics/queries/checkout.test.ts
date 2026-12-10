@@ -511,20 +511,44 @@ describe('getCheckoutData — bloc upsell (UPS-053)', () => {
     expect(data.steps.map((step) => step.stage)).toEqual([...CHECKOUT_STAGES]);
   });
 
-  it('sans aucune donnée d\'upsell : marches à 0, rien en base, pas en service', async () => {
+  // CO-36 — avant cette décision, le bloc était rendu à zéro ; il est désormais omis.
+  it('sans aucune donnée d\'upsell et service coupé : aucun bloc, les données sont celles d\'avant (CO-36)', async () => {
     seedPlainFunnel();
     const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.upsell).toBeUndefined();
+    expect(Object.keys(data).sort()).toEqual(['range', 'steps', 'timeToSubmit', 'topAbandonedFields', 'topErrors', 'totals']);
+  });
+
+  it('service en marche, aucune donnée : bloc rendu, marches à 0 (CO-36)', async () => {
+    seedPlainFunnel();
+    Object.assign(fakeDb, { on: true, orders: { orders: 2, net_cents: '19800', with_upsell: 0, units: '2', any_upsell: false }, enabled: true });
+    const data = await getCheckoutData(FILTERS, NOW);
     expect(data.upsell).toEqual({
-      step2Views: 3,
+      step2Views: 0,
       viewed: 0,
       selected: 0,
       purchasesWithUpsell: 0,
-      avgBasketNetCents: null,
-      unitsPerOrder: null,
-      ordersInDb: null,
-      ordersWithUpsellInDb: null,
-      inService: false,
+      avgBasketNetCents: 9900,
+      unitsPerOrder: 1,
+      ordersInDb: 2,
+      ordersWithUpsellInDb: 0,
+      inService: true,
     });
+  });
+
+  it('service coupé mais une commande avec upsell existe hors période : bloc rendu (CO-36)', async () => {
+    mockEnv.CHECKOUT_UPSELL = 'off';
+    Object.assign(fakeDb, { on: true, orders: { orders: 1, net_cents: '9900', with_upsell: 0, units: '1', any_upsell: true }, enabled: false });
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.upsell).toMatchObject({ inService: false, ordersInDb: 1, ordersWithUpsellInDb: 0 });
+    expect(data.upsell).not.toHaveProperty('anyUpsellOrder');
+  });
+
+  it('service coupé, sans base, mais des événements upsell_* sur la période : bloc rendu (CO-36)', async () => {
+    seedPlainFunnel();
+    pushEvent({ id: 'v1', sessionId: 's1', eventName: 'upsell_view', receivedAt: new Date(FROM.getTime() + 150_000) });
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.upsell).toMatchObject({ viewed: 1, inService: false, ordersInDb: null });
   });
 
   it('les événements upsell_* ne changent ni les marches ni les ratios existants', async () => {
@@ -577,24 +601,45 @@ describe('getCheckoutData — bloc upsell (UPS-053)', () => {
     expect(fakeDb.queries.filter((query) => query === 'orders')).toHaveLength(1);
   });
 
-  it('base sans commande sur la période : 0 commande, moyennes nulles', async () => {
-    Object.assign(fakeDb, { on: true, orders: { orders: 0, net_cents: '0', with_upsell: 0, units: '0' }, enabled: false });
+  it('base sans commande sur la période, service en marche : 0 commande, moyennes nulles', async () => {
+    Object.assign(fakeDb, { on: true, orders: { orders: 0, net_cents: '0', with_upsell: 0, units: '0' }, enabled: true });
     const data = await getCheckoutData(FILTERS, NOW);
-    expect(data.upsell).toMatchObject({ ordersInDb: 0, avgBasketNetCents: null, unitsPerOrder: null, ordersWithUpsellInDb: 0, inService: false });
+    expect(data.upsell).toMatchObject({ ordersInDb: 0, avgBasketNetCents: null, unitsPerOrder: null, ordersWithUpsellInDb: 0, inService: true });
   });
 
-  it('requête des commandes ou réglages illisibles : valeurs nulles, l\'entonnoir est rendu', async () => {
+  it('base sans commande avec upsell, réglage de l\'admin coupé : aucun bloc (CO-36)', async () => {
+    Object.assign(fakeDb, { on: true, orders: { orders: 3, net_cents: '29700', with_upsell: 0, units: '3', any_upsell: false }, enabled: false });
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.upsell).toBeUndefined();
+  });
+
+  it('requête des commandes illisible, service en marche : valeurs nulles, l\'entonnoir est rendu', async () => {
+    Object.assign(fakeDb, { on: true, orders: null, enabled: true });
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.steps).toHaveLength(6);
+    expect(data.upsell).toMatchObject({ ordersInDb: null, avgBasketNetCents: null, unitsPerOrder: null, ordersWithUpsellInDb: null, inService: true });
+  });
+
+  it('requête des commandes et réglages illisibles (migration non jouée) : aucun bloc, l\'entonnoir est rendu (CO-36)', async () => {
     Object.assign(fakeDb, { on: true, orders: null, enabled: null });
     const data = await getCheckoutData(FILTERS, NOW);
     expect(data.steps).toHaveLength(6);
-    expect(data.upsell).toMatchObject({ ordersInDb: null, avgBasketNetCents: null, unitsPerOrder: null, ordersWithUpsellInDb: null, inService: false });
+    expect(data.upsell).toBeUndefined();
   });
 
-  it('coupe-circuit serveur : pas en service, sans lire les réglages', async () => {
+  it('coupe-circuit serveur : pas en service, sans lire les réglages ; aucune donnée : aucun bloc (CO-36)', async () => {
     mockEnv.CHECKOUT_UPSELL = 'off';
     Object.assign(fakeDb, { on: true, orders: { orders: 1, net_cents: '9900', with_upsell: 0, units: '1' }, enabled: true });
     const data = await getCheckoutData(FILTERS, NOW);
-    expect(data.upsell).toMatchObject({ inService: false, ordersInDb: 1, avgBasketNetCents: 9900, unitsPerOrder: 1 });
+    expect(data.upsell).toBeUndefined();
+    expect(fakeDb.queries).not.toContain('settings');
+  });
+
+  it('coupe-circuit serveur, commande avec 2e kit sur la période : bloc rendu, pas en service, réglages non lus', async () => {
+    mockEnv.CHECKOUT_UPSELL = 'off';
+    Object.assign(fakeDb, { on: true, orders: { orders: 1, net_cents: '15800', with_upsell: 1, units: '2' }, enabled: true });
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.upsell).toMatchObject({ inService: false, ordersInDb: 1, avgBasketNetCents: 15800, unitsPerOrder: 2, ordersWithUpsellInDb: 1 });
     expect(fakeDb.queries).not.toContain('settings');
   });
 });

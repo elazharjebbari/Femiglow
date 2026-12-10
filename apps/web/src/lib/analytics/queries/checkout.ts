@@ -138,7 +138,11 @@ export interface CheckoutData {
   timeToSubmit: CheckoutTimeToSubmit;
   topErrors: CheckoutFormError[];
   topAbandonedFields: CheckoutAbandonedField[];
-  /** UPS-053 — facultatif : absent des données d'avant, l'écran s'affiche alors comme avant. */
+  /**
+   * UPS-053 — facultatif. CO-36 : absent quand le service est coupé ET qu'aucune
+   * donnée d'upsell n'existe (ni commande avec 2e kit ou bras en base, ni
+   * événement `upsell_*` sur la période) ; l'écran est alors celui d'avant.
+   */
   upsell?: CheckoutUpsellBlock;
 }
 
@@ -324,9 +328,14 @@ export async function getCheckoutData(
     .slice(0, 10);
 
   // UPS-053 — une panne de cet ajout ne casse pas l'écran : le bloc est omis.
+  // CO-36 — service coupé et aucune donnée d'upsell : le bloc est omis aussi.
   let upsell: CheckoutUpsellBlock | undefined;
   try {
-    upsell = { ...countUpsellSessions(events), ...(await fetchOrderBasketStats(range.from, range.to)), inService: await readUpsellInService() };
+    const sessions = countUpsellSessions(events);
+    const { anyUpsellOrder, ...orderStats } = await fetchOrderBasketStats(range.from, range.to);
+    const inService = await readUpsellInService();
+    const hasUpsellData = anyUpsellOrder || sessions.viewed > 0 || sessions.selected > 0 || sessions.purchasesWithUpsell > 0;
+    if (inService || hasUpsellData) upsell = { ...sessions, ...orderStats, inService };
   } catch (error) {
     logger.warn(UPSELL_LOG.adminStatsFailed, { screen: 'analytics_checkout', message: error instanceof Error ? error.message : String(error) });
   }
@@ -474,13 +483,17 @@ export function countUpsellSessions(
   return { step2Views: step2.size, viewed: viewed.size, selected: selected.size, purchasesWithUpsell: purchases.size };
 }
 
-type OrderBasketStats = Pick<CheckoutUpsellBlock, 'avgBasketNetCents' | 'unitsPerOrder' | 'ordersInDb' | 'ordersWithUpsellInDb'>;
-const NO_ORDER_STATS: OrderBasketStats = { avgBasketNetCents: null, unitsPerOrder: null, ordersInDb: null, ordersWithUpsellInDb: null };
+type OrderBasketStats = Pick<CheckoutUpsellBlock, 'avgBasketNetCents' | 'unitsPerOrder' | 'ordersInDb' | 'ordersWithUpsellInDb'> & {
+  /** CO-36 — une commande avec 2e kit ou avec un bras existe, toutes périodes confondues. */
+  anyUpsellOrder: boolean;
+};
+const NO_ORDER_STATS: OrderBasketStats = { avgBasketNetCents: null, unitsPerOrder: null, ordersInDb: null, ordersWithUpsellInDb: null, anyUpsellOrder: false };
 
 /**
  * Panier moyen hors livraison (K03) et unités par commande, sur toutes les
  * commandes de la période, lues en base : les filtres appareil et trafic ne
  * s'appliquent pas. Sans base, ou si la requête échoue : tout à nul (« — »).
+ * La même requête dit si une commande avec upsell existe, hors période (CO-36).
  */
 async function fetchOrderBasketStats(from: Date, to: Date): Promise<OrderBasketStats> {
   const drizzle = db();
@@ -490,6 +503,7 @@ async function fetchOrderBasketStats(from: Date, to: Date): Promise<OrderBasketS
       sql`SELECT count(*)::int AS orders,
                  coalesce(sum(o.total_cents - o.shipping_cents), 0)::bigint AS net_cents,
                  (count(*) FILTER (WHERE o.upsell_cents > 0))::int AS with_upsell,
+                 (SELECT EXISTS (SELECT 1 FROM orders ou WHERE ou.upsell_cents > 0 OR ou.upsell_arm_id IS NOT NULL)) AS any_upsell,
                  coalesce((SELECT sum(i.quantity)
                              FROM order_items i
                              JOIN orders oi ON oi.id = i.order_id
@@ -507,6 +521,7 @@ async function fetchOrderBasketStats(from: Date, to: Date): Promise<OrderBasketS
     return {
       ordersInDb: orders,
       ordersWithUpsellInDb: withUpsell,
+      anyUpsellOrder: withUpsell > 0 || row.any_upsell === true || row.any_upsell === 't',
       avgBasketNetCents: orders > 0 ? Math.round(net / orders) : null,
       unitsPerOrder: orders > 0 ? units / orders : null,
     };

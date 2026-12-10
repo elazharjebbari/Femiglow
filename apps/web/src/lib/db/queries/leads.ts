@@ -13,7 +13,9 @@ import {
   type LeadSourceKind,
 } from '@/lib/leads/lead-source';
 import { logger } from '@/lib/logging/logger';
+import { isUpsellEnvOn } from '@/lib/upsell/config';
 import { UPSELL_LOG, type UpsellLeadState, type UpsellOfferType } from '@/lib/upsell/contracts';
+import { upsellSettingsRepo } from '@/lib/upsell/db/repos/settings';
 import { upsellArm, upsellExperiment, upsellOffer } from '@/lib/upsell/db/schema';
 import { listLatestOutboundLogsBySourceIds } from '@/lib/webhooks/outbound/log-queries';
 
@@ -154,6 +156,20 @@ function matchesUpsellFilter(basket: LeadBasket | null, filters: LeadFilters): b
 }
 
 type Drizzle = NonNullable<ReturnType<typeof db>>;
+
+/**
+ * CO-36 — l'upsell est-il en service ? Les deux interrupteurs (D16), dans
+ * l'ordre : la variable serveur (aucune requête si elle coupe), puis le réglage
+ * de l'admin. Illisible (table absente, panne) : « coupé », sans bruit.
+ */
+async function readUpsellInService(drizzle: Drizzle): Promise<boolean> {
+  if (!isUpsellEnvOn()) return false;
+  try {
+    return await upsellSettingsRepo.isEnabled(drizzle);
+  } catch {
+    return false;
+  }
+}
 
 /** Noms et types des offres citées. Une panne ne casse pas l'écran : les identifiants restent. */
 async function loadOffers(drizzle: Drizzle, ids: readonly string[]): Promise<Map<string, LeadUpsellOfferRef>> {
@@ -308,6 +324,13 @@ export interface LeadListResult {
   page: number;
   pageSize: number;
   sourceStats: LeadSourceStats;
+  /**
+   * CO-36 — faux quand le service est coupé ET qu'aucune donnée d'upsell
+   * n'existe (ni commande avec 2e kit ou bras, ni fiche entrée dans une
+   * expérience) : la liste est alors celle d'avant, sans colonne « Panier » ni
+   * filtre « Upsell », et les filtres `upsell` et `arm` sont ignorés.
+   */
+  upsellVisible: boolean;
 }
 
 export function sourceOf(lead: Lead): LeadSource {
@@ -352,7 +375,12 @@ function summarizeSources(leads: Lead[]): LeadSourceStats {
 }
 
 /** Applique les filtres de source, puis pagine, à la fin de `listLeads`. */
-function finishList(all: Lead[], filters: LeadFilters, baskets: ReadonlyMap<string, LeadBasket> = new Map()): LeadListResult {
+function finishList(
+  all: Lead[],
+  filters: LeadFilters,
+  baskets: ReadonlyMap<string, LeadBasket> = new Map(),
+  upsellVisible = false,
+): LeadListResult {
   const page = filters.page ?? 1;
   const pageSize = filters.pageSize ?? 25;
   const sourceStats = summarizeSources(all);
@@ -376,6 +404,7 @@ function finishList(all: Lead[], filters: LeadFilters, baskets: ReadonlyMap<stri
     page,
     pageSize,
     sourceStats,
+    upsellVisible,
   };
 }
 
@@ -445,6 +474,8 @@ export async function listLeads(filters: LeadFilters = {}): Promise<LeadListResu
     //    écran admin, OK en pratique.
     const cdb = chatDb();
     const chatRows: Lead[] = [];
+    // CO-36 — une donnée d'upsell existe-t-elle ? Lu sur ce qui est déjà chargé.
+    let hasUpsellData = orderLinks.some((order) => cents(order.upsellCents) > 0 || Boolean(order.upsellArmId));
     if (cdb) {
       const all = await cdb
         .select()
@@ -462,6 +493,7 @@ export async function listLeads(filters: LeadFilters = {}): Promise<LeadListResu
           step1Abandon: step1AbandonLogs.get(row.id)?.status,
         });
         keepBasket(row.id, orderByChatLead.get(row.id), row);
+        if (row.upsellState) hasUpsellData = true;
         if (matchesLeadFilter(mapped, filters)) chatRows.push(mapped);
       }
     }
@@ -469,7 +501,10 @@ export async function listLeads(filters: LeadFilters = {}): Promise<LeadListResu
     // 3. Merge + tri + pagination.
     const legacyRows = (ecommerceRows as Lead[]).filter((r) => !legacyLeadIdsLinkedToWizard.has(r.id));
     for (const row of legacyRows) keepBasket(row.id, orderByLegacyLead.get(row.id));
-    const upsellFiltered = Boolean(filters.upsell || filters.arm);
+    // CO-36 — service coupé et aucune donnée : écran d'avant, filtres d'upsell ignorés.
+    // Le réglage n'est lu que s'il reste à décider (aucune donnée en base).
+    const upsellVisible = hasUpsellData || (await readUpsellInService(drizzle));
+    const upsellFiltered = upsellVisible && Boolean(filters.upsell || filters.arm);
     const merged: Lead[] = [
       ...legacyRows
         .map((r) => ({
@@ -487,14 +522,14 @@ export async function listLeads(filters: LeadFilters = {}): Promise<LeadListResu
         ? a.createdAt.getTime() - b.createdAt.getTime()
         : b.createdAt.getTime() - a.createdAt.getTime(),
     );
-    return finishList(merged, filters, baskets);
+    return finishList(merged, filters, baskets, upsellVisible);
   }
   // Mode mémoire (tests). Ne fusionne pas chat_lead — les tests qui
   // veulent l'union utilisent la branche DB drizzle ci-dessus.
   const store = memoryStore();
   const all = Array.from(store.leads.values());
-  // Mode mémoire : aucune donnée d'upsell, donc un filtre « Upsell » ne retient rien.
-  const rows = filters.upsell || filters.arm ? [] : all.filter((l) => matchesLeadFilter(l, filters));
+  // Mode mémoire : ni service ni donnée d'upsell (CO-36) — les filtres d'upsell sont ignorés.
+  const rows = all.filter((l) => matchesLeadFilter(l, filters));
   rows.sort((a, b) =>
     filters.sort === 'created_asc'
       ? a.createdAt.getTime() - b.createdAt.getTime()
