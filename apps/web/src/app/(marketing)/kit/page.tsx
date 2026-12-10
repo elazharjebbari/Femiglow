@@ -105,6 +105,8 @@ function isProductSchema(value: unknown): value is Record<string, unknown> {
 interface KitPageProps {
   searchParams?: {
     layout?: string;
+    /** Upsell « 2e kit », recette (AR21) : `?upsell=<clé de bras>` ou `?upsell=off`. */
+    upsell?: string | string[];
     /** Code de campagne (`/kit?code=GLOW99`) — voir resolveUrlCouponSeed. */
     code?: string;
     promo?: string;
@@ -228,6 +230,8 @@ export default async function KitPage({ searchParams }: KitPageProps) {
     kitAngle: kitAngle.angle,
     // Galerie du hero résolue une seule fois (cf. resolveKitPageContext).
     heroGallery: kitContext.heroGallery,
+    // Upsell « 2e kit » : valeur brute de `?upsell=`, jugée par le serveur de l'upsell.
+    upsellQuery: typeof searchParams?.upsell === 'string' ? searchParams.upsell : null,
     // Arbre legacy (`/kit` servi sans i18n) : le bandeau promo géolocalisé
     // reste actif, comme avant.
     promoBannerEnabled: true,

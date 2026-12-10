@@ -407,6 +407,39 @@ describe('KitCommanderSectionBound — loadServedUpsell', () => {
   });
 });
 
+describe('page /kit — `?upsell=` arrive au composant serveur (recette sur brouillon, ML-1)', () => {
+  const SRC = resolve(__dirname, '../..');
+  const read = (path: string) => readFileSync(join(SRC, path), 'utf8');
+
+  it.each(['app/(marketing)/kit/page.tsx', 'app/[locale]/kit/page.tsx'])(
+    '%s : la page, déjà rendue à la demande, passe la valeur brute (une seule valeur, sinon rien)',
+    (path) => {
+      const text = read(path);
+      // Rendu à la demande AVANT ce travail : la page lisait déjà l'URL et les cookies.
+      expect(text).toContain('resolveUrlCouponSeed(searchParams)');
+      expect(text).toContain('cookies()');
+      expect(text).toContain(
+        "upsellQuery: typeof searchParams?.upsell === 'string' ? searchParams.upsell : null,",
+      );
+    },
+  );
+
+  it.each([
+    'components/marketing/kit-layout/KitPageLayoutV1.tsx',
+    'components/marketing/kit-layout/KitPageLayoutV2.tsx',
+  ])('%s : le gabarit la passe à la section de commande', (path) => {
+    expect(read(path)).toContain('<KitCommanderSectionBound locale={locale} upsellQuery={upsellQuery} />');
+  });
+
+  it('de la page au chargement : la clé d’un brouillon arrive à loadServedUpsell', async () => {
+    const draft = { ...SERVED, forcedArmKey: 'a' };
+    loadServedUpsell.mockResolvedValue(draft);
+    const element = await renderBound({ upsellQuery: 'a' });
+    expect(loadServedUpsell.mock.calls[0]?.[1]).toMatchObject({ forcedArmKey: 'a' });
+    expect(element.props.upsell).toBe(draft);
+  });
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. Périmètre v1 : seul /kit fournit l'upsell
 // ─────────────────────────────────────────────────────────────────────────────
