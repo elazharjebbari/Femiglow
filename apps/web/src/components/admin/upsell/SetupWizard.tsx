@@ -13,8 +13,12 @@
  *   - étape 1 : `OfferForm`, tel quel (aucune copie) ;
  *   - étape 2 : choix du gabarit, puis `PresentationEditor`, tel quel, avec ses
  *     textes de départ ;
- *   - étape 4 : le réglage du premier test sur la route des expériences, et un
- *     lien vers l'écran de l'expérience pour tout le reste (autres bras) ;
+ *   - étape 2 aussi : l'image du bras B (carte avec vignette), choisie dans la
+ *     médiathèque — sans elle le serveur refuse de publier ce bras (CO-35) ;
+ *   - étape 4 (CO-37) : le premier test du fichier — témoin, A, B et C à parts
+ *     égales ; sans image pour B : témoin, A et C seulement, et l'écran le dit.
+ *     Le brouillon créé, c'est le formulaire d'expérience de l'atelier
+ *     (`DraftSettings`, UPS-051) qui s'affiche, tel quel ;
  *   - étape 5 : le premier test de `09-experimentation/premier-test.yaml`
  *     (parts fixes, témoin, décision à la main : AR23), puis l'enchaînement
  *     offre active → service → lancement, chaque appel seulement si le
@@ -24,33 +28,39 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 
-import { UPSELL_TEMPLATES, type UpsellTemplate } from '@/lib/upsell/contracts';
+import { MediaPickerDrawer } from '@/components/admin/components/MediaPickerDrawer';
+import { UPSELL_TEMPLATES, type UpsellContent, type UpsellTemplate } from '@/lib/upsell/contracts';
 import type { UpsellContentSegment } from '@/lib/upsell/content';
 
 import {
   isUpsellApiError,
   upsellApi,
+  type ArmInput,
   type ExperimentDetail,
   type ExperimentInput,
+  type ExperimentPatch,
   type OfferDetail,
   type OfferWire,
   type PresentationDetail,
+  type PresentationWire,
   type PreviewResult,
   type SettingsResult,
 } from './api';
+import { DraftSettings } from './ExperimentDetail';
 import { isOfferOutOfStock, OfferForm, type OfferFormValues, type OfferVariantOption } from './OfferForm';
 import { PresentationEditor, UPSELL_DEFAULT_STYLE, UPSELL_STARTING_CONTENT } from './PresentationEditor';
 import { upsellErrorTextKey, upsellExtraText, upsellText, type UpsellTextKey } from './texts';
-import { formatUpsellCount, formatUpsellDate, formatUpsellMad, UPSELL_ADMIN_ROOT, UpsellBreadcrumb, UpsellConfirm } from './UpsellTabs';
+import { formatUpsellCount, formatUpsellDate, formatUpsellMad, formatUpsellRate, UPSELL_ADMIN_ROOT, UpsellBreadcrumb, UpsellConfirm } from './UpsellTabs';
 
 export const UPSELL_SETUP_STEPS = [1, 2, 3, 4, 5] as const;
 export type UpsellSetupStep = (typeof UPSELL_SETUP_STEPS)[number];
 
 /**
  * Le premier test, tel que `09-experimentation/premier-test.yaml` le fixe :
- * parts fixes, témoin, décision à la main (AR23). L'assistant crée le témoin
- * et le bras A (la présentation de l'étape 2), à parts égales (wizard.md §3,
- * étape 4) ; les bras B et C du fichier s'ajoutent dans l'écran de l'expérience.
+ * parts fixes, témoin, décision à la main (AR23). Quatre bras à parts égales
+ * (CO-37) : le témoin, A (la présentation de l'étape 2), B (la même carte avec
+ * une vignette) et C (destinataire ouvert). B demande une image : sans elle,
+ * le test part avec le témoin, A et C.
  */
 export const UPSELL_FIRST_TEST = {
   offer: {
@@ -87,10 +97,46 @@ export const UPSELL_FIRST_TEST = {
       starved_hours: 48,
       delivery_reminder_days: 14,
     },
-    control: { key: 'temoin', label: 'Témoin — sans encadré', baseWeightBp: 5000 },
-    arm: { key: 'a', label: 'Carte « pour maman ou ma sœur »', baseWeightBp: 5000 },
+    control: { key: 'temoin', label: 'Témoin — sans encadré' },
+    arm: { key: 'a', label: 'Carte « pour maman ou ma sœur »' },
+  },
+  /** Bras B et C : des présentations de la même offre, retrouvées en base par leur nom. */
+  variants: {
+    b: { key: 'b', label: 'Carte avec vignette de deux kits', name: 'carte-photo-maman', template: 'carte_photo' },
+    c: {
+      key: 'c',
+      label: 'Carte « pour vous ou pour offrir »',
+      name: 'carte-case-ouverte',
+      template: 'carte_case',
+      /** Seul le titre change par rapport au bras A (`textes.csv`, titre.ouvert). */
+      titre: { fr: 'Un 2e kit, pour vous ou pour offrir', ar: 'كيت ثانٍ، لكِ أو لتهديه' },
+    },
   },
 } as const;
+
+export type UpsellFirstTestVariantKey = keyof typeof UPSELL_FIRST_TEST.variants;
+
+/** Contenu de départ d'un bras B ou C : les textes de départ de l'éditeur, le titre du fichier pour C. */
+export function firstTestVariantContent(variant: UpsellFirstTestVariantKey): UpsellContent {
+  const config = UPSELL_FIRST_TEST.variants[variant];
+  const base = UPSELL_STARTING_CONTENT[config.template];
+  if (!('titre' in config)) return base;
+  return { ...base, fr: { ...base.fr, titre: config.titre.fr }, ar: { ...base.ar, titre: config.titre.ar } };
+}
+
+/**
+ * La présentation d'un bras B ou C parmi celles de l'offre : même nom, même
+ * gabarit, non archivée ; la publiée d'abord, puis la version la plus haute.
+ * L'assistant ne range rien : il la retrouve en base à chaque affichage.
+ */
+export function findFirstTestVariant(items: readonly PresentationWire[], variant: UpsellFirstTestVariantKey): PresentationWire | null {
+  const config = UPSELL_FIRST_TEST.variants[variant];
+  const found = items.filter((item) => item.name === config.name && item.template === config.template && item.status !== 'archived');
+  found.sort((a, b) => Number(b.status === 'published') - Number(a.status === 'published') || b.version - a.version);
+  return found[0] ?? null;
+}
+
+const isFirstTestVariantName = (name: string): boolean => Object.values(UPSELL_FIRST_TEST.variants).some((variant) => variant.name === name);
 
 /** Valeurs du brief pour `OfferForm` (étape 1), en dirhams. */
 export const UPSELL_SETUP_OFFER_DEFAULTS: Partial<OfferFormValues> = {
@@ -169,6 +215,9 @@ function failureText(error: unknown): string {
   return upsellExtraText('upsell.plus.commun.erreur.enregistrement');
 }
 
+/** Part d'un bras : « 25 » ; un tiers s'écrit « 33,3 », pas « 33 ». */
+const formatPart = (weightBp: number): string => (weightBp % 100 === 0 ? formatUpsellCount(weightBp / 100) : formatUpsellRate(weightBp / 10_000));
+
 const isNotFound = (error: unknown): boolean => isUpsellApiError(error) && error.status === 404;
 
 function Failure({ text, onRetry }: { text: string; onRetry?: () => void }) {
@@ -229,7 +278,8 @@ async function findResume(): Promise<Resume | null> {
   const offer = offers.items.find((item) => item.key === UPSELL_FIRST_TEST.offer.key && item.status !== 'archived');
   if (!offer) return null;
   const [presentations, experiments] = await Promise.all([upsellApi.presentations.list({ offer: offer.id }), upsellApi.experiments.list()]);
-  const presentation = presentations.items.find((item) => item.status !== 'archived') ?? null;
+  // Les présentations des bras B et C ne sont pas « la » présentation de l'étape 2.
+  const presentation = presentations.items.find((item) => item.status !== 'archived' && !isFirstTestVariantName(item.name)) ?? null;
   const experiment = experiments.items.find((item) => item.key === UPSELL_FIRST_TEST.experiment.key) ?? null;
   const step: UpsellSetupStep = !presentation ? 2 : experiment ? 5 : presentation.status === 'published' ? 4 : 3;
   return { name: offer.name, location: { step, offer: offer.id, presentation: presentation?.id ?? null, experiment: presentation ? (experiment?.id ?? null) : null } };
@@ -322,6 +372,7 @@ function PresentationStep({ offerId, presentationId, rights, go, here }: StepPro
           onNavigate={(id) => go({ ...here, step: 2, presentation: id })}
           onPublished={(presentation) => go({ ...here, step: 4, presentation: presentation.id })}
         />
+        <PhotoArmPanel offerId={offerId} canWrite={rights.write} />
         <p>
           <Link href={upsellSetupHref({ ...here, step: 3 })} className={PRIMARY} data-testid="assistant-continuer">
             {upsellText('upsell.commun.action.continuer')}
@@ -390,6 +441,102 @@ function PresentationStep({ offerId, presentationId, rights, go, here }: StepPro
     </form>
   );
 }
+
+/**
+ * Bras B du premier test (carte avec vignette) : son image se choisit ici, dans
+ * la médiathèque. Le serveur refuse de publier une `carte_photo` sans image
+ * (CO-35) : sans elle, le premier test partira avec le témoin, A et C.
+ * Aucun état propre : le brouillon du bras B est créé ou mis à jour en base, et
+ * retrouvé par son nom.
+ */
+function PhotoArmPanel({ offerId, canWrite }: { offerId: string; canWrite: boolean }) {
+  const [state, setState] = useState<{ status: 'loading' } | { status: 'error' } | { status: 'ready'; photo: PresentationWire | null }>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const config = UPSELL_FIRST_TEST.variants.b;
+
+  useEffect(() => {
+    let cancelled = false;
+    setState({ status: 'loading' });
+    upsellApi.presentations.list({ offer: offerId }).then(
+      (list) => {
+        if (!cancelled) setState({ status: 'ready', photo: findFirstTestVariant(list.items, 'b') });
+      },
+      () => {
+        if (!cancelled) setState({ status: 'error' });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [offerId, attempt]);
+
+  const photo = state.status === 'ready' ? state.photo : null;
+  const frozen = photo !== null && photo.status !== 'draft';
+  const hasImage = photo !== null && photo.mediaId !== null;
+
+  const choose = async (mediaId: string) => {
+    setPicking(false);
+    setBusy(true);
+    setFailure(null);
+    try {
+      if (photo === null) {
+        await upsellApi.presentations.create({
+          offerId,
+          name: config.name,
+          template: config.template,
+          placement: 'step2_inline',
+          content: firstTestVariantContent('b'),
+          style: { ...UPSELL_DEFAULT_STYLE },
+          mediaId,
+        });
+      } else {
+        await upsellApi.presentations.update(photo.id, { mediaId, expectedUpdatedAt: photo.updatedAt });
+      }
+      setAttempt((value) => value + 1);
+    } catch (error) {
+      setFailure(failureText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={`${CARD} space-y-2 text-sm text-stone-700`} aria-label={upsellExtraText('upsell.plus.assistant.b.titre')} data-testid="assistant-bras-b" data-image={hasImage ? 'oui' : 'non'}>
+      <h3 className={CARD_TITLE}>{upsellExtraText('upsell.plus.assistant.b.titre')}</h3>
+      <p>{upsellExtraText('upsell.plus.assistant.b.aide')}</p>
+      {state.status === 'loading' ? <Loading /> : null}
+      {state.status === 'error' ? <Failure text={upsellText('upsell.commun.erreur.chargement')} onRetry={() => setAttempt((value) => value + 1)} /> : null}
+      {state.status === 'ready' ? (
+        <>
+          <p className={hasImage ? 'text-stone-900' : 'text-amber-800'} data-testid="assistant-bras-b-etat">
+            {frozen ? upsellExtraText('upsell.plus.assistant.b.publiee') : hasImage ? upsellExtraText('upsell.plus.assistant.b.image_choisie') : upsellExtraText('upsell.plus.assistant.b.sans_image')}
+          </p>
+          {failure ? <Failure text={failure} /> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {!frozen ? (
+              <button type="button" className={SECONDARY} disabled={!canWrite || busy} onClick={() => setPicking(true)} data-testid="assistant-bras-b-choisir">
+                {busy ? upsellText('upsell.commun.action.en_cours') : hasImage ? upsellExtraText('upsell.plus.assistant.b.changer') : upsellText('upsell.editeur.image.choisir')}
+              </button>
+            ) : null}
+            {photo !== null ? (
+              <Link href={`${UPSELL_ADMIN_ROOT}/presentations/${encodeURIComponent(photo.id)}`} className={LINK}>
+                {upsellExtraText('upsell.plus.assistant.presentation.editeur')}
+              </Link>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+      {picking ? (
+        <MediaPickerDrawer slotKey="upsell" slotLabel={config.name} acceptKinds={PHOTO_ARM_KINDS} onClose={() => setPicking(false)} onPick={(mediaId) => void choose(mediaId)} />
+      ) : null}
+    </section>
+  );
+}
+
+const PHOTO_ARM_KINDS = ['image'] as const;
 
 // ─── Étape 3 — Aperçu ────────────────────────────────────────────────────────
 
@@ -589,9 +736,29 @@ function PreviewStep({ presentationId, rights, go, here }: StepProps) {
 
 // ─── Étape 4 — Expérience ────────────────────────────────────────────────────
 
-/** Le corps envoyé à `POST /experiments` : le premier test, témoin et bras A à parts égales. */
-export function buildFirstTestExperiment(input: { key: string; name: string; minDays: number; minPerArm: number; presentationId: string }): ExperimentInput {
+/**
+ * Le corps envoyé à `POST /experiments` : le premier test du fichier. Témoin,
+ * A, et B et C quand leur présentation est donnée, à parts égales (le reste de
+ * la division va au témoin) : 25 % chacun à quatre bras, un tiers à trois.
+ */
+export function buildFirstTestExperiment(input: {
+  key: string;
+  name: string;
+  minDays: number;
+  minPerArm: number;
+  presentations: { a: string; b?: string | null; c?: string | null };
+}): ExperimentInput {
   const config = UPSELL_FIRST_TEST.experiment;
+  const shown: Array<{ key: string; label: string; presentationId: string }> = [{ key: config.arm.key, label: config.arm.label, presentationId: input.presentations.a }];
+  for (const variant of ['b', 'c'] as const) {
+    const presentationId = input.presentations[variant];
+    if (presentationId) shown.push({ key: UPSELL_FIRST_TEST.variants[variant].key, label: UPSELL_FIRST_TEST.variants[variant].label, presentationId });
+  }
+  const share = Math.floor(10_000 / (shown.length + 1));
+  const arms: ArmInput[] = [
+    { key: config.control.key, label: config.control.label, isControl: true, presentationId: null, baseWeightBp: 10_000 - share * shown.length },
+    ...shown.map((arm) => ({ key: arm.key, label: arm.label, isControl: false, presentationId: arm.presentationId, baseWeightBp: share })),
+  ];
   return {
     key: input.key,
     name: input.name,
@@ -602,52 +769,121 @@ export function buildFirstTestExperiment(input: { key: string; name: string; min
     autoSwitch: config.autoSwitch,
     minDays: input.minDays,
     minPerArm: input.minPerArm,
-    arms: [
-      { key: config.control.key, label: config.control.label, isControl: true, presentationId: null, baseWeightBp: config.control.baseWeightBp },
-      { key: config.arm.key, label: config.arm.label, isControl: false, presentationId: input.presentationId, baseWeightBp: config.arm.baseWeightBp },
-    ],
+    arms,
   };
 }
 
-function ExperimentStep({ presentationId, experimentId, rights, go, here }: StepProps) {
-  const [load, setLoad] = useState<'loading' | 'ready' | 'error' | 'gone'>(experimentId ? 'loading' : 'ready');
+interface ExperimentStepData {
+  existing: ExperimentDetail | null;
+  /** Présentations de l'offre (bras B et C retrouvés par leur nom), puis toutes, pour le réglage. */
+  photo: PresentationWire | null;
+  open: PresentationWire | null;
+  presentations: PresentationWire[];
+}
+
+function ExperimentStep({ offerId, presentationId, experimentId, rights, go, here }: StepProps) {
+  const [state, setState] = useState<{ status: 'loading' } | { status: 'error' } | { status: 'gone' } | { status: 'ready'; data: ExperimentStepData }>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [existing, setExisting] = useState<ExperimentDetail | null>(null);
   const [name, setName] = useState<string>(UPSELL_FIRST_TEST.experiment.name);
   const [key, setKey] = useState<string>(UPSELL_FIRST_TEST.experiment.key);
   const [minDays, setMinDays] = useState(String(UPSELL_FIRST_TEST.experiment.minDays));
   const [minPerArm, setMinPerArm] = useState(String(UPSELL_FIRST_TEST.experiment.minPerArm));
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!experimentId) return undefined;
+    if (!offerId || !presentationId) return undefined;
     let cancelled = false;
-    setLoad('loading');
-    upsellApi.experiments.get(experimentId).then(
-      (detail) => {
-        if (cancelled) return;
-        setExisting(detail);
-        setName(detail.experiment.name);
-        setKey(detail.experiment.key);
-        setMinDays(String(detail.experiment.minDays));
-        setMinPerArm(String(detail.experiment.minPerArm));
-        setLoad('ready');
-      },
-      (error: unknown) => {
-        if (!cancelled) setLoad(isNotFound(error) ? 'gone' : 'error');
-      },
-    );
+    setState({ status: 'loading' });
+    (async () => {
+      try {
+        const [existing, list] = await Promise.all([experimentId ? upsellApi.experiments.get(experimentId) : null, upsellApi.presentations.list()]);
+        const ofOffer = list.items.filter((item) => item.offerId === offerId);
+        if (!cancelled) setState({ status: 'ready', data: { existing, photo: findFirstTestVariant(ofOffer, 'b'), open: findFirstTestVariant(ofOffer, 'c'), presentations: list.items } });
+      } catch (error) {
+        if (!cancelled) setState({ status: isNotFound(error) ? 'gone' : 'error' });
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [experimentId, attempt]);
+  }, [offerId, presentationId, experimentId, attempt]);
 
+  if (!offerId) return <MissingStep step={1} location={here} />;
   if (!presentationId) return <MissingStep step={2} location={here} />;
-  if (load === 'loading') return <Loading />;
-  if (load === 'gone') return <GoneStep step={4} location={{ ...here, experiment: null }} />;
-  if (load === 'error') return <Failure text={upsellText('upsell.commun.erreur.chargement')} onRetry={() => setAttempt((value) => value + 1)} />;
+  if (state.status === 'loading') return <Loading />;
+  if (state.status === 'gone') return <GoneStep step={4} location={{ ...here, experiment: null }} />;
+  if (state.status === 'error') return <Failure text={upsellText('upsell.commun.erreur.chargement')} onRetry={() => setAttempt((value) => value + 1)} />;
 
+  const { existing, photo, open, presentations } = state.data;
+  const stepTwo = upsellSetupHref({ ...here, step: 2 });
+
+  if (existing && existing.experiment.status !== 'draft') {
+    return (
+      <div className={`${CARD} space-y-3`} data-testid="assistant-experience-lancee">
+        <p className="text-sm text-stone-700">{upsellText('upsell.experience.strategie.verrou')}</p>
+        <Link href={upsellSetupHref({ ...here, step: 5 })} className={PRIMARY}>
+          {upsellText('upsell.commun.action.continuer')}
+        </Link>
+      </div>
+    );
+  }
+
+  // Le brouillon existe : le formulaire d'expérience de l'atelier (UPS-051), tel quel.
+  if (existing) {
+    const save = async (body: ExperimentPatch) => {
+      setBusy(true);
+      setFailure(null);
+      setSaved(false);
+      try {
+        await upsellApi.experiments.update(existing.experiment.id, { ...body, expectedUpdatedAt: existing.experiment.updatedAt });
+        setSaved(true);
+        // Le brouillon se relit en base : le formulaire repart de ce qui est enregistré.
+        setAttempt((value) => value + 1);
+      } catch (error) {
+        setFailure(failureText(error));
+      } finally {
+        setBusy(false);
+      }
+    };
+    const hasPhotoArm = existing.arms.some((arm) => arm.presentationId !== null && presentations.find((item) => item.id === arm.presentationId)?.template === 'carte_photo');
+    return (
+      <div className="space-y-4" data-testid="assistant-experience-reglage">
+        {!hasPhotoArm ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="assistant-sans-bras-b">
+            {upsellExtraText('upsell.plus.assistant.experience.sans_b')}{' '}
+            <Link href={stepTwo} className="underline underline-offset-2">
+              {upsellExtraText('upsell.plus.assistant.experience.b.etape2')}
+            </Link>
+          </p>
+        ) : null}
+        <DraftSettings
+          key={existing.experiment.updatedAt}
+          experiment={existing.experiment}
+          arms={existing.arms}
+          presentations={presentations}
+          canWrite={rights.write}
+          busy={busy}
+          error={failure}
+          onSave={(body) => void save(body)}
+        />
+        {saved ? (
+          <p role="status" className="text-sm text-stone-600" data-testid="assistant-experience-enregistree">
+            {upsellExtraText('upsell.plus.assistant.experience.enregistree')}
+          </p>
+        ) : null}
+        <p>
+          <Link href={upsellSetupHref({ ...here, step: 5 })} className={PRIMARY} data-testid="assistant-continuer">
+            {upsellText('upsell.commun.action.continuer')}
+          </Link>
+        </p>
+      </div>
+    );
+  }
+
+  // Pas encore d'expérience : le premier test du fichier est proposé.
+  const photoReady = photo !== null && photo.mediaId !== null;
   const days = /^\d{1,3}$/u.test(minDays.trim()) ? Number.parseInt(minDays, 10) : Number.NaN;
   const perArm = /^\d{1,7}$/u.test(minPerArm.trim()) ? Number.parseInt(minPerArm, 10) : Number.NaN;
   const thresholdsOk = days >= UPSELL_FIRST_TEST.experiment.minDays && perArm >= UPSELL_FIRST_TEST.experiment.minPerArm;
@@ -659,46 +895,61 @@ function ExperimentStep({ presentationId, experimentId, rights, go, here }: Step
       : name.trim() === ''
         ? upsellExtraText('upsell.plus.commun.obligatoire')
         : null;
-  const launched = existing !== null && existing.experiment.status !== 'draft';
-  const control = UPSELL_FIRST_TEST.experiment.control;
-  const arm = UPSELL_FIRST_TEST.experiment.arm;
+  // Aperçu des bras : mêmes parts que le corps qui sera envoyé.
+  const proposed = buildFirstTestExperiment({ key: 'apercu', name: 'apercu', minDays: 7, minPerArm: 400, presentations: { a: presentationId, b: photoReady ? 'b' : null, c: 'c' } }).arms;
+
+  /** Publie un brouillon si le rôle le peut ; sinon le laisse en brouillon (le lancement le dira). */
+  const publishIfDraft = async (item: PresentationWire): Promise<PresentationWire> => {
+    if (item.status !== 'draft' || !rights.publish) return item;
+    return (await upsellApi.presentations.publish(item.id, { expectedUpdatedAt: item.updatedAt })).presentation;
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (reason !== null) return;
     setBusy(true);
     setFailure(null);
+    let stage: 'b' | 'c' | 'experience' = 'c';
     try {
-      const body = buildFirstTestExperiment({ key: key.trim(), name: name.trim(), minDays: days, minPerArm: perArm, presentationId });
-      const saved = existing
-        ? // Reprise : seuls le nom, la clé et les seuils sont repris ; les bras réglés dans l'écran de l'expérience sont gardés.
-          await upsellApi.experiments.update(existing.experiment.id, { key: body.key, name: body.name, minDays: days, minPerArm: perArm, expectedUpdatedAt: existing.experiment.updatedAt })
-        : await upsellApi.experiments.create(body);
-      go({ ...here, step: 5, experiment: saved.experiment.id });
+      // Bras C : même carte que A, titre « pour vous ou pour offrir ». Créé ici s'il manque.
+      const config = UPSELL_FIRST_TEST.variants.c;
+      const draftOpen =
+        open ??
+        (
+          await upsellApi.presentations.create({
+            offerId,
+            name: config.name,
+            template: config.template,
+            placement: 'step2_inline',
+            content: firstTestVariantContent('c'),
+            style: { ...UPSELL_DEFAULT_STYLE },
+          })
+        ).presentation;
+      const readyOpen = await publishIfDraft(draftOpen);
+      // Bras B : seulement avec son image (le serveur refuse de publier une carte avec photo sans image).
+      stage = 'b';
+      const readyPhoto = photoReady && photo ? await publishIfDraft(photo) : null;
+      stage = 'experience';
+      const body = buildFirstTestExperiment({
+        key: key.trim(),
+        name: name.trim(),
+        minDays: days,
+        minPerArm: perArm,
+        presentations: { a: presentationId, b: readyPhoto?.id ?? null, c: readyOpen.id },
+      });
+      const created = await upsellApi.experiments.create(body);
+      go({ ...here, step: 4, experiment: created.experiment.id });
     } catch (error) {
-      setFailure(failureText(error));
+      const text = failureText(error);
+      setFailure(stage === 'experience' ? text : `${upsellExtraText('upsell.plus.assistant.experience.publication', { bras: UPSELL_FIRST_TEST.variants[stage].key })} ${text}`);
+      // Ce qui a été créé ou publié avant l'échec est en base : on le relit.
+      setAttempt((value) => value + 1);
     } finally {
       setBusy(false);
     }
   };
 
-  if (launched && existing) {
-    return (
-      <div className={`${CARD} space-y-3`} data-testid="assistant-experience-lancee">
-        <p className="text-sm text-stone-700">{upsellText('upsell.experience.strategie.verrou')}</p>
-        <Link href={upsellSetupHref({ ...here, step: 5 })} className={PRIMARY}>
-          {upsellText('upsell.commun.action.continuer')}
-        </Link>
-      </div>
-    );
-  }
-
-  const arms = existing
-    ? existing.arms.map((entry) => ({ key: entry.key, label: entry.label, pct: entry.baseWeightBp / 100 }))
-    : [
-        { key: control.key, label: upsellExtraText('upsell.plus.assistant.experience.bras.temoin'), pct: control.baseWeightBp / 100 },
-        { key: arm.key, label: upsellExtraText('upsell.plus.assistant.experience.bras.a', { nom: arm.label }), pct: arm.baseWeightBp / 100 },
-      ];
+  const armLabel = (arm: ArmInput): string => (arm.isControl ? upsellExtraText('upsell.plus.assistant.experience.bras.temoin') : upsellExtraText('upsell.plus.assistant.experience.bras', { cle: arm.key.toUpperCase(), nom: arm.label }));
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="space-y-4" data-testid="assistant-experience">
@@ -741,12 +992,22 @@ function ExperimentStep({ presentationId, experimentId, rights, go, here }: Step
           <strong className="font-medium text-stone-900">{upsellText('upsell.experience.strategie.fixed')}</strong> · {upsellText('upsell.experience.strategie.fixed.aide')}
         </p>
         <ul className="space-y-1" data-testid="assistant-bras">
-          {arms.map((entry) => (
-            <li key={entry.key}>
-              {entry.label} · {upsellExtraText('upsell.plus.assistant.experience.part', { pct: formatUpsellCount(entry.pct) })}
+          {proposed.map((arm) => (
+            <li key={arm.key}>
+              {armLabel(arm)} · {upsellExtraText('upsell.plus.assistant.experience.part', { pct: formatPart(arm.baseWeightBp) })}
             </li>
           ))}
         </ul>
+        {!photoReady ? (
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900" role="status" data-testid="assistant-bras-b-manque">
+            <p>{upsellExtraText('upsell.plus.assistant.experience.b.manque')}</p>
+            <p className="mt-1">
+              <Link href={stepTwo} className="font-medium underline underline-offset-2">
+                {upsellExtraText('upsell.plus.assistant.experience.b.etape2')}
+              </Link>
+            </p>
+          </div>
+        ) : null}
         <p>
           {upsellText('upsell.experience.reglage.bascule')} : {upsellExtraText('upsell.plus.assistant.experience.bascule_non')}
         </p>
@@ -754,18 +1015,13 @@ function ExperimentStep({ presentationId, experimentId, rights, go, here }: Step
           {upsellText('upsell.experience.reglage.temoin')} : {upsellExtraText('upsell.plus.assistant.experience.part', { pct: UPSELL_FIRST_TEST.experiment.holdoutPct })}
         </p>
         <p className="text-stone-500">{upsellText('upsell.experience.reglage.duree_inconnue')}</p>
-        <p className="text-stone-500">{upsellExtraText('upsell.plus.assistant.experience.autres_bras')}</p>
-        {existing ? (
-          <Link href={`${UPSELL_ADMIN_ROOT}/experiments/${encodeURIComponent(existing.experiment.id)}?tab=reglage`} className={LINK}>
-            {upsellExtraText('upsell.plus.assistant.experience.ouvrir')}
-          </Link>
-        ) : null}
+        <p className="text-stone-500">{upsellExtraText(rights.publish ? 'upsell.plus.assistant.experience.publie_bc' : 'upsell.plus.assistant.experience.brouillons_bc')}</p>
       </section>
 
       {failure ? <Failure text={failure} /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className={PRIMARY} disabled={busy || reason !== null || !rights.write} data-testid="assistant-continuer">
-          {busy ? upsellText('upsell.commun.action.en_cours') : upsellText('upsell.commun.action.continuer')}
+          {busy ? upsellText('upsell.commun.action.en_cours') : photoReady ? upsellText('upsell.commun.action.continuer') : upsellExtraText('upsell.plus.assistant.experience.continuer_sans_b')}
         </button>
         {reason ? (
           <span className="text-sm text-stone-600" data-testid="assistant-raison">
@@ -864,6 +1120,11 @@ function LaunchStep({ offerId, presentationId, experimentId, rights, variants, h
   const shown = experiment.arms.filter((arm) => !arm.isControl);
   const allPublished = shown.length > 0 && presentations.length > 0 && presentations.every((detail) => detail.presentation.status === 'published' && !detail.lint.some((issue) => issue.niveau === 'bloquant'));
   const reviewed = presentations.every((detail) => Boolean(detail.presentation.content?.ar?._relu));
+  // CO-35 — une carte avec photo sans image ne peut pas être publiée : le lancement le dit en clair.
+  const withoutImage = shown.filter((arm) => {
+    const detail = presentations.find((entry) => entry.presentation.id === arm.presentationId);
+    return detail !== undefined && detail.presentation.template === 'carte_photo' && detail.presentation.mediaId === null;
+  });
   const shownPct = shown.reduce((sum, arm) => sum + arm.baseWeightBp, 0) / 100;
   const controlPct = control.reduce((sum, arm) => sum + arm.baseWeightBp, 0) / 100;
 
@@ -872,6 +1133,9 @@ function LaunchStep({ offerId, presentationId, experimentId, rights, variants, h
     { id: 'unique', label: upsellText('upsell.assistant.controle.unique'), ok: otherRunning === null, blocking: true },
     { id: 'stock', label: upsellText('upsell.assistant.controle.stock'), ok: offer.offer.status !== 'archived' && variant !== undefined && stockOut !== true, blocking: true },
     { id: 'presentations', label: upsellText('upsell.assistant.controle.presentations'), ok: allPublished, blocking: true },
+    ...(withoutImage.length > 0
+      ? [{ id: 'image', label: upsellExtraText('upsell.plus.assistant.controle.image', { bras: withoutImage.map((arm) => arm.key.toUpperCase()).join(', ') }), ok: false, blocking: true }]
+      : []),
     { id: 'droit', label: upsellExtraText('upsell.plus.assistant.controle.droit'), ok: rights.publish, blocking: true },
     { id: 'darija', label: upsellText('upsell.assistant.controle.darija'), ok: reviewed, blocking: false },
   ];
@@ -926,7 +1190,7 @@ function LaunchStep({ offerId, presentationId, experimentId, rights, variants, h
         <ul>
           {experiment.arms.map((arm) => (
             <li key={arm.id}>
-              {arm.isControl ? upsellText('upsell.experience.temoin') : arm.label} · {upsellExtraText('upsell.plus.assistant.experience.part', { pct: formatUpsellCount(arm.baseWeightBp / 100) })}
+              {arm.isControl ? upsellText('upsell.experience.temoin') : arm.label} · {upsellExtraText('upsell.plus.assistant.experience.part', { pct: formatPart(arm.baseWeightBp) })}
             </li>
           ))}
         </ul>

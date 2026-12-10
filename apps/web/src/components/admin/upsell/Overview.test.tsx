@@ -305,6 +305,108 @@ describe('Overview — chiffres', () => {
     expect(api.stats).toHaveBeenCalledTimes(1);
   });
 
+  describe('chiffres du moteur (CO-34, CO-37)', () => {
+    const engineArm = (over: Record<string, unknown> = {}) => ({
+      matureLeads: 612,
+      probBest: null,
+      expectedLossMad: null,
+      expectedLossPct: null,
+      meanMad: null,
+      gapMad: null,
+      gapInterval95Mad: null,
+      guardrail: 'ok',
+      orderRateDropProbability: null,
+      orderRateDeltaPoints: null,
+      ...over,
+    });
+    const engine = (over: Record<string, unknown> = {}) => ({
+      generatedAt: NOW.toISOString(),
+      seed: 1,
+      draws: 10000,
+      daysElapsed: 9,
+      thresholdsMet: true,
+      earliestDecisionAt: null,
+      smallestArmLeads: 612,
+      blockers: ['auto_switch_off'],
+      leaderArmId: 'uar_a0000001',
+      readyArmId: 'uar_a0000001',
+      guardrailBlocksLeader: false,
+      guardrailDropBp: 150,
+      guardrailMinPerArm: 400,
+      probBestMin: 0.95,
+      srm: null,
+      alerts: [],
+      arms: {
+        uar_temoin01: engineArm({ matureLeads: 620, probBest: 0.03, guardrail: 'reference' }),
+        uar_a0000001: engineArm({ probBest: 0.97, gapMad: 2.6, gapInterval95Mad: [0.4, 4.9], orderRateDropProbability: 0.12 }),
+      },
+      ...over,
+    });
+    const mature = (engineValue: unknown) => ({ ...MATURE, engine: engineValue }) as unknown as StatsResult;
+    const nine = { experiments: [experiment({ startedAt: iso(9) })], details: { uex_premier01: detail({ startedAt: iso(9) }) } };
+
+    it('seuils atteints : bras en tête, probabilité, écart au témoin et intervalle à 95 % — lus sur le moteur ; toujours aucun gagnant annoncé', async () => {
+      serve({ ...nine, figures: mature(engine()) });
+      show({ period: 'all' });
+      await ready();
+      const leader = await screen.findByTestId('upsell-leader');
+      expect(text(leader)).toContain('En tête : a · 97 % d\'être le meilleur');
+      expect(text(screen.getByTestId('upsell-leader-gap'))).toBe('Écart au témoin : +2,60 MAD par fiche. Intervalle à 95 % : de +0,40 à +4,90.');
+      expect(text(screen.getByTestId('upsell-current-experiment'))).not.toMatch(/gagnant/iu);
+    });
+
+    it('A-UPS-03 s\'ouvre : conditions remplies, bascule automatique désactivée — la décision revient à l\'admin', async () => {
+      serve({ ...nine, figures: mature(engine()) });
+      show({ period: 'all' });
+      await ready();
+      const alert = await screen.findByTestId('upsell-alert-A-UPS-03');
+      expect(text(alert)).toContain('Le bras a remplit les conditions pour être déclaré gagnant. La bascule automatique est désactivée : la décision vous revient.');
+      expect(within(alert).getByRole('link', { name: 'Ouvrir' })).toHaveAttribute('href', '/admin/upsell/experiments/uex_premier01');
+    });
+
+    it('A-UPS-07 suit le contrôle du moment (blocage srm) ; A-UPS-03 ne s\'ouvre pas tant qu\'un autre blocage tient', async () => {
+      serve({ ...nine, figures: mature(engine({ blockers: ['srm', 'auto_switch_off'] })) });
+      show({ period: 'all' });
+      await ready();
+      expect(await screen.findByTestId('upsell-alert-A-UPS-07')).toHaveTextContent('Action requise');
+      expect(screen.queryByTestId('upsell-alert-A-UPS-03')).toBeNull();
+    });
+
+    it('A-UPS-09 : seuils atteints depuis 7 jours sans qu\'un bras se détache', async () => {
+      const long = { experiments: [experiment({ startedAt: iso(15) })], details: { uex_premier01: detail({ startedAt: iso(15) }) } };
+      serve({ ...long, figures: mature(engine({ blockers: ['certainty', 'auto_switch_off'], readyArmId: null })) });
+      show({ period: 'all' });
+      await ready();
+      expect(await screen.findByTestId('upsell-alert-A-UPS-09')).toHaveTextContent('a atteint ses seuils depuis 7 jours');
+    });
+
+    it('le moteur dit « seuils non atteints » (fiches mûres insuffisantes) : pas de bras en tête, même si les comptes bruts passent', async () => {
+      serve({ ...nine, figures: mature(engine({ thresholdsMet: false, blockers: ['min_per_arm:a'], readyArmId: null })) });
+      show({ period: 'all' });
+      await ready();
+      await waitFor(() => expect(screen.getAllByTestId('upsell-gap').length).toBe(2));
+      expect(screen.queryByTestId('upsell-leader')).toBeNull();
+      expect(screen.queryByTestId('upsell-alert-A-UPS-03')).toBeNull();
+    });
+
+    it('avant les seuils, le moteur peut nommer un bras : la page ne l\'affiche pas (BO-09)', async () => {
+      serve({ ...running, figures: { ...EARLY, engine: engine({ thresholdsMet: false, blockers: ['min_days', 'min_per_arm:a'], readyArmId: null }) } as unknown as StatsResult });
+      show();
+      await ready();
+      await waitFor(() => expect(screen.getAllByTestId('upsell-gap').length).toBe(2));
+      expect(screen.queryByTestId('upsell-leader')).toBeNull();
+      expect(text(screen.getByTestId('upsell-overview'))).not.toMatch(/En tête|d'être le meilleur/iu);
+    });
+
+    it('moteur absent (calcul en échec, engine nul) : la page est celle d\'avant, sans bras en tête', async () => {
+      serve({ ...nine, figures: mature(null) });
+      show({ period: 'all' });
+      await ready();
+      await waitFor(() => expect(screen.getAllByTestId('upsell-gap').length).toBe(2));
+      expect(screen.queryByTestId('upsell-leader')).toBeNull();
+    });
+  });
+
   it('moins de 24 h : comptes affichés, écarts masqués, « Premiers chiffres demain. »', async () => {
     serve({ experiments: [experiment({ startedAt: iso(0.5) })], details: { uex_premier01: detail({ startedAt: iso(0.5) }) } });
     show();

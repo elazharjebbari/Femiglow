@@ -745,6 +745,26 @@ export const UPSELL_ADMIN_EXTRA_TEXTS = {
   "upsell.plus.experience.reglage.parts.somme": "La somme des parts doit faire 100 % (elle fait {somme}).",
   "upsell.plus.experience.reglage.parts.temoin": "La part du témoin doit être de {pct} % au moins (part témoin gardée).",
   "upsell.plus.experience.reglage.trop_de_bras": "Plus de trois encadrés : la décision prendra plus longtemps.",
+  // Finition écrans (CO-37) — vue d'ensemble : chiffres du moteur pour le bras en tête.
+  "upsell.plus.vue.tete.ecart": "Écart au témoin : {ecart} MAD par fiche.",
+  "upsell.plus.vue.tete.intervalle": "Intervalle à 95 % : de {bas} à {haut}.",
+  // Finition écrans (CO-37, CO-35) — assistant : bras B et C du premier test, image du bras B.
+  "upsell.plus.assistant.b.titre": "Bras B — carte avec vignette",
+  "upsell.plus.assistant.b.aide": "Le premier test compare aussi la même carte avec une image (deux kits côte à côte). Choisissez cette image dans la médiathèque.",
+  "upsell.plus.assistant.b.sans_image": "Aucune image choisie. Sans image, le bras B ne peut pas être publié : le premier test partira avec le témoin, A et C seulement.",
+  "upsell.plus.assistant.b.image_choisie": "Image choisie. Le bras B sera publié à l'étape 4.",
+  "upsell.plus.assistant.b.changer": "Changer l'image",
+  "upsell.plus.assistant.b.publiee": "Le bras B est publié avec son image : il ne se modifie plus.",
+  "upsell.plus.assistant.experience.bras": "{cle} — {nom}",
+  "upsell.plus.assistant.experience.b.manque": "Le bras B (carte avec vignette) n'a pas d'image : il ne peut être ni publié ni lancé. Choisissez son image à l'étape 2, ou continuez : le premier test partira avec le témoin, A et C seulement.",
+  "upsell.plus.assistant.experience.b.etape2": "Choisir l'image du bras B (étape 2)",
+  "upsell.plus.assistant.experience.continuer_sans_b": "Continuer sans le bras B",
+  "upsell.plus.assistant.experience.sans_b": "Cette expérience n'a pas de bras avec vignette (bras B).",
+  "upsell.plus.assistant.experience.publie_bc": "« Continuer » publie les présentations des bras B et C, puis crée le brouillon de l'expérience. Rien n'est visible avant le lancement.",
+  "upsell.plus.assistant.experience.brouillons_bc": "Les présentations des bras B et C resteront en brouillon : les publier demande le droit de publier.",
+  "upsell.plus.assistant.experience.publication": "La présentation du bras {bras} n'a pas pu être préparée.",
+  "upsell.plus.assistant.experience.enregistree": "Réglage enregistré.",
+  "upsell.plus.assistant.controle.image": "Bras {bras} : carte avec photo sans image. Choisissez son image à l'étape 2, ou retirez ce bras à l'étape 4.",
 } as const;
 
 export type UpsellExtraTextKey = keyof typeof UPSELL_ADMIN_EXTRA_TEXTS;

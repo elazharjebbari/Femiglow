@@ -1282,7 +1282,12 @@ function nextArmKey(taken: readonly string[]): string {
   return `bras-${taken.length + 1}`;
 }
 
-function DraftSettings({
+/**
+ * Réglage d'une expérience en brouillon : nom, clé, stratégie, seuils, bras et
+ * parts. Exporté pour l'étape 4 de la mise en place guidée (décision CO-37),
+ * qui monte CE formulaire au lieu d'en garder un second.
+ */
+export function DraftSettings({
   experiment,
   arms,
   presentations,

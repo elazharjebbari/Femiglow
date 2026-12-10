@@ -17,7 +17,7 @@ import { expectNoAxeViolations } from '@/test/axe';
 import { UpsellApiError } from './api';
 import type { OfferVariantOption } from './OfferForm';
 import { UPSELL_DEFAULT_STYLE, UPSELL_STARTING_CONTENT } from './PresentationEditor';
-import { buildFirstTestExperiment, SetupWizard, UPSELL_FIRST_TEST, UPSELL_SETUP_OFFER_DEFAULTS, upsellSetupHref } from './SetupWizard';
+import { buildFirstTestExperiment, findFirstTestVariant, firstTestVariantContent, SetupWizard, UPSELL_FIRST_TEST, UPSELL_SETUP_OFFER_DEFAULTS, upsellSetupHref } from './SetupWizard';
 
 const api = vi.hoisted(() => ({
   offersList: vi.fn(),
@@ -84,6 +84,17 @@ vi.mock('./PresentationEditor', async (importOriginal) => {
   };
 });
 
+// La médiathèque a ses propres tests : ici, un tiroir qui rend une image choisie.
+vi.mock('@/components/admin/components/MediaPickerDrawer', () => ({
+  MediaPickerDrawer: ({ onPick, acceptKinds }: { onPick(id: string, media: unknown): void; acceptKinds?: readonly string[] }) => (
+    <div data-testid="media-drawer" data-kinds={(acceptKinds ?? []).join(',')}>
+      <button type="button" onClick={() => onPick('med_deuxkits01', { id: 'med_deuxkits01', slug: 'deux-kits', thumbUrl: null, alt: null })}>
+        Choisir deux-kits
+      </button>
+    </div>
+  ),
+}));
+
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 const UPDATED_AT = '2026-12-10T11:00:00.000Z';
 const OFFER_ID = 'uof_duo00001';
@@ -114,9 +125,15 @@ const presentation = (over: Record<string, unknown> = {}) => ({
   version: 1,
   content: UPSELL_STARTING_CONTENT.carte_case,
   style: UPSELL_DEFAULT_STYLE,
+  mediaId: null,
   updatedAt: UPDATED_AT,
   ...over,
 });
+const PHOTO_ID = 'upr_b0000001';
+const OPEN_ID = 'upr_c0000001';
+/** Bras B (carte avec vignette) et bras C (destinataire ouvert) du premier test. */
+const photo = (over: Record<string, unknown> = {}) => presentation({ id: PHOTO_ID, name: 'carte-photo-maman', template: 'carte_photo', content: UPSELL_STARTING_CONTENT.carte_photo, ...over });
+const open = (over: Record<string, unknown> = {}) => presentation({ id: OPEN_ID, name: 'carte-case-ouverte', ...over });
 const experiment = (over: Record<string, unknown> = {}) => ({
   id: EXPERIMENT_ID,
   key: 'duo-premier-test',
@@ -217,16 +234,54 @@ describe('premier test — fidèle à 09-experimentation/premier-test.yaml', () 
     expect(UPSELL_SETUP_OFFER_DEFAULTS).toMatchObject({ price: '99', priceWithCode: '59', compareAt: '99', compareAtSource: 'main_net', key: 'duo-maman' });
   });
 
-  it('corps envoyé : exactement un témoin sans présentation, parts fixes dont la somme fait 100 %, témoin ≥ part témoin, jamais de bascule automatique', () => {
-    const body = buildFirstTestExperiment({ key: 'duo-premier-test', name: 'Premier test duo', minDays: 7, minPerArm: 400, presentationId: PRESENTATION_ID });
-    const controls = body.arms.filter((arm) => arm.isControl);
-    expect(controls).toHaveLength(1);
-    expect(controls[0]).toMatchObject({ key: 'temoin', presentationId: null });
-    expect(body.arms.reduce((sum, arm) => sum + arm.baseWeightBp, 0)).toBe(10_000);
-    expect((controls[0]?.baseWeightBp ?? 0) / 100).toBeGreaterThanOrEqual(body.holdoutPct ?? 0);
+  // CO-37 — avant cette décision le corps portait le témoin et A à 50 % ; il porte désormais les quatre bras du fichier.
+  it('corps envoyé (CO-37) : témoin, A, B et C à 2 500 chacun comme dans le fichier ; un seul témoin sans présentation, jamais de bascule automatique', () => {
+    const body = buildFirstTestExperiment({ key: 'duo-premier-test', name: 'Premier test duo', minDays: 7, minPerArm: 400, presentations: { a: PRESENTATION_ID, b: PHOTO_ID, c: OPEN_ID } });
+    expect(body.arms).toEqual([
+      { key: 'temoin', label: 'Témoin — sans encadré', isControl: true, presentationId: null, baseWeightBp: 2500 },
+      { key: 'a', label: 'Carte « pour maman ou ma sœur »', isControl: false, presentationId: PRESENTATION_ID, baseWeightBp: 2500 },
+      { key: 'b', label: 'Carte avec vignette de deux kits', isControl: false, presentationId: PHOTO_ID, baseWeightBp: 2500 },
+      { key: 'c', label: 'Carte « pour vous ou pour offrir »', isControl: false, presentationId: OPEN_ID, baseWeightBp: 2500 },
+    ]);
+    // Chaque bras du corps est un bras du fichier : clé, libellé, part.
+    const experience = section('experience');
+    for (const arm of body.arms) {
+      expect(experience).toContain(`- key: ${arm.key}`);
+      expect(experience).toContain(`label: "${arm.label}"`);
+    }
+    expect(experience.match(/base_weight_bp: 2500/gu)).toHaveLength(4);
     expect(body).toMatchObject({ strategy: 'fixed', autoSwitch: false, holdoutPct: 10, placement: 'step2_inline' });
-    expect(body.arms.find((arm) => !arm.isControl)).toMatchObject({ key: 'a', presentationId: PRESENTATION_ID });
     expect(body.strategyConfig).toEqual(UPSELL_FIRST_TEST.experiment.strategyConfig);
+  });
+
+  it('corps envoyé sans image pour B : témoin, A et C à un tiers ; la somme fait 100 %, le reste va au témoin, témoin ≥ part témoin', () => {
+    const body = buildFirstTestExperiment({ key: 'duo-premier-test', name: 'Premier test duo', minDays: 7, minPerArm: 400, presentations: { a: PRESENTATION_ID, b: null, c: OPEN_ID } });
+    expect(body.arms.map((arm) => [arm.key, arm.baseWeightBp])).toEqual([['temoin', 3334], ['a', 3333], ['c', 3333]]);
+    expect(body.arms.reduce((sum, arm) => sum + arm.baseWeightBp, 0)).toBe(10_000);
+    expect(body.arms.filter((arm) => arm.isControl)).toHaveLength(1);
+    expect((body.arms[0]?.baseWeightBp ?? 0) / 100).toBeGreaterThanOrEqual(body.holdoutPct ?? 0);
+  });
+
+  it('bras B et C : noms, gabarits et titres du fichier ; B reprend les textes de A, C ne change que le titre', () => {
+    const { b, c } = UPSELL_FIRST_TEST.variants;
+    expect(yaml).toContain(`- key: ${b.name}`);
+    expect(yaml).toContain(`- key: ${c.name}`);
+    expect(section('presentations')).toMatch(new RegExp(`key: ${b.name}[^\\n]*\\n\\s+offer: duo-maman\\n\\s+template: ${b.template}`, 'u'));
+    expect(yaml).toContain(`titre: "${c.titre.fr}"`);
+    expect(yaml).toContain(`titre: "${c.titre.ar}"`);
+    expect(firstTestVariantContent('b')).toEqual(UPSELL_STARTING_CONTENT.carte_photo);
+    const openContent = firstTestVariantContent('c');
+    expect(openContent.fr).toEqual({ ...UPSELL_STARTING_CONTENT.carte_case.fr, titre: c.titre.fr });
+    expect(openContent.ar).toEqual({ ...UPSELL_STARTING_CONTENT.carte_case.ar, titre: c.titre.ar });
+  });
+
+  it('findFirstTestVariant : par nom et gabarit, jamais une archivée ; la publiée d\'abord, puis la version la plus haute', () => {
+    const items = [photo({ id: 'upr_vieille01', status: 'archived' }), photo({ id: 'upr_v1', version: 1 }), photo({ id: 'upr_v2', version: 2 }), presentation()] as never[];
+    expect(findFirstTestVariant(items, 'b')?.id).toBe('upr_v2');
+    expect(findFirstTestVariant([...items, photo({ id: 'upr_pub', status: 'published', version: 1 })] as never[], 'b')?.id).toBe('upr_pub');
+    expect(findFirstTestVariant(items, 'c')).toBeNull();
+    // Une présentation du même nom mais d'un autre gabarit n'est pas le bras B.
+    expect(findFirstTestVariant([presentation({ name: 'carte-photo-maman' })] as never[], 'b')).toBeNull();
   });
 });
 
@@ -278,6 +333,14 @@ describe('SetupWizard — pas d\'état propre : un brouillon par étape, la suit
     expect(within(banner).getByRole('link', { name: 'Reprendre à l\'étape 4' })).toHaveAttribute('href', `/admin/upsell/setup?step=4&offer=${OFFER_ID}&presentation=${PRESENTATION_ID}`);
     fireEvent.click(within(banner).getByRole('button', { name: 'Recommencer' }));
     expect(screen.queryByTestId('assistant-reprise')).toBeNull();
+  });
+
+  it('reprise : les présentations des bras B et C ne sont pas prises pour celle de l\'étape 2', async () => {
+    api.offersList.mockResolvedValue({ items: [offer()], total: 1 });
+    api.presentationsList.mockResolvedValue({ items: [photo({ mediaId: 'med_deuxkits01' }), open(), presentation()], total: 3 });
+    show();
+    const banner = await screen.findByTestId('assistant-reprise');
+    expect(within(banner).getByRole('link', { name: 'Reprendre à l\'étape 3' })).toHaveAttribute('href', `/admin/upsell/setup?step=3&offer=${OFFER_ID}&presentation=${PRESENTATION_ID}`);
   });
 
   it('étape 2 : choix du gabarit (« Carte à cocher » choisie) ; « Continuer » crée un BROUILLON aux textes de départ de l\'éditeur et reste sur l\'étape, brouillon dans l\'URL', async () => {
@@ -394,29 +457,104 @@ describe('SetupWizard — aperçu et publication (étape 3)', () => {
   });
 });
 
-describe('SetupWizard — expérience (étape 4)', () => {
-  it('propose le premier test : parts fixes, témoin 50 %, A 50 %, pas de bascule automatique ; « Continuer » crée un brouillon d\'expérience', async () => {
+describe('SetupWizard — expérience (étape 4, CO-37)', () => {
+  const at = { step: 4 as const, offerId: OFFER_ID, presentationId: PRESENTATION_ID };
+  const four = buildFirstTestExperiment({ key: 'duo-premier-test', name: 'Premier test duo', minDays: 7, minPerArm: 400, presentations: { a: PRESENTATION_ID, b: PHOTO_ID, c: OPEN_ID } });
+  const bras = () => within(screen.getByTestId('assistant-bras')).getAllByRole('listitem').map((item) => text(item));
+  const withPresentations = (...items: unknown[]) => api.presentationsList.mockResolvedValue({ items: [presentation({ status: 'published' }), ...items], total: items.length + 1 });
+
+  it('image du bras B choisie : propose témoin, A, B et C à 25 % ; « Continuer » crée C, publie B et C, puis crée le brouillon d\'expérience et reste sur l\'étape', async () => {
+    withPresentations(photo({ mediaId: 'med_deuxkits01' }));
+    api.presentationsCreate.mockResolvedValue({ presentation: open() });
+    api.presentationsPublish.mockImplementation(async (id: string) => ({ presentation: id === PHOTO_ID ? photo({ status: 'published', mediaId: 'med_deuxkits01' }) : open({ status: 'published' }), lint: [] }));
     api.experimentsCreate.mockResolvedValue({ experiment: experiment(), arms, log: [] });
-    show({ step: 4, offerId: OFFER_ID, presentationId: PRESENTATION_ID });
-    const card = screen.getByTestId('assistant-premier-test');
-    expect(card).toHaveTextContent('Parts fixes');
-    expect(within(screen.getByTestId('assistant-bras')).getAllByRole('listitem').map((item) => text(item))).toEqual([
-      'Témoin — sans encadré · 50 %',
-      'A — Carte « pour maman ou ma sœur » · 50 %',
+    show(at);
+    await loaded();
+    expect(screen.getByTestId('assistant-premier-test')).toHaveTextContent('Parts fixes');
+    expect(bras()).toEqual([
+      'Témoin — sans encadré · 25 %',
+      'A — Carte « pour maman ou ma sœur » · 25 %',
+      'B — Carte avec vignette de deux kits · 25 %',
+      'C — Carte « pour vous ou pour offrir » · 25 %',
     ]);
-    expect(card).toHaveTextContent('Bascule automatique : Non');
-    expect(card).toHaveTextContent('Trafic non lu : durée inconnue.');
-    expect(screen.getByLabelText('Clé de l\'expérience')).toHaveValue('duo-premier-test');
+    expect(screen.queryByTestId('assistant-bras-b-manque')).toBeNull();
+    expect(screen.getByTestId('assistant-premier-test')).toHaveTextContent('Bascule automatique : Non');
+    expect(screen.getByTestId('assistant-continuer')).toHaveTextContent('Continuer');
 
     fireEvent.click(screen.getByTestId('assistant-continuer'));
     await waitFor(() => expect(api.experimentsCreate).toHaveBeenCalledTimes(1));
-    expect(api.experimentsCreate).toHaveBeenCalledWith(buildFirstTestExperiment({ key: 'duo-premier-test', name: 'Premier test duo', minDays: 7, minPerArm: 400, presentationId: PRESENTATION_ID }));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/upsell/setup?step=5&offer=${OFFER_ID}&presentation=${PRESENTATION_ID}&experiment=${EXPERIMENT_ID}`));
+    // C n'existait pas : créé avec le titre « pour vous ou pour offrir », sans image.
+    expect(api.presentationsCreate).toHaveBeenCalledTimes(1);
+    expect(api.presentationsCreate).toHaveBeenCalledWith({
+      offerId: OFFER_ID,
+      name: 'carte-case-ouverte',
+      template: 'carte_case',
+      placement: 'step2_inline',
+      content: firstTestVariantContent('c'),
+      style: { ...UPSELL_DEFAULT_STYLE },
+    });
+    expect(api.presentationsPublish.mock.calls.map((call) => call[0])).toEqual([OPEN_ID, PHOTO_ID]);
+    expect(api.experimentsCreate).toHaveBeenCalledWith(four);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/upsell/setup?step=4&offer=${OFFER_ID}&presentation=${PRESENTATION_ID}&experiment=${EXPERIMENT_ID}`));
     expect(api.experimentsAct).not.toHaveBeenCalled();
   });
 
-  it('seuils : moins de 7 jours ou de 400 fiches par bras bloque, la raison est écrite à côté', () => {
-    show({ step: 4, offerId: OFFER_ID, presentationId: PRESENTATION_ID });
+  it('bras B sans image : message clair, lien vers l\'étape 2, et le premier test est proposé avec le témoin, A et C seulement', async () => {
+    withPresentations(photo(), open({ status: 'published' }));
+    api.experimentsCreate.mockResolvedValue({ experiment: experiment(), arms, log: [] });
+    show(at);
+    await loaded();
+    const missing = screen.getByTestId('assistant-bras-b-manque');
+    expect(missing).toHaveTextContent('Le bras B (carte avec vignette) n\'a pas d\'image : il ne peut être ni publié ni lancé.');
+    expect(missing).toHaveTextContent('le premier test partira avec le témoin, A et C seulement');
+    expect(within(missing).getByRole('link', { name: 'Choisir l\'image du bras B (étape 2)' })).toHaveAttribute('href', `/admin/upsell/setup?step=2&offer=${OFFER_ID}&presentation=${PRESENTATION_ID}`);
+    expect(bras()).toEqual(['Témoin — sans encadré · 33,3 %', 'A — Carte « pour maman ou ma sœur » · 33,3 %', 'C — Carte « pour vous ou pour offrir » · 33,3 %']);
+    expect(screen.getByTestId('assistant-continuer')).toHaveTextContent('Continuer sans le bras B');
+
+    fireEvent.click(screen.getByTestId('assistant-continuer'));
+    await waitFor(() => expect(api.experimentsCreate).toHaveBeenCalledTimes(1));
+    const body = api.experimentsCreate.mock.calls[0]?.[0];
+    expect(body.arms.map((arm: { key: string }) => arm.key)).toEqual(['temoin', 'a', 'c']);
+    expect(body.arms.some((arm: { presentationId: string | null }) => arm.presentationId === PHOTO_ID)).toBe(false);
+    // La carte sans image n'est jamais envoyée à la publication ; C, déjà publiée, non plus.
+    expect(api.presentationsPublish).not.toHaveBeenCalled();
+    expect(api.presentationsCreate).not.toHaveBeenCalled();
+  });
+
+  it('aucun bras B en base : même proposition à trois bras', async () => {
+    withPresentations();
+    show(at);
+    await loaded();
+    expect(screen.getByTestId('assistant-bras-b-manque')).toBeInTheDocument();
+    expect(bras()).toHaveLength(3);
+  });
+
+  it('le serveur refuse de publier le bras B : l\'expérience n\'est pas créée, le refus est dit', async () => {
+    withPresentations(photo({ mediaId: 'med_deuxkits01' }), open({ status: 'published' }));
+    api.presentationsPublish.mockRejectedValue(new UpsellApiError('upsell_content_lint_failed', 422, 'image'));
+    show(at);
+    await loaded();
+    fireEvent.click(screen.getByTestId('assistant-continuer'));
+    expect(await screen.findByTestId('assistant-echec')).toHaveTextContent('La présentation du bras b n\'a pas pu être préparée.');
+    expect(api.experimentsCreate).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('sans le droit publish : B et C restent en brouillon, le brouillon d\'expérience est créé quand même et l\'écran le dit', async () => {
+    withPresentations(photo({ mediaId: 'med_deuxkits01' }), open());
+    api.experimentsCreate.mockResolvedValue({ experiment: experiment(), arms, log: [] });
+    show({ ...at, rights: { write: true, publish: false } });
+    await loaded();
+    expect(screen.getByTestId('assistant-premier-test')).toHaveTextContent('Les présentations des bras B et C resteront en brouillon');
+    fireEvent.click(screen.getByTestId('assistant-continuer'));
+    await waitFor(() => expect(api.experimentsCreate).toHaveBeenCalledWith(four));
+    expect(api.presentationsPublish).not.toHaveBeenCalled();
+  });
+
+  it('seuils : moins de 7 jours ou de 400 fiches par bras bloque, la raison est écrite à côté', async () => {
+    withPresentations();
+    show(at);
+    await loaded();
     fireEvent.change(screen.getByLabelText('Jours minimum'), { target: { value: '6' } });
     expect(screen.getByTestId('assistant-continuer')).toBeDisabled();
     expect(screen.getByTestId('assistant-raison')).toHaveTextContent('7 jours et 400 fiches par bras au moins.');
@@ -425,14 +563,136 @@ describe('SetupWizard — expérience (étape 4)', () => {
     expect(screen.getByTestId('assistant-continuer')).toBeDisabled();
   });
 
-  it('refus du serveur : l\'étape reste affichée, saisie intacte, message de son code', async () => {
+  it('refus du serveur à la création : l\'étape reste affichée, saisie intacte, message de son code', async () => {
+    withPresentations(open({ status: 'published' }));
     api.experimentsCreate.mockRejectedValue(new UpsellApiError('upsell_key_taken', 409, 'prise'));
-    show({ step: 4, offerId: OFFER_ID, presentationId: PRESENTATION_ID });
+    show(at);
+    await loaded();
     fireEvent.change(screen.getByLabelText('Nom de l\'expérience'), { target: { value: 'Mon test' } });
     fireEvent.click(screen.getByTestId('assistant-continuer'));
     expect(await screen.findByTestId('assistant-echec')).toHaveTextContent('Cette clé est déjà prise.');
+    await loaded();
     expect(screen.getByLabelText('Nom de l\'expérience')).toHaveValue('Mon test');
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  describe('brouillon d\'expérience créé : le formulaire d\'expérience de l\'atelier (UPS-051), tel quel', () => {
+    const fourArms = [
+      { id: 'uar_temoin01', key: 'temoin', label: 'Témoin — sans encadré', isControl: true, presentationId: null, baseWeightBp: 2500, weightBp: 2500, status: 'active' },
+      { id: 'uar_a0000001', key: 'a', label: 'Carte « pour maman ou ma sœur »', isControl: false, presentationId: PRESENTATION_ID, baseWeightBp: 2500, weightBp: 2500, status: 'active' },
+      { id: 'uar_b0000001', key: 'b', label: 'Carte avec vignette de deux kits', isControl: false, presentationId: PHOTO_ID, baseWeightBp: 2500, weightBp: 2500, status: 'active' },
+      { id: 'uar_c0000001', key: 'c', label: 'Carte « pour vous ou pour offrir »', isControl: false, presentationId: OPEN_ID, baseWeightBp: 2500, weightBp: 2500, status: 'active' },
+    ];
+    const withDraft = { ...at, experimentId: EXPERIMENT_ID };
+
+    it('monte DraftSettings avec les quatre bras ; « Enregistrer » envoie le réglage à la route des expériences ; « Continuer » mène à l\'étape 5', async () => {
+      withPresentations(photo({ status: 'published', mediaId: 'med_deuxkits01' }), open({ status: 'published' }));
+      api.experimentsGet.mockResolvedValue({ experiment: experiment({ strategyConfig: {} }), arms: fourArms, log: [] });
+      api.experimentsUpdate.mockResolvedValue({ experiment: experiment(), arms: fourArms, log: [] });
+      show(withDraft);
+      await loaded();
+      // Le formulaire d'UPS-051 lui-même : ses repères de test, sa stratégie, ses bras.
+      const form = screen.getByTestId('experiment-settings-draft');
+      expect(within(form).getByTestId('experiment-strategy-fixed').querySelector('input')).toBeChecked();
+      for (const key of ['temoin', 'a', 'b', 'c']) expect(within(form).getByTestId(`experiment-draft-part-${key}`)).toHaveValue('25');
+      expect(screen.queryByTestId('assistant-sans-bras-b')).toBeNull();
+      expect(screen.queryByTestId('assistant-experience')).toBeNull();
+
+      fireEvent.change(within(form).getByTestId('experiment-min-days'), { target: { value: '10' } });
+      fireEvent.click(within(form).getByTestId('experiment-save'));
+      await waitFor(() => expect(api.experimentsUpdate).toHaveBeenCalledTimes(1));
+      const [id, body] = api.experimentsUpdate.mock.calls[0] ?? [];
+      expect(id).toBe(EXPERIMENT_ID);
+      expect(body).toMatchObject({ minDays: 10, strategy: 'fixed', autoSwitch: false, expectedUpdatedAt: UPDATED_AT });
+      expect(body.arms.map((arm: { key: string; baseWeightBp: number }) => [arm.key, arm.baseWeightBp])).toEqual([['temoin', 2500], ['a', 2500], ['b', 2500], ['c', 2500]]);
+      expect(await screen.findByTestId('assistant-experience-enregistree')).toHaveTextContent('Réglage enregistré.');
+      expect(screen.getByTestId('assistant-continuer')).toHaveAttribute('href', `/admin/upsell/setup?step=5&offer=${OFFER_ID}&presentation=${PRESENTATION_ID}&experiment=${EXPERIMENT_ID}`);
+      expect(api.experimentsAct).not.toHaveBeenCalled();
+    });
+
+    it('expérience sans bras B : c\'est dit, avec le lien vers l\'image de l\'étape 2', async () => {
+      withPresentations(open({ status: 'published' }));
+      api.experimentsGet.mockResolvedValue({ experiment: experiment({ strategyConfig: {} }), arms: fourArms.filter((arm) => arm.key !== 'b'), log: [] });
+      show(withDraft);
+      await loaded();
+      const note = screen.getByTestId('assistant-sans-bras-b');
+      expect(note).toHaveTextContent('Cette expérience n\'a pas de bras avec vignette (bras B).');
+      expect(within(note).getByRole('link')).toHaveAttribute('href', `/admin/upsell/setup?step=2&offer=${OFFER_ID}&presentation=${PRESENTATION_ID}&experiment=${EXPERIMENT_ID}`);
+    });
+
+    it('expérience déjà lancée : réglage figé, « Continuer » vers l\'étape 5', async () => {
+      withPresentations();
+      api.experimentsGet.mockResolvedValue({ experiment: experiment({ status: 'running', startedAt: NOW.toISOString() }), arms: fourArms, log: [] });
+      show(withDraft);
+      await loaded();
+      expect(screen.getByTestId('assistant-experience-lancee')).toBeInTheDocument();
+      expect(screen.queryByTestId('experiment-settings-draft')).toBeNull();
+    });
+  });
+});
+
+describe('SetupWizard — image du bras B (étape 2, CO-35 et CO-37)', () => {
+  const at = { step: 2 as const, offerId: OFFER_ID, presentationId: PRESENTATION_ID };
+
+  it('aucun bras B : l\'écran dit ce que change l\'absence d\'image ; choisir dans la médiathèque crée le brouillon du bras B avec son image', async () => {
+    api.presentationsCreate.mockResolvedValue({ presentation: photo({ mediaId: 'med_deuxkits01' }) });
+    show(at);
+    const panel = await screen.findByTestId('assistant-bras-b');
+    await waitFor(() => expect(screen.getByTestId('assistant-bras-b-etat')).toBeInTheDocument());
+    expect(panel).toHaveAttribute('data-image', 'non');
+    expect(screen.getByTestId('assistant-bras-b-etat')).toHaveTextContent('Sans image, le bras B ne peut pas être publié : le premier test partira avec le témoin, A et C seulement.');
+    expect(api.presentationsList).toHaveBeenCalledWith({ offer: OFFER_ID });
+
+    fireEvent.click(screen.getByTestId('assistant-bras-b-choisir'));
+    expect(screen.getByTestId('media-drawer')).toHaveAttribute('data-kinds', 'image');
+    api.presentationsList.mockResolvedValue({ items: [presentation(), photo({ mediaId: 'med_deuxkits01' })], total: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir deux-kits' }));
+    await waitFor(() => expect(api.presentationsCreate).toHaveBeenCalledTimes(1));
+    expect(api.presentationsCreate).toHaveBeenCalledWith({
+      offerId: OFFER_ID,
+      name: 'carte-photo-maman',
+      template: 'carte_photo',
+      placement: 'step2_inline',
+      content: UPSELL_STARTING_CONTENT.carte_photo,
+      style: { ...UPSELL_DEFAULT_STYLE },
+      mediaId: 'med_deuxkits01',
+    });
+    // Relu en base : l'image est là.
+    await waitFor(() => expect(screen.getByTestId('assistant-bras-b')).toHaveAttribute('data-image', 'oui'));
+    expect(screen.getByTestId('assistant-bras-b-etat')).toHaveTextContent('Image choisie. Le bras B sera publié à l\'étape 4.');
+    expect(api.presentationsPublish).not.toHaveBeenCalled();
+  });
+
+  it('brouillon du bras B sans image : l\'image choisie est enregistrée sur CE brouillon (PATCH), rien n\'est recréé', async () => {
+    api.presentationsList.mockResolvedValue({ items: [presentation(), photo()], total: 2 });
+    api.presentationsUpdate.mockResolvedValue({ presentation: photo({ mediaId: 'med_deuxkits01' }) });
+    show(at);
+    await waitFor(() => expect(screen.getByTestId('assistant-bras-b-etat')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('assistant-bras-b-choisir'));
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir deux-kits' }));
+    await waitFor(() => expect(api.presentationsUpdate).toHaveBeenCalledWith(PHOTO_ID, { mediaId: 'med_deuxkits01', expectedUpdatedAt: UPDATED_AT }));
+    expect(api.presentationsCreate).not.toHaveBeenCalled();
+  });
+
+  it('bras B publié : plus de choix d\'image ; sans le droit write : bouton inactif', async () => {
+    api.presentationsList.mockResolvedValue({ items: [photo({ status: 'published', mediaId: 'med_deuxkits01' })], total: 1 });
+    const first = show(at);
+    await waitFor(() => expect(screen.getByTestId('assistant-bras-b-etat')).toHaveTextContent('Le bras B est publié avec son image'));
+    expect(screen.queryByTestId('assistant-bras-b-choisir')).toBeNull();
+    first.unmount();
+    api.presentationsList.mockResolvedValue({ items: [], total: 0 });
+    show({ ...at, rights: { write: false, publish: false } });
+    expect(screen.queryByTestId('assistant-bras-b')).toBeNull();
+  });
+
+  it('refus du serveur : dit dans le panneau, l\'éditeur du bras A reste utilisable', async () => {
+    api.presentationsCreate.mockRejectedValue(new UpsellApiError('upsell_forbidden', 403, 'non'));
+    show(at);
+    await waitFor(() => expect(screen.getByTestId('assistant-bras-b-etat')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('assistant-bras-b-choisir'));
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir deux-kits' }));
+    expect(await within(screen.getByTestId('assistant-bras-b')).findByTestId('assistant-echec')).toBeInTheDocument();
+    expect(screen.getByTestId('editeur-de-presentation')).toBeInTheDocument();
   });
 });
 
@@ -464,6 +724,38 @@ describe('SetupWizard — lancement (étape 5)', () => {
     tick();
     expect(screen.getByTestId('assistant-lancer')).toBeEnabled();
     expect(screen.queryByTestId('assistant-raison')).toBeNull();
+  });
+
+  it('CO-35 — un bras « carte avec photo » sans image bloque le lancement, avec un message qui dit quoi faire', async () => {
+    serve();
+    api.experimentsGet.mockResolvedValue({
+      experiment: experiment(),
+      arms: [...arms, { id: 'uar_b0000001', key: 'b', label: 'Carte avec vignette de deux kits', isControl: false, presentationId: PHOTO_ID, baseWeightBp: 0, weightBp: 0, status: 'active' }],
+      log: [],
+    });
+    api.presentationsGet.mockImplementation(async (id: string) => ({
+      presentation: id === PHOTO_ID ? photo() : presentation({ status: 'published' }),
+      served: false,
+      servedBy: [],
+      derived: [],
+      lint: [],
+    }));
+    show(all);
+    await loaded();
+    const check = screen.getByTestId('assistant-controle-image');
+    expect(check).toHaveAttribute('data-ok', 'non');
+    expect(check).toHaveTextContent('Bras B : carte avec photo sans image. Choisissez son image à l\'étape 2, ou retirez ce bras à l\'étape 4.');
+    tick();
+    expect(screen.getByTestId('assistant-lancer')).toBeDisabled();
+    expect(screen.getByTestId('assistant-raison')).toHaveTextContent('Bras B : carte avec photo sans image.');
+    expect(api.experimentsAct).not.toHaveBeenCalled();
+  });
+
+  it('toutes les cartes avec photo ont leur image : aucun contrôle d\'image n\'est ajouté', async () => {
+    serve();
+    show(all);
+    await loaded();
+    expect(screen.queryByTestId('assistant-controle-image')).toBeNull();
   });
 
   it('lancer : confirmation qui dit ce que verront les visiteuses, puis offre active → service → lancement, dans cet ordre', async () => {
@@ -563,6 +855,8 @@ describe('SetupWizard — coquille', () => {
 
   it('style stone, aucune violation axe', async () => {
     const { container } = show({ step: 4, offerId: OFFER_ID, presentationId: PRESENTATION_ID });
+    // L'étape 4 relit les présentations de l'offre avant de proposer le premier test (CO-37).
+    await loaded();
     const classes = [...container.querySelectorAll('[class]')].map((node) => node.getAttribute('class') ?? '').join(' ');
     expect(classes).toMatch(/border-stone-200/u);
     expect(classes).not.toMatch(/(?:bg|text|border|ring)-(?:encre|sauge|ivoire|sable|grenat)/u);

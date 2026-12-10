@@ -10,8 +10,12 @@
  *   - aucun chiffre sans son dénominateur et sa période ;
  *   - sous les seuils (jours, fiches par bras), l'écart est gris, suivi de
  *     « Trop tôt pour conclure » : ni flèche, ni couleur, ni bras « en tête » ;
+ *   - seuils atteints (c'est le moteur qui le dit : `engine.thresholdsMet`,
+ *     CO-34) : le bras en tête, sa probabilité d'être le meilleur, son écart au
+ *     témoin et l'intervalle à 95 % — des chiffres du moteur, aucun calcul ici ;
  *   - aucun gagnant n'est annoncé ici : les alertes viennent de
- *     `computeUpsellAlerts`, qui ne signale rien avant les seuils (BO-09) ;
+ *     `computeUpsellAlerts`, qui reçoit les diagnostics du moteur et ne signale
+ *     rien avant les seuils (BO-09) ;
  *   - l'écran ne modifie rien : couper se fait dans les réglages.
  *
  * Les données viennent des routes de l'atelier (`api.ts`). Les chiffres ont
@@ -30,9 +34,10 @@ import {
   type OfferWire,
   type PresentationWire,
   type SettingsResult,
+  type StatsEngine,
   type StatsResult,
 } from './api';
-import { isUpsellTextKey, upsellText, type UpsellTextKey, type UpsellTextValues } from './texts';
+import { isUpsellTextKey, upsellExtraText, upsellText, type UpsellTextKey, type UpsellTextValues } from './texts';
 import {
   formatUpsellCount,
   formatUpsellDate,
@@ -138,7 +143,24 @@ function toAlertExperiment(detail: ExperimentDetail, stats: StatsResult | null):
       orders: byArm.get(arm.id)?.orders ?? 0,
     })),
     log: detail.log.map((line) => ({ at: new Date(line.at), kind: line.kind, detail: line.detail as Record<string, unknown>, actor: line.actor })),
+    ...(stats?.engine ? { diagnostics: engineDiagnostics(stats.engine) } : {}),
   };
+}
+
+/**
+ * Diagnostics du moteur (CO-34) dans la forme que `computeUpsellAlerts` attend :
+ * avec eux s'ouvrent A-UPS-03 (conditions remplies, bascule désactivée) et
+ * A-UPS-09 (seuils atteints sans conclusion), A-UPS-07 suit le contrôle du
+ * moment et A-UPS-01b se ferme dès que la probabilité repasse sous 90 %.
+ */
+function engineDiagnostics(engine: StatsEngine): NonNullable<UpsellAlertExperiment['diagnostics']> {
+  const probBest: Record<string, number> = {};
+  const orderRateDropProb: Record<string, number> = {};
+  for (const [armId, arm] of Object.entries(engine.arms)) {
+    if (arm.probBest !== null) probBest[armId] = arm.probBest;
+    if (arm.orderRateDropProbability !== null) orderRateDropProb[armId] = arm.orderRateDropProbability;
+  }
+  return { blockers: engine.blockers, leaderArmId: engine.leaderArmId, probBest, orderRateDropProb };
 }
 
 /** État passé à `computeUpsellAlerts`, depuis ce que les routes rendent. Pure. */
@@ -445,6 +467,11 @@ export function Overview({ period, canWrite, canPublish, stock = null, now = () 
       </p>
     );
 
+  // Bras en tête : seulement quand le moteur dit les seuils atteints (jamais avant : BO-09).
+  const engine = ready?.all.engine ?? null;
+  const leaderWire = engine && engine.thresholdsMet && !tooEarly && engine.leaderArmId ? (current?.arms.find((arm) => arm.id === engine.leaderArmId) ?? null) : null;
+  const leaderFigures = leaderWire && engine ? (engine.arms[leaderWire.id] ?? null) : null;
+
   const lastDecisions = [...(current?.log ?? loaded.completed?.log ?? [])].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 5);
 
   return (
@@ -617,6 +644,28 @@ export function Overview({ period, canWrite, canPublish, stock = null, now = () 
                         date: decisionDate,
                       })}
                     </p>
+                  ) : null}
+                  {leaderWire ? (
+                    <div data-testid="upsell-leader">
+                      <p className="text-stone-900">
+                        {upsellText('upsell.vue.carte.experience.tete', {
+                          bras: leaderWire.isControl ? upsellText('upsell.experience.temoin') : leaderWire.key,
+                          p: leaderFigures && leaderFigures.probBest !== null ? formatUpsellCount(Math.round(leaderFigures.probBest * 100)) : DASH,
+                        })}
+                      </p>
+                      {!leaderWire.isControl && leaderFigures && leaderFigures.gapMad !== null ? (
+                        <p className="text-stone-500" data-testid="upsell-leader-gap">
+                          {upsellExtraText('upsell.plus.vue.tete.ecart', { ecart: formatUpsellSigned(leaderFigures.gapMad, 2) })}
+                          {leaderFigures.gapInterval95Mad
+                            ? ` ${upsellExtraText('upsell.plus.vue.tete.intervalle', {
+                                bas: formatUpsellSigned(leaderFigures.gapInterval95Mad[0], 2),
+                                haut: formatUpsellSigned(leaderFigures.gapInterval95Mad[1], 2),
+                              })}`
+                            : ''}
+                        </p>
+                      ) : null}
+                      {engine && engine.guardrailBlocksLeader ? <p className="text-stone-500">{upsellText('upsell.vue.gardefou.franchi')}</p> : null}
+                    </div>
                   ) : null}
                   {cut ? <p className="text-stone-500">{upsellText('upsell.experience.coupe')}</p> : null}
                   <p className="pt-1">
