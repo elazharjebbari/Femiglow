@@ -1,0 +1,71 @@
+@startuml navigation-upsell
+title Atelier Upsell — navigation et liens entre objets
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #A8A29E
+  RoundCorner 8
+}
+skinparam ArrowColor #57534E
+skinparam packageBorderColor #D6D3D1
+skinparam packageBackgroundColor #FAFAF9
+
+rectangle "Menu latéral\nentrée « Upsell »" as MENU
+
+package "/admin/upsell" {
+  rectangle "Vue d'ensemble\n/admin/upsell" as OV
+  rectangle "Offres\n/offers" as OL
+  rectangle "Offre\n/offers/[id]" as OE
+  rectangle "Présentations\n/presentations" as PL
+  rectangle "Éditeur de présentation\n/presentations/[id]" as PE
+  rectangle "Expériences\n/experiments" as XL
+  rectangle "Expérience\n/experiments/[id]" as XD
+  rectangle "Mise en place guidée\n/setup" as WZ
+  rectangle "Réglages\n/settings" as ST
+}
+
+package "Écrans existants complétés" {
+  rectangle "Leads\n/admin/leads" as LL
+  rectangle "Fiche d'un lead\n/admin/leads/[id]" as LD
+  rectangle "Analytique du formulaire\n/admin/analytics/checkout" as AC
+}
+
+MENU --> OV
+
+OV --> OL : onglet
+OV --> PL : onglet
+OV --> XL : onglet
+OV --> ST : onglet (publish)
+OV --> WZ : bouton
+OV --> XD : carte « Expérience en cours »
+
+OL --> OE : ouvrir
+OE --> PL : « présentations de cette offre »\n?offer=uof_…
+OE --> XD : « expériences qui l'utilisent »
+
+PL --> PE : ouvrir
+PE --> OE : en-tête : offre
+PE --> PE : dupliquer\nnouvelle version
+PE --> XD : « utilisée par »
+
+XL --> XD : ouvrir
+XD --> PE : bras → présentation · vN
+XD --> LL : « voir les commandes »\n?upsell=with&arm=uar_…
+
+WZ --> OE : étape 1 crée l'offre
+WZ --> PE : étape 2 crée la présentation
+WZ --> XD : étape 5 : lancement
+
+LL --> LD : détail
+LD --> OE : ligne d'upsell → offre
+LD --> XD : ligne d'upsell → bras
+AC --> OV : marches « encadré vu / coché »
+
+note bottom of XD
+  Brouillon : réglage des bras et de la stratégie.
+  En cours, en pause, terminée : résultats et journal.
+end note
+
+@enduml

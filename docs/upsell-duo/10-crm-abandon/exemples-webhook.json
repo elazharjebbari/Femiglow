@@ -1,0 +1,181 @@
+{
+  "_lisezmoi": "Charges utiles construites d'après le code lu (from-order.ts, from-cart-abandon.ts, from-wizard-step1-abandon.ts, payload.ts, traffic-fields.ts). Personne, adresse, identifiants, adresse IP, campagne et frais de livraison (35 MAD) sont des exemples. Aucun champ n'est ajouté au schéma : seules des valeurs changent.",
+  "order_created": {
+    "avant_un_kit": {
+      "_cas": "Aujourd'hui : 1 kit, GLOW99. 199 - 100 + 35 de livraison = 134.",
+      "id": "o_exemple0000000000001",
+      "full_name": "Fatima",
+      "phone": "0612345678",
+      "address": "12 rue des Orangers, Maârif",
+      "city": "Casablanca",
+      "country": "Maroc",
+      "total_price": 134,
+      "discount_amount": 100,
+      "coupon_code": "GLOW99",
+      "currency": "MAD",
+      "quantity": 1,
+      "product_name": "Pack FemiGlow",
+      "product_variant": "A",
+      "product_sku": "FEMI-KIT-100",
+      "note": "Sonnette en panne, appeler | shipping:standard | payment:cod | promo:GLOW99 -100 MAD",
+      "source": "Facebook",
+      "source_channel": "Facebook · Payant · top-lal",
+      "ip": "203.0.113.24"
+    },
+    "apres_deux_kits": {
+      "_cas": "Avec le 2e kit et le code GLOW99 : 2e kit à 59. 199 - 100 + 59 + 35 de livraison = 193.",
+      "id": "o_exemple0000000000002",
+      "full_name": "Fatima",
+      "phone": "0612345678",
+      "address": "12 rue des Orangers, Maârif",
+      "city": "Casablanca",
+      "country": "Maroc",
+      "total_price": 193,
+      "discount_amount": 100,
+      "coupon_code": "GLOW99",
+      "currency": "MAD",
+      "quantity": 2,
+      "product_name": "Pack FemiGlow + Kit duo",
+      "product_variant": "A",
+      "product_sku": "FEMI-KIT-100",
+      "note": "Sonnette en panne, appeler | shipping:standard | payment:cod | promo:GLOW99 -100 MAD | upsell:duo-maman +59 MAD",
+      "source": "Facebook",
+      "source_channel": "Facebook · Payant · top-lal",
+      "ip": "203.0.113.24"
+    },
+    "apres_deux_kits_sans_code": {
+      "_cas": "Sans code promo : 2e kit à 99 (AR28). 199 + 99 + 35 = 333. Pas de discount_amount ni de coupon_code.",
+      "id": "o_exemple0000000000005",
+      "full_name": "Khadija",
+      "phone": "0661234567",
+      "city": "Rabat",
+      "country": "Maroc",
+      "total_price": 333,
+      "currency": "MAD",
+      "quantity": 2,
+      "product_name": "Pack FemiGlow + Kit duo",
+      "product_variant": "B",
+      "product_sku": "FEMI-KIT-100",
+      "note": "shipping:standard | payment:cod | upsell:duo-maman +99 MAD",
+      "source": "Website",
+      "source_channel": "Direct",
+      "ip": "203.0.113.57"
+    },
+    "apres_un_kit_bras_avec_offre_non_cochee": {
+      "_cas": "Encadré vu, non coché : strictement la charge utile d'aujourd'hui.",
+      "id": "o_exemple0000000000003",
+      "full_name": "Salma",
+      "phone": "0712345678",
+      "city": "Marrakech",
+      "country": "Maroc",
+      "total_price": 134,
+      "discount_amount": 100,
+      "coupon_code": "GLOW99",
+      "currency": "MAD",
+      "quantity": 1,
+      "product_name": "Pack FemiGlow",
+      "product_variant": "A",
+      "product_sku": "FEMI-KIT-100",
+      "note": "shipping:standard | payment:cod | promo:GLOW99 -100 MAD",
+      "source": "Instagram",
+      "source_channel": "Instagram · Payant · v6",
+      "ip": "203.0.113.80"
+    }
+  },
+  "cart_abandoned": {
+    "avant": {
+      "_cas": "Aujourd'hui : la fiche garde le panier de l'étape 1. 199 - 100 = 99, sans livraison.",
+      "id": "cart-abandon:cl_exemple0000000000004",
+      "full_name": "Nadia",
+      "phone": "0623456789",
+      "city": "Tanger",
+      "country": "Maroc",
+      "total_price": 99,
+      "discount_amount": 100,
+      "coupon_code": "GLOW99",
+      "currency": "MAD",
+      "quantity": 1,
+      "product_name": "Pack FemiGlow",
+      "product_sku": "FEMI-KIT-100",
+      "note": "cart-abandoned | step:address | promo:GLOW99 -100 MAD",
+      "source": "TikTok",
+      "source_channel": "TikTok · Payant · abandon",
+      "lead_status": "abandoned"
+    },
+    "apres_deuxieme_kit_coche": {
+      "_cas": "2e kit coché puis abandon. Panier réécrit : 258 - 100 = 158, sans livraison.",
+      "id": "cart-abandon:cl_exemple0000000000004",
+      "full_name": "Nadia",
+      "phone": "0623456789",
+      "city": "Tanger",
+      "country": "Maroc",
+      "total_price": 158,
+      "discount_amount": 100,
+      "coupon_code": "GLOW99",
+      "currency": "MAD",
+      "quantity": 2,
+      "product_name": "Pack FemiGlow + Kit duo",
+      "product_sku": "FEMI-KIT-100",
+      "note": "cart-abandoned | step:address | promo:GLOW99 -100 MAD | upsell:coché +59 MAD",
+      "source": "TikTok",
+      "source_channel": "TikTok · Payant · abandon",
+      "lead_status": "abandoned"
+    }
+  },
+  "lead_step1_abandoned": {
+    "avant": {
+      "_cas": "Aujourd'hui : quantity vaut 1 en dur. Ni produit ni montant dans cette charge utile.",
+      "id": "lead-step1-abandon:cl_exemple0000000000004",
+      "full_name": "Nadia",
+      "phone": "0623456789",
+      "source": "TikTok",
+      "source_channel": "TikTok · Payant · abandon",
+      "city": "Tanger",
+      "currency": "MAD",
+      "quantity": 1,
+      "note": "step1-abandoned | form:wizard_kit"
+    },
+    "apres_deuxieme_kit_coche": {
+      "_cas": "Après correction : quantity = somme des quantités du panier de la fiche.",
+      "id": "lead-step1-abandon:cl_exemple0000000000004",
+      "full_name": "Nadia",
+      "phone": "0623456789",
+      "source": "TikTok",
+      "source_channel": "TikTok · Payant · abandon",
+      "city": "Tanger",
+      "currency": "MAD",
+      "quantity": 2,
+      "note": "step1-abandoned | form:wizard_kit | upsell:coché +59 MAD"
+    }
+  },
+  "cart_snapshot_de_la_fiche": {
+    "avant_la_coche": {
+      "items": [
+        { "sku": "FEMI-KIT-100", "name": "Pack FemiGlow", "quantity": 1, "unitPriceCents": 19900 }
+      ],
+      "totalCents": 19900,
+      "discountCents": 10000,
+      "couponCode": "GLOW99",
+      "currency": "MAD"
+    },
+    "apres_la_coche": {
+      "items": [
+        { "sku": "FEMI-KIT-100", "name": "Pack FemiGlow", "quantity": 1, "unitPriceCents": 19900 },
+        { "sku": "FEMI-KIT-100", "name": "Kit duo", "quantity": 1, "unitPriceCents": 5900, "kind": "upsell" }
+      ],
+      "totalCents": 25800,
+      "discountCents": 10000,
+      "couponCode": "GLOW99",
+      "currency": "MAD"
+    },
+    "apres_la_decoche": {
+      "items": [
+        { "sku": "FEMI-KIT-100", "name": "Pack FemiGlow", "quantity": 1, "unitPriceCents": 19900 }
+      ],
+      "totalCents": 19900,
+      "discountCents": 10000,
+      "couponCode": "GLOW99",
+      "currency": "MAD"
+    }
+  }
+}

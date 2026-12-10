@@ -1,0 +1,18 @@
+volet,critere,poids,proposition_1,proposition_2,proposition_3
+cliente,Protège la commande d'un kit (R1),20,4,3,5
+cliente,Force de persuasion,15,3,4,5
+cliente,"Clarté, peu à lire",10,5,3,4
+cliente,"Liberté de choix, honnêteté (R2, R3)",10,5,4,4
+cliente,Tient sur un petit écran (A3),10,4,3,5
+cliente,Risque technique faible,15,4,4,2
+cliente,Facile à mesurer,5,5,5,4
+cliente,"Une seule commande, CRM simple",10,5,5,3
+cliente,Se prête aux variantes,5,4,3,3
+cliente,TOTAL sur 100 (A-encadre|B-choix|C-offre-d-apres),100,84.0,74.0,80.0
+admin,Couvre le besoin,25,1,5,4
+admin,Visibilité des performances,15,1,5,4
+admin,Simple à utiliser,15,4,4,2
+admin,Délai et risque faibles,20,5,3,1
+admin,"Maintenable, évolutif",15,2,4,5
+admin,Fiabilité de la mesure,10,2,5,4
+admin,TOTAL sur 100 (1-champs|2-atelier|3-plateforme),100,50.0,86.0,65.0

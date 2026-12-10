@@ -1,0 +1,47 @@
+objet,operation,route,action_requise,superadmin,admin,editor,viewer,note
+menu,voir l'entrée Upsell,/admin/upsell,read,oui,oui,oui,oui,
+vue d'ensemble,lire,GET /api/admin/upsell/stats,read,oui,oui,oui,oui,
+offre,lister,GET /api/admin/upsell/offers,read,oui,oui,oui,oui,
+offre,lire,GET /api/admin/upsell/offers/[id],read,oui,oui,oui,oui,
+offre,créer un brouillon,POST /api/admin/upsell/offers,write,oui,oui,oui,non,
+offre,dupliquer,POST /api/admin/upsell/offers,write,oui,oui,oui,non,
+offre,modifier un brouillon,PATCH /api/admin/upsell/offers/[id],write,oui,oui,oui,non,
+offre,activer,PATCH /api/admin/upsell/offers/[id],publish,oui,oui,non,non,status active
+offre,modifier une offre active,PATCH /api/admin/upsell/offers/[id],publish,oui,oui,non,non,prix verrouillé si une expérience en cours la sert
+offre,archiver un brouillon,PATCH /api/admin/upsell/offers/[id],write,oui,oui,oui,non,
+offre,archiver une offre active,PATCH /api/admin/upsell/offers/[id],publish,oui,oui,non,non,refusé si servie par une expérience en cours
+offre,supprimer un brouillon jamais utilisé,DELETE /api/admin/upsell/offers/[id],delete,oui,non,non,non,
+présentation,lister,GET /api/admin/upsell/presentations,read,oui,oui,oui,oui,
+présentation,lire,GET /api/admin/upsell/presentations/[id],read,oui,oui,oui,oui,
+présentation,aperçu du serveur,POST /api/admin/upsell/preview,read,oui,oui,oui,oui,ne range rien
+présentation,créer un brouillon,POST /api/admin/upsell/presentations,write,oui,oui,oui,non,
+présentation,dupliquer en variante,POST /api/admin/upsell/presentations,write,oui,oui,oui,non,duplicateFrom
+présentation,créer une nouvelle version,POST /api/admin/upsell/presentations,write,oui,oui,oui,non,duplicateFrom + asNewVersion
+présentation,modifier un brouillon,PATCH /api/admin/upsell/presentations/[id],write,oui,oui,oui,non,
+présentation,publier,POST /api/admin/upsell/presentations/[id]/publish,publish,oui,oui,non,non,
+présentation,archiver un brouillon,PATCH /api/admin/upsell/presentations/[id],write,oui,oui,oui,non,
+présentation,archiver une publiée,PATCH /api/admin/upsell/presentations/[id],publish,oui,oui,non,non,refusé si visée par un bras actif
+présentation,supprimer un brouillon,DELETE /api/admin/upsell/presentations/[id],delete,oui,non,non,non,
+expérience,lister,GET /api/admin/upsell/experiments,read,oui,oui,oui,oui,
+expérience,lire les résultats et le journal,GET /api/admin/upsell/experiments/[id],read,oui,oui,oui,oui,
+expérience,exporter le journal,GET /api/admin/upsell/experiments/[id],read,oui,oui,oui,oui,
+expérience,créer un brouillon,POST /api/admin/upsell/experiments,write,oui,oui,oui,non,
+expérience,régler un brouillon (bras parts stratégie),PATCH /api/admin/upsell/experiments/[id],write,oui,oui,oui,non,
+expérience,changer part témoin ou bascule automatique en cours,PATCH /api/admin/upsell/experiments/[id],publish,oui,oui,non,non,
+expérience,mettre un bras en pause ou le reprendre,PATCH /api/admin/upsell/experiments/[id],publish,oui,oui,non,non,
+expérience,lancer,POST /api/admin/upsell/experiments/[id]/start,publish,oui,oui,non,non,
+expérience,mettre en pause,POST /api/admin/upsell/experiments/[id]/pause,publish,oui,oui,non,non,
+expérience,reprendre,POST /api/admin/upsell/experiments/[id]/resume,publish,oui,oui,non,non,
+expérience,arrêter,POST /api/admin/upsell/experiments/[id]/stop,publish,oui,oui,non,non,
+expérience,déclarer un gagnant,POST /api/admin/upsell/experiments/[id]/declare-winner,publish,oui,oui,non,non,
+expérience,déclarer un gagnant malgré une répartition anormale,POST /api/admin/upsell/experiments/[id]/declare-winner,publish + delete,oui,non,non,non,réservé au superadmin ; motif obligatoire
+expérience,revenir en arrière,POST /api/admin/upsell/experiments/[id]/rollback,publish,oui,oui,non,non,
+expérience,clore le rappel livraison,PATCH /api/admin/upsell/experiments/[id],publish,oui,oui,non,non,ligne manual delivery_check au journal
+expérience,supprimer,aucune route,—,non,non,non,non,une expérience s'arrête et ne se supprime pas
+réglages,lire,GET /api/admin/upsell/settings,read,oui,oui,oui,oui,
+réglages,couper ou remettre en service,PATCH /api/admin/upsell/settings,publish,oui,oui,non,non,
+réglages,changer part témoin par défaut ou garde-fou,PATCH /api/admin/upsell/settings,publish,oui,oui,non,non,
+assistant,étapes 1 2 et 4,/admin/upsell/setup,write,oui,oui,oui,non,
+assistant,étape 3 publier et étape 5 lancer,/admin/upsell/setup,publish,oui,oui,non,non,
+leads,colonne Panier pastille Duo filtre,/admin/leads,garde existante,oui,oui,oui,oui,liens vers l'atelier avec upsell:read
+analytique,marches et tuiles ajoutées,/admin/analytics/checkout,garde existante,oui,oui,oui,oui,

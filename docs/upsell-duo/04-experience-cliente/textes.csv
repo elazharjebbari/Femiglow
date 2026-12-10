@@ -1,0 +1,103 @@
+cle,langue,registre,bloc,source,texte,exemple_rendu,longueur,variables,relecture_native_requise,usage
+titre.depart,fr,courant,titre,presentation,Un 2e kit pour maman ou ma sœur,Un 2e kit pour maman ou ma sœur,31,,non,Texte de départ (proposition finale §2.3). Bras A.
+titre.depart,ar,standard,titre,presentation,كيت ثانٍ لوالدتكِ أو لأختكِ,كيت ثانٍ لوالدتكِ أو لأختكِ,27,,oui,Texte de départ (proposition finale §2.3). Bras A.
+titre.depart,en,courant,titre,presentation,A 2nd kit for my mum or my sister,A 2nd kit for my mum or my sister,33,,non,Texte de départ (proposition finale §2.3). Bras A.
+titre.darija,fr,courant,titre,presentation,Un 2e kit pour maman ou ma sœur,Un 2e kit pour maman ou ma sœur,31,,non,"Bras de test « darija » : la phrase exacte du brief en arabe ; le français et l'anglais reprennent titre.depart. À tester après le premier test, contre le texte standard."
+titre.darija,ar,darija,titre,presentation,زيدي كيت تاني لماماك ولا ختك,زيدي كيت تاني لماماك ولا ختك,28,,oui,"Bras de test « darija » : la phrase exacte du brief en arabe ; le français et l'anglais reprennent titre.depart. À tester après le premier test, contre le texte standard."
+titre.darija,en,courant,titre,presentation,A 2nd kit for my mum or my sister,A 2nd kit for my mum or my sister,33,,non,"Bras de test « darija » : la phrase exacte du brief en arabe ; le français et l'anglais reprennent titre.depart. À tester après le premier test, contre le texte standard."
+titre.ouvert,fr,courant,titre,presentation,"Un 2e kit, pour vous ou pour offrir","Un 2e kit, pour vous ou pour offrir",35,,non,Variante C2 : destinataire ouvert. Bras C.
+titre.ouvert,ar,standard,titre,presentation,كيت ثانٍ، لكِ أو لتهديه,كيت ثانٍ، لكِ أو لتهديه,23,,oui,Variante C2 : destinataire ouvert. Bras C.
+titre.ouvert,en,courant,titre,presentation,"A 2nd kit, for you or to give","A 2nd kit, for you or to give",29,,non,Variante C2 : destinataire ouvert. Bras C.
+titre.maman,fr,courant,titre,presentation,Un 2e kit pour votre maman,Un 2e kit pour votre maman,26,,non,Variante C4 : maman seule.
+titre.maman,ar,standard,titre,presentation,كيت ثانٍ لوالدتكِ,كيت ثانٍ لوالدتكِ,17,,oui,Variante C4 : maman seule.
+titre.maman,en,courant,titre,presentation,A 2nd kit for your mum,A 2nd kit for your mum,22,,non,Variante C4 : maman seule.
+titre.soeur,fr,courant,titre,presentation,Un 2e kit pour votre sœur,Un 2e kit pour votre sœur,25,,non,Variante C4 : sœur seule.
+titre.soeur,ar,standard,titre,presentation,كيت ثانٍ لأختكِ,كيت ثانٍ لأختكِ,15,,oui,Variante C4 : sœur seule.
+titre.soeur,en,courant,titre,presentation,A 2nd kit for your sister,A 2nd kit for your sister,25,,non,Variante C4 : sœur seule.
+titre.walida,fr,courant,titre,presentation,Un 2e kit pour ma mère,Un 2e kit pour ma mère,22,,non,Variante C4 : « الواليدة » contre « ماماك » .
+titre.walida,ar,darija,titre,presentation,زيدي كيت تاني للواليدة,زيدي كيت تاني للواليدة,22,,oui,Variante C4 en darija (bras de test) : « الواليدة ». Le français et l'anglais reprennent « ma mère ».
+titre.walida,en,courant,titre,presentation,A 2nd kit for my mother,A 2nd kit for my mother,23,,non,Variante C4 : « الواليدة » contre « ماماك » .
+titre.prenom,fr,courant,titre,presentation,"{{prenom}}, un 2e kit pour votre maman","Fatima, un 2e kit pour votre maman",34,{{prenom}},non,Variante avec prénom. Repli sur titre.maman si le prénom est vide.
+titre.prenom,ar,standard,titre,presentation,{{prenom}}، كيت ثانٍ لوالدتكِ,فاطمة، كيت ثانٍ لوالدتكِ,24,{{prenom}},oui,Variante avec prénom. Repli sur titre.maman si le prénom est vide.
+titre.prenom,en,courant,titre,presentation,"{{prenom}}, a 2nd kit for your mum","Fatima, a 2nd kit for your mum",30,{{prenom}},non,Variante avec prénom. Repli sur titre.maman si le prénom est vide.
+titre.prix_par_kit,fr,courant,titre,presentation,"2 kits, {{prix_par_kit}} le kit","2 kits, 79 MAD le kit",21,{{prix_par_kit}},non,Variante B6 : prix par kit. Ne contient pas {{prix}} : avertissement B1 attendu.
+titre.prix_par_kit,ar,standard,titre,presentation,كيتان، {{prix_par_kit}} للكيت الواحد,كيتان، 79 درهم للكيت الواحد,27,{{prix_par_kit}},oui,Variante B6 : prix par kit. Ne contient pas {{prix}} : avertissement B1 attendu.
+titre.prix_par_kit,en,courant,titre,presentation,"2 kits, {{prix_par_kit}} per kit","2 kits, 79 MAD per kit",22,{{prix_par_kit}},non,Variante B6 : prix par kit. Ne contient pas {{prix}} : avertissement B1 attendu.
+titre.premiere_personne,fr,courant,titre,presentation,J'ajoute un 2e kit pour {{prix}},J'ajoute un 2e kit pour 59 MAD,30,{{prix}},non,"Variante C5 : première personne, supplément dans le titre."
+titre.premiere_personne,ar,standard,titre,presentation,أضيف كيتًا ثانيًا بـ {{prix}},أضيف كيتًا ثانيًا بـ 59 درهم,28,{{prix}},oui,"Variante C5 : première personne, supplément dans le titre."
+titre.premiere_personne,en,courant,titre,presentation,I add a 2nd kit for {{prix}},I add a 2nd kit for 59 MAD,26,{{prix}},non,"Variante C5 : première personne, supplément dans le titre."
+titre.un_chacune,fr,courant,titre,presentation,"Un kit pour vous, un kit pour maman","Un kit pour vous, un kit pour maman",35,,non,Variante : un kit chacune.
+titre.un_chacune,ar,standard,titre,presentation,كيت لكِ وكيت لوالدتكِ,كيت لكِ وكيت لوالدتكِ,21,,oui,Variante : un kit chacune.
+titre.un_chacune,en,courant,titre,presentation,"One kit for you, one for your mum","One kit for you, one for your mum",33,,non,Variante : un kit chacune.
+titre.garder_offrir,fr,courant,titre,presentation,Un 2e kit à garder ou à offrir,Un 2e kit à garder ou à offrir,30,,non,Variante C2 bis.
+titre.garder_offrir,ar,standard,titre,presentation,كيت ثانٍ تحتفظين به أو تهدينه,كيت ثانٍ تحتفظين به أو تهدينه,29,,oui,Variante C2 bis.
+titre.garder_offrir,en,courant,titre,presentation,A 2nd kit to keep or to give,A 2nd kit to keep or to give,28,,non,Variante C2 bis.
+prix.depart,fr,courant,prix,presentation,+{{prix}},+59 MAD,7,{{prix}},non,Supplément (B1). Rendu par UpsellPrice.
+prix.depart,ar,standard,prix,presentation,+{{prix}},+59 درهم,8,{{prix}},oui,Supplément (B1). Rendu par UpsellPrice.
+prix.depart,en,courant,prix,presentation,+{{prix}},+59 MAD,7,{{prix}},non,Supplément (B1). Rendu par UpsellPrice.
+prix_reference.depart,fr,courant,prix_reference,presentation,au lieu de {{prix_reference}},au lieu de 99 MAD,17,{{prix_reference}},non,"Prix de référence (B2). Le montant est barré ; les mots autour sont en sr-only (lus, pas affichés) dans les quatre gabarits."
+prix_reference.depart,ar,standard,prix_reference,presentation,بدل {{prix_reference}},بدل 99 درهم,11,{{prix_reference}},oui,"Prix de référence (B2). Le montant est barré ; les mots autour sont en sr-only (lus, pas affichés) dans les quatre gabarits."
+prix_reference.depart,en,courant,prix_reference,presentation,instead of {{prix_reference}},instead of 99 MAD,17,{{prix_reference}},non,"Prix de référence (B2). Le montant est barré ; les mots autour sont en sr-only (lus, pas affichés) dans les quatre gabarits."
+assurance.depart,fr,courant,assurance,presentation,"Même colis, même livraison.","Même colis, même livraison.",27,,non,Sous-texte de départ (B9).
+assurance.depart,ar,standard,assurance,presentation,في نفس الطلب، بنفس التوصيل.,في نفس الطلب، بنفس التوصيل.,27,,oui,Sous-texte de départ (B9).
+assurance.depart,en,courant,assurance,presentation,"Same parcel, same delivery.","Same parcel, same delivery.",27,,non,Sous-texte de départ (B9).
+assurance.paiement,fr,courant,assurance,presentation,Même colis. Payé à la livraison.,Même colis. Payé à la livraison.,32,,non,Variante B9 : paiement à la livraison.
+assurance.paiement,ar,standard,assurance,presentation,في نفس الطلب. الدفع عند الاستلام.,في نفس الطلب. الدفع عند الاستلام.,33,,oui,Variante B9 : paiement à la livraison.
+assurance.paiement,en,courant,assurance,presentation,Same parcel. Paid on delivery.,Same parcel. Paid on delivery.,30,,non,Variante B9 : paiement à la livraison.
+assurance.frais,fr,courant,assurance,presentation,"Même colis, frais de livraison inchangés.","Même colis, frais de livraison inchangés.",41,,non,Variante B9 : frais inchangés.
+assurance.frais,ar,standard,assurance,presentation,في نفس الطلب، ورسوم التوصيل لا تتغيّر.,في نفس الطلب، ورسوم التوصيل لا تتغيّر.,38,,oui,Variante B9 : frais inchangés.
+assurance.frais,en,courant,assurance,presentation,"Same parcel, same delivery fee.","Same parcel, same delivery fee.",31,,non,Variante B9 : frais inchangés.
+titre_coche.depart,fr,courant,titre_coche,presentation,2e kit ajouté · vous économisez {{economie}},2e kit ajouté · vous économisez 40 MAD,38,{{economie}},non,État coché (B5).
+titre_coche.depart,ar,standard,titre_coche,presentation,أُضيف الكيت الثاني · وفّرتِ {{economie}},أُضيف الكيت الثاني · وفّرتِ 40 درهم,35,{{economie}},oui,État coché (B5).
+titre_coche.depart,en,courant,titre_coche,presentation,2nd kit added · you save {{economie}},2nd kit added · you save 40 MAD,31,{{economie}},non,État coché (B5).
+titre_coche.sobre,fr,courant,titre_coche,presentation,2e kit ajouté à votre commande,2e kit ajouté à votre commande,30,,non,Variante sans économie (offre sans prix de référence).
+titre_coche.sobre,ar,standard,titre_coche,presentation,أُضيف الكيت الثاني إلى طلبكِ,أُضيف الكيت الثاني إلى طلبكِ,28,,oui,Variante sans économie (offre sans prix de référence).
+titre_coche.sobre,en,courant,titre_coche,presentation,2nd kit added to your order,2nd kit added to your order,27,,non,Variante sans économie (offre sans prix de référence).
+detail_coche.depart,fr,courant,detail_coche,presentation,{{nb_kits}} kits · {{total}} + livraison,2 kits · 158 MAD + livraison,28,{{nb_kits}} {{total}},non,Détail de l'état coché.
+detail_coche.depart,ar,standard,detail_coche,presentation,كيتان · {{total}} + التوصيل,كيتان · 158 درهم + التوصيل,26,{{total}},oui,Détail de l'état coché.
+detail_coche.depart,en,courant,detail_coche,presentation,{{nb_kits}} kits · {{total}} + delivery,2 kits · 158 MAD + delivery,27,{{nb_kits}} {{total}},non,Détail de l'état coché.
+detail_coche.prix_par_kit,fr,courant,detail_coche,presentation,{{nb_kits}} kits · {{prix_par_kit}} le kit + livraison,2 kits · 79 MAD le kit + livraison,34,{{nb_kits}} {{prix_par_kit}},non,Variante B6 : prix par kit dans l'état coché.
+detail_coche.prix_par_kit,ar,standard,detail_coche,presentation,كيتان · {{prix_par_kit}} للكيت الواحد + التوصيل,كيتان · 79 درهم للكيت الواحد + التوصيل,38,{{prix_par_kit}},oui,Variante B6 : prix par kit dans l'état coché.
+detail_coche.prix_par_kit,en,courant,detail_coche,presentation,{{nb_kits}} kits · {{prix_par_kit}} per kit + delivery,2 kits · 79 MAD per kit + delivery,34,{{nb_kits}} {{prix_par_kit}},non,Variante B6 : prix par kit dans l'état coché.
+bascule.legende,fr,courant,option_legende,presentation,Nombre de kits,Nombre de kits,14,,non,"bascule_duo : nom du groupe, lu seulement par le lecteur d'écran."
+bascule.legende,ar,standard,option_legende,presentation,عدد الكيتات,عدد الكيتات,11,,oui,"bascule_duo : nom du groupe, lu seulement par le lecteur d'écran."
+bascule.legende,en,courant,option_legende,presentation,Number of kits,Number of kits,14,,non,"bascule_duo : nom du groupe, lu seulement par le lecteur d'écran."
+bascule.un_titre,fr,courant,option_un,presentation,1 kit,1 kit,5,,non,bascule_duo : pastille de gauche.
+bascule.un_titre,ar,standard,option_un,presentation,كيت واحد,كيت واحد,8,,oui,bascule_duo : pastille de gauche.
+bascule.un_titre,en,courant,option_un,presentation,1 kit,1 kit,5,,non,bascule_duo : pastille de gauche.
+bascule.un_detail,fr,courant,option_un_detail,presentation,Ma commande,Ma commande,11,,non,bascule_duo : sous la pastille 1.
+bascule.un_detail,ar,standard,option_un_detail,presentation,طلبي,طلبي,4,,oui,bascule_duo : sous la pastille 1.
+bascule.un_detail,en,courant,option_un_detail,presentation,My order,My order,8,,non,bascule_duo : sous la pastille 1.
+bascule.duo_titre,fr,courant,option_deux,presentation,2 kits,2 kits,6,,non,bascule_duo : pastille de droite.
+bascule.duo_titre,ar,standard,option_deux,presentation,كيتان,كيتان,5,,oui,bascule_duo : pastille de droite.
+bascule.duo_titre,en,courant,option_deux,presentation,2 kits,2 kits,6,,non,bascule_duo : pastille de droite.
+bascule.duo_detail,fr,courant,option_deux_detail,presentation,{{prix_par_kit}} le kit,79 MAD le kit,13,{{prix_par_kit}},non,"bascule_duo : prix par kit, exact, jamais arrondi."
+bascule.duo_detail,ar,standard,option_deux_detail,presentation,{{prix_par_kit}} للكيت الواحد,79 درهم للكيت الواحد,20,{{prix_par_kit}},oui,"bascule_duo : prix par kit, exact, jamais arrondi."
+bascule.duo_detail,en,courant,option_deux_detail,presentation,{{prix_par_kit}} per kit,79 MAD per kit,14,{{prix_par_kit}},non,"bascule_duo : prix par kit, exact, jamais arrondi."
+ligne.depart,fr,courant,titre,presentation,J'ajoute un 2e kit,J'ajoute un 2e kit,18,,non,ligne_discrete : libellé de la case (C5).
+ligne.depart,ar,standard,titre,presentation,أضيف كيتًا ثانيًا,أضيف كيتًا ثانيًا,17,,oui,ligne_discrete : libellé de la case (C5).
+ligne.depart,en,courant,titre,presentation,I add a 2nd kit,I add a 2nd kit,15,,non,ligne_discrete : libellé de la case (C5).
+ligne_coche.depart,fr,courant,titre_coche,presentation,2e kit ajouté · {{total}} + livraison,2e kit ajouté · 158 MAD + livraison,35,{{total}},non,ligne_discrete : état coché.
+ligne_coche.depart,ar,standard,titre_coche,presentation,أُضيف الكيت الثاني · {{total}} + التوصيل,أُضيف الكيت الثاني · 158 درهم + التوصيل,39,{{total}},oui,ligne_discrete : état coché.
+ligne_coche.depart,en,courant,titre_coche,presentation,2nd kit added · {{total}} + delivery,2nd kit added · 158 MAD + delivery,34,{{total}},non,ligne_discrete : état coché.
+image_alt.depart,fr,courant,image_alt,presentation,Deux kits FemiGlow côte à côte,Deux kits FemiGlow côte à côte,30,,non,carte_photo : texte de remplacement. Vide par défaut (image décorative) ; à remplir si l'image porte un sens que le titre ne dit pas.
+image_alt.depart,ar,standard,image_alt,presentation,كيتان من FemiGlow جنبًا إلى جنب,كيتان من FemiGlow جنبًا إلى جنب,31,,oui,carte_photo : texte de remplacement. Vide par défaut (image décorative) ; à remplir si l'image porte un sens que le titre ne dit pas.
+image_alt.depart,en,courant,image_alt,presentation,Two FemiGlow kits side by side,Two FemiGlow kits side by side,30,,non,carte_photo : texte de remplacement. Vide par défaut (image décorative) ; à remplir si l'image porte un sens que le titre ne dit pas.
+annonce.ajout,fr,courant,annonce,dictionnaire,2e kit ajouté.,2e kit ajouté.,14,,non,aria-live après coche. Le code ajoute le libellé existant addressV2.totalLabel et le total livré.
+annonce.ajout,ar,standard,annonce,dictionnaire,أُضيف الكيت الثاني.,أُضيف الكيت الثاني.,19,,oui,aria-live après coche. Le code ajoute le libellé existant addressV2.totalLabel et le total livré.
+annonce.ajout,en,courant,annonce,dictionnaire,2nd kit added.,2nd kit added.,14,,non,aria-live après coche. Le code ajoute le libellé existant addressV2.totalLabel et le total livré.
+annonce.retrait,fr,courant,annonce,dictionnaire,2e kit retiré.,2e kit retiré.,14,,non,aria-live après décoche. Même suite.
+annonce.retrait,ar,standard,annonce,dictionnaire,أُزيل الكيت الثاني.,أُزيل الكيت الثاني.,19,,oui,aria-live après décoche. Même suite.
+annonce.retrait,en,courant,annonce,dictionnaire,2nd kit removed.,2nd kit removed.,16,,non,aria-live après décoche. Même suite.
+annonce.prix_change,fr,courant,annonce,dictionnaire,Prix du 2e kit mis à jour.,Prix du 2e kit mis à jour.,26,,non,"aria-live quand un code promo est saisi ou retiré alors que la case est cochée (AR28) : la case reste cochée, le prix et le total changent. Même suite : libellé du total et total livré. Texte arabe ajouté par le contrôle de cohérence, hors du fichier relu."
+annonce.prix_change,ar,standard,annonce,dictionnaire,تم تحديث سعر الكيت الثاني.,تم تحديث سعر الكيت الثاني.,26,,oui,"aria-live quand un code promo est saisi ou retiré alors que la case est cochée (AR28) : la case reste cochée, le prix et le total changent. Même suite : libellé du total et total livré. Texte arabe ajouté par le contrôle de cohérence, hors du fichier relu."
+annonce.prix_change,en,courant,annonce,dictionnaire,2nd kit price updated.,2nd kit price updated.,22,,non,"aria-live quand un code promo est saisi ou retiré alors que la case est cochée (AR28) : la case reste cochée, le prix et le total changent. Même suite : libellé du total et total livré. Texte arabe ajouté par le contrôle de cohérence, hors du fichier relu."
+merci.indisponible,fr,courant,merci,dictionnaire,1 kit. Le 2e n'était plus disponible.,1 kit. Le 2e n'était plus disponible.,37,,non,"Page de remerciement, à la place de merci.contenu, quand le serveur a refusé la ligne d'upsell (409 upsell_unavailable) et que la commande est repartie avec un kit (AR10). Aucun bandeau, aucune nouvelle confirmation."
+merci.indisponible,ar,standard,merci,dictionnaire,كيت واحد. الكيت الثاني لم يعد متوفرًا.,كيت واحد. الكيت الثاني لم يعد متوفرًا.,38,,oui,"Page de remerciement, à la place de merci.contenu, quand le serveur a refusé la ligne d'upsell (409 upsell_unavailable) et que la commande est repartie avec un kit (AR10). Aucun bandeau, aucune nouvelle confirmation."
+merci.indisponible,en,courant,merci,dictionnaire,1 kit. The 2nd was no longer available.,1 kit. The 2nd was no longer available.,39,,non,"Page de remerciement, à la place de merci.contenu, quand le serveur a refusé la ligne d'upsell (409 upsell_unavailable) et que la commande est repartie avec un kit (AR10). Aucun bandeau, aucune nouvelle confirmation."
+merci.contenu,fr,courant,merci,dictionnaire,{{nb_kits}} kits · {{total}} + livraison,2 kits · 158 MAD + livraison,28,{{nb_kits}} {{total}},non,"Page de remerciement (E4), sous le sous-titre, dans l'en-tête role=status. Affichée seulement si la commande porte une ligne d'upsell."
+merci.contenu,ar,standard,merci,dictionnaire,كيتان · {{total}} + التوصيل,كيتان · 158 درهم + التوصيل,26,{{total}},oui,"Page de remerciement (E4), sous le sous-titre, dans l'en-tête role=status. Affichée seulement si la commande porte une ligne d'upsell."
+merci.contenu,en,courant,merci,dictionnaire,{{nb_kits}} kits · {{total}} + delivery,2 kits · 158 MAD + delivery,27,{{nb_kits}} {{total}},non,"Page de remerciement (E4), sous le sous-titre, dans l'en-tête role=status. Affichée seulement si la commande porte une ligne d'upsell."
+recap.ligne_duo,fr,courant,recap,dictionnaire,dont 2e kit {{prix}},dont 2e kit 59 MAD,18,{{prix}},non,Récapitulatif (écran ≥ 640 px) : détail sous « 2 × Pack FemiGlow ».
+recap.ligne_duo,ar,standard,recap,dictionnaire,منها الكيت الثاني {{prix}},منها الكيت الثاني 59 درهم,25,{{prix}},oui,Récapitulatif (écran ≥ 640 px) : détail sous « 2 × Pack FemiGlow ».
+recap.ligne_duo,en,courant,recap,dictionnaire,incl. 2nd kit {{prix}},incl. 2nd kit 59 MAD,20,{{prix}},non,Récapitulatif (écran ≥ 640 px) : détail sous « 2 × Pack FemiGlow ».

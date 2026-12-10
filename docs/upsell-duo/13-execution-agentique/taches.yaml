@@ -1,0 +1,1876 @@
+# taches.yaml — LA liste qui fait foi. 65 tâches fermées, 5 lots.
+# Ne pas renuméroter. Seul le champ etat change pendant l'exécution.
+_lire: 'Plan d''exécution de l''upsell « 2e kit ». Ce fichier fait foi pour les tâches. Chemins de code relatifs à apps/web/ ; chemins bin/ et docs/ relatifs à la racine du dépôt ; champ lire relatif à docs/upsell-duo/. Les commandes de test se lancent depuis apps/web, Node 22. Règles : regles-agents.md. Vérification : python3 verifier-plan.py.'
+etats:
+- a_faire
+- en_cours
+- fait
+- bloque
+tailles:
+  S: un ou deux fichiers, moins de 150 lignes avec les tests
+  M: un module et ses tests, ou un écran simple
+  L: un module à plusieurs branches ou un écran riche
+lots:
+- lot: 0
+  nom: Contrats
+  but: 'Poser tout ce que les voies du lot 1 doivent partager : types, schémas, migration, store, textes, droits. Rien de visible, service coupé.'
+  lire_avant:
+  - docs/upsell-duo/00-cadrage/referentiel.yaml
+  - docs/upsell-duo/02-principes/principes.md
+  - docs/upsell-duo/06-donnees/schema.md
+  - docs/upsell-duo/07-prix-commande/compose-cart.md
+  - docs/upsell-duo/07-prix-commande/contrat-api.yaml
+  - docs/upsell-duo/11-qualite-tests/qualite-code.md
+  - docs/upsell-duo/11-qualite-tests/arborescence.txt
+  voies:
+    A: 'Contrats de l''upsell : types, migration, coupe-circuit, données d''exemple'
+    B: 'Fichiers partagés du tunnel : schémas de commande, événements, store, dictionnaire'
+    C: Droits de l'admin
+    P: Propriétaire
+  fichiers_a_verrou:
+  - src/lib/upsell/contracts.ts
+  - src/lib/checkout/schemas/common.ts
+  - src/lib/checkout/schemas/order.ts
+  - src/lib/tracking/schemas.ts
+  - src/lib/tracking/first-party-events.ts
+  - src/lib/checkout/state/wizard-store.ts
+  - src/lib/checkout/i18n/dictionary.ts
+  - src/lib/checkout/i18n/locales/fr.ts
+  - src/lib/checkout/i18n/locales/ar.ts
+  - src/lib/checkout/i18n/locales/en.ts
+  - src/lib/env.ts
+  - src/lib/db/schema.ts
+  - src/lib/chat/db/schema.ts
+  - src/lib/admin-config/defaults.ts
+  - drizzle/migrations/meta/_journal.json
+  verifications_de_fin:
+  - La migration passe deux fois sur PGlite
+  - Un corps de commande d'aujourd'hui donne le même objet analysé qu'avant
+  - 'Un état v3 du store se lit en v4 avec upsell: null'
+  - 'Rien n''est visible : ni menu, ni carte, ni route'
+- lot: 1
+  nom: Briques
+  but: 'Écrire toutes les pièces qui ne dépendent que des contrats : calcul pur, accès aux données, gabarits de la cliente, raccords.'
+  lire_avant:
+  - docs/upsell-duo/00-cadrage/referentiel.yaml
+  - docs/upsell-duo/07-prix-commande/regles-de-prix.md
+  - docs/upsell-duo/09-experimentation/moteur.md
+  - docs/upsell-duo/09-experimentation/regle-arret-bascule.md
+  - docs/upsell-duo/04-experience-cliente/composants.md
+  - docs/upsell-duo/04-experience-cliente/gabarits.md
+  - docs/upsell-duo/06-donnees/schema.md
+  - docs/upsell-duo/11-qualite-tests/qualite-code.md
+  voies:
+    A: 'Moteur pur : panier composé, devis, éligibilité, contenu, conformité, tirage, bandit, garde-fou, décision'
+    B: 'Données sur PGlite : dépôts et statistiques'
+    C: 'Gabarits de la cliente : rendu pur'
+    D: Raccords dans trois fichiers existants
+  fichiers_a_verrou:
+  - src/lib/checkout/shipping-fee.ts
+  - src/lib/checkout/state/form-context-sync.ts
+  - src/lib/reset/planner.ts
+  - 'src/lib/upsell/contracts.ts (lecture seule : toute modification passe par le chef d''orchestre)'
+  verifications_de_fin:
+  - 'Les 36 cas de prix : les cas 201 passent dans compose-cart.test.ts'
+  - Le moteur donne les mêmes résultats deux fois de suite (graine fixe)
+  - Les quatre gabarits passent jest-axe, en LTR et en RTL
+  - Toujours rien de visible
+- lot: 2
+  nom: Assemblage
+  but: 'Brancher les pièces par domaine : commande, service de l''upsell, hook de la cliente, API de l''admin, webhooks et pixels.'
+  lire_avant:
+  - docs/upsell-duo/00-cadrage/referentiel.yaml
+  - docs/upsell-duo/07-prix-commande/contrat-api.yaml
+  - docs/upsell-duo/07-prix-commande/erreurs.csv
+  - docs/upsell-duo/07-prix-commande/sequence-commande.puml
+  - docs/upsell-duo/09-experimentation/tache-planifiee.md
+  - docs/upsell-duo/05-back-office/roles.md
+  - docs/upsell-duo/10-crm-abandon/README.md
+  - docs/upsell-duo/11-qualite-tests/non-regression.md
+  voies:
+    A: 'Commande : order-repo puis route (un seul agent, dans l''ordre)'
+    B: 'Service de l''upsell : ce que la page sert, affectation, route de la coche, tâche planifiée, alertes'
+    C: 'Cliente : hook, UpsellSlot, envoi de la commande'
+    D: API de l'admin, textes, client d'API
+    E: Webhooks et Meta
+  fichiers_a_verrou:
+  - src/lib/checkout/repos/order-repo.ts (UPS-028 puis UPS-029, même agent)
+  - src/app/api/checkout/order/route.ts
+  - src/lib/checkout/state/use-wizard-mutations.ts
+  - src/lib/checkout/repos/lead-repo.ts
+  - src/lib/checkout/api/rate-limit-guard.ts
+  - src/app/api/cron/tick/route.ts
+  - src/lib/tracking/providers/meta.ts
+  - src/lib/webhooks/outbound/sources/from-order.ts
+  verifications_de_fin:
+  - Les 36 cas de prix passent sur le vrai SQL, avec le même total que composeCart
+  - 'Service coupé : commande, webhooks et charge Meta identiques à aujourd''hui (tests de comparaison)'
+  - PATCH …/upsell répond toujours 200
+  - 'Chaque route d''admin : 401 sans session, 403 sans le droit'
+- lot: 3
+  nom: Écrans et branchement
+  but: 'Rendre l''upsell visible : carte dans l''étape 2, atelier dans l''admin, écrans existants complétés. Toujours coupé par défaut.'
+  lire_avant:
+  - docs/upsell-duo/04-experience-cliente/integration-etape2.md
+  - docs/upsell-duo/04-experience-cliente/etats-ecran.csv
+  - docs/upsell-duo/05-back-office/navigation.md
+  - docs/upsell-duo/05-back-office/interface-proactive.md
+  - docs/upsell-duo/prototypes/cliente.html
+  - docs/upsell-duo/prototypes/admin.html
+  - docs/upsell-duo/11-qualite-tests/non-regression.md
+  voies:
+    A: 'Étape 2 : coquille, étape, remerciement, page /kit'
+    B: 'Atelier de l''admin : un agent par écran, puis l''assistant'
+    C: 'Écrans existants : leads, analytique'
+  fichiers_a_verrou:
+  - src/components/checkout/wizard/WizardShell.tsx
+  - src/components/checkout/wizard/steps/AddressStepV2.tsx
+  - src/components/checkout/wizard/steps/ThankYouStep.tsx
+  - src/components/sections/KitCommanderSectionBound.tsx
+  - src/components/sections/KitCommanderSection.tsx
+  - src/components/admin/AdminShell.tsx
+  - src/lib/admin-config/defaults.ts
+  - src/lib/db/queries/leads.ts
+  - src/lib/analytics/queries/checkout.ts
+  - 'src/components/admin/upsell/texts.ts (lecture seule : un libellé manquant se demande au chef d''orchestre)'
+  verifications_de_fin:
+  - 'Upsell coupé : l''arbre rendu de l''étape 2 est identique à celui d''aujourd''hui'
+  - 'Avec une expérience de test en mémoire : la carte s''ouvre à la ville, le total change partout'
+  - L'atelier se parcourt de la vue d'ensemble aux réglages ; un editor ne peut pas publier
+  - 'Leads et analytique : identiques à aujourd''hui sans donnée d''upsell'
+- lot: 4
+  nom: Intégration, pré-fusion, mise en ligne
+  but: Prouver l'ensemble de bout en bout, relire, lancer la suite complète une seule fois ; puis, côté propriétaire, déployer coupé, ouvrir par paliers, décider.
+  lire_avant:
+  - docs/upsell-duo/11-qualite-tests/strategie-tests.md
+  - docs/upsell-duo/11-qualite-tests/matrice-tests.csv
+  - docs/upsell-duo/11-qualite-tests/non-regression.md
+  - docs/upsell-duo/11-qualite-tests/recette.md
+  - docs/upsell-duo/12-plans/mise-en-ligne.md
+  - docs/upsell-duo/12-plans/runbook-deploiement.md
+  voies:
+    A: Parcours de bout en bout, revue, pré-fusion (dans l'ordre)
+    B: Script de déploiement et non-régression ciblée
+    P: 'Propriétaire : fusion, déploiement, paliers, décisions'
+  fichiers_a_verrou:
+  - 'Le port 3220 et le dossier apps/web/.next-upsell-e2e : un seul serveur local à la fois'
+  - 'La base de test femiglow_test : un seul agent de bout en bout à la fois'
+  verifications_de_fin:
+  - Les deux parcours Playwright passent sur un serveur local
+  - Revue écrite, constats corrigés
+  - 'Suite complète lancée une fois : aucun nouvel échec'
+  - Aucune action sur la production par un agent
+taches:
+- id: UPS-001
+  titre: Répondre aux questions ouvertes et réunir les prérequis de lancement
+  lot: 0
+  voie: P
+  type: proprietaire
+  taille: S
+  depend_de: []
+  fichiers:
+    crees: []
+    modifies: []
+  lire:
+  - 00-cadrage/questions-ouvertes.md
+  - 09-experimentation/trafic-etape2.sql
+  - 08-suivi-analytique/valeur-achat-pixels.md
+  - 10-crm-abandon/confirmation-telephonique.md
+  criteres:
+  - 'Q1, Q2, Q9, Q10, Q13, Q15 : un avis écrit, ou le défaut s''applique (le développement n''attend pas)'
+  - 'Q3 : trafic et taux de commande de l''étape 2 reportés dans 09-experimentation/premier-test.yaml (a_lire_avant_de_lancer)'
+  - 'Q4 et Q14 : état des trois interrupteurs « lead compté comme achat » relevé'
+  - 'Q7 : étiquette Trello « 2e kit retiré » créée ; Q8 : arabe relu par une personne native ; Q11 : image de la vignette choisie'
+  verification: Les six lignes de a_lire_avant_de_lancer de premier-test.yaml sont remplies avant UPS-062
+  etat: a_faire
+- id: UPS-002
+  titre: Préparer l'arbre de travail et relever l'état de départ
+  lot: 0
+  voie: A
+  type: agent
+  taille: S
+  depend_de: []
+  fichiers:
+    crees:
+    - docs/upsell-duo/12-plans/comptes-rendus/lot-0-voie-A.md
+    modifies: []
+  lire:
+  - 13-execution-agentique/regles-agents.md
+  - 13-execution-agentique/contexte-de-travail.md
+  criteres:
+  - '`pnpm install` fait une fois à la racine de l''arbre ; Node 22 actif'
+  - '`pnpm typecheck` et `pnpm lint` verts sur b51660cb, résultat collé dans le compte rendu'
+  - La suite complète n'a PAS été lancée ; le test témoin ci-dessous passe
+  test_cible: pnpm exec vitest run src/lib/checkout/shipping-fee.test.ts
+  etat: a_faire
+- id: UPS-003
+  titre: 'Contrats : types, schémas Zod, codes d''erreur, noms de journaux'
+  lot: 0
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-002
+  fichiers:
+    crees:
+    - src/lib/upsell/contracts.ts
+    - src/lib/upsell/contracts.test.ts
+    modifies: []
+  lire:
+  - 00-cadrage/referentiel.yaml
+  - 07-prix-commande/compose-cart.md
+  - 07-prix-commande/contrat-api.yaml
+  - 07-prix-commande/erreurs.csv
+  - 06-donnees/schema.md
+  - 09-experimentation/configuration.yaml
+  - 04-experience-cliente/composants.md
+  - 05-back-office/roles.md
+  criteres:
+  - Exporte UpsellSelection, UpsellOfferLine, UpsellOfferPublic, ComposedCart, ComposeReason, UpsellStateInput, UpsellStateResult, les blocs (titre, prix, prix_reference, assurance, titre_coche, detail_coche, option_un, option_deux, option_un_detail, option_deux_detail, option_legende, image_alt) et le style (fond, bordure, accent)
+  - 'Aucun champ ne permet une case cochée d''avance (D01) : pas de defaultSelected, pas de preselected'
+  - Les codes d'erreur et les noms de journaux upsell.* et checkout.order.upsell_* sont des constantes exportées ; aucun autre fichier ne les écrit en chaîne libre
+  - Le fichier n'importe rien hors de zod et des types de src/lib/checkout/schemas/common.ts
+  test_cible: pnpm exec vitest run src/lib/upsell/contracts.test.ts
+  etat: a_faire
+- id: UPS-004
+  titre: Migration 0089_upsell_init, schéma Drizzle et banc PGlite
+  lot: 0
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-002
+  fichiers:
+    crees:
+    - drizzle/migrations/0089_upsell_init.sql
+    - src/lib/upsell/db/schema.ts
+    - src/test/upsell/pglite.ts
+    - src/lib/upsell/db/migration.pglite.integration.test.ts
+    modifies:
+    - drizzle/migrations/meta/_journal.json
+    - src/lib/db/schema.ts
+    - src/lib/chat/db/schema.ts
+  lire:
+  - 06-donnees/migration-0089_upsell_init.sql
+  - 06-donnees/schema.md
+  - 06-donnees/dictionnaire.csv
+  - 06-donnees/retour-arriere.md
+  - 00-cadrage/referentiel.yaml
+  criteres:
+  - Le SQL est celui de 06-donnees/, complété si besoin des colonnes de referentiel > noms_ajoutes (upsell_assignment.forced, experiment_id, updated_at ; upsell_decision_log.kind accepte alert)
+  - La migration passe deux fois de suite sur PGlite, sans erreur à la seconde passe
+  - Une insertion « ancien code » (sans les nouvelles colonnes) dans orders et order_items passe ; line_kind vaut main, upsell_cents vaut 0
+  - '`node scripts/_validate-migrations.mjs` vert (ne touche aucune base)'
+  - Aucune commande pnpm db:migrate* lancée ; aucune migration 0000–0088 modifiée
+  test_cible: pnpm exec vitest run src/lib/upsell/db/migration.pglite.integration.test.ts
+  etat: a_faire
+- id: UPS-005
+  titre: Coupe-circuit serveur CHECKOUT_UPSELL et configuration
+  lot: 0
+  voie: A
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-002
+  fichiers:
+    crees:
+    - src/lib/upsell/config.ts
+    - src/lib/upsell/config.test.ts
+    modifies:
+    - src/lib/env.ts
+  lire:
+  - 00-cadrage/referentiel.yaml
+  - 06-donnees/retour-arriere.md
+  criteres:
+  - CHECKOUT_UPSELL=off rend isUpsellEnvOn() faux sans lire la base
+  - La variable est déclarée dans le schéma ET dans l'objet lu de process.env
+  - 'Aucune variable NEXT_PUBLIC_ ajoutée : le navigateur apprend l''état par ce que la page lui passe'
+  test_cible: pnpm exec vitest run src/lib/upsell/config.test.ts
+  etat: a_faire
+- id: UPS-006
+  titre: Données d'exemple et fabriques de test
+  lot: 0
+  voie: A
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/lib/upsell/__fixtures__/exemples.json
+    - src/lib/upsell/__fixtures__/cas-de-prix.csv
+    - src/lib/upsell/__fixtures__/index.ts
+    - src/lib/upsell/__fixtures__/fixtures.test.ts
+    - src/test/factories/upsell.factory.ts
+    modifies: []
+  lire:
+  - 06-donnees/exemples.json
+  - 07-prix-commande/cas-de-prix.csv
+  criteres:
+  - Les 36 cas se chargent, 24 colonnes chacun
+  - Chaque objet de exemples.json passe le schéma Zod correspondant
+  - Les deux copies sont identiques aux fichiers du dossier (test par empreinte)
+  test_cible: pnpm exec vitest run src/lib/upsell/__fixtures__/fixtures.test.ts
+  etat: a_faire
+- id: UPS-007
+  titre: 'Schémas partagés du tunnel : ligne kind et champ upsell de la commande'
+  lot: 0
+  voie: B
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/lib/checkout/schemas/order.upsell.test.ts
+    modifies:
+    - src/lib/checkout/schemas/common.ts
+    - src/lib/checkout/schemas/order.ts
+  lire:
+  - 07-prix-commande/compose-cart.md
+  - 07-prix-commande/contrat-api.yaml
+  criteres:
+  - Un corps de commande d'aujourd'hui (sans kind, sans upsell) donne exactement le même objet analysé qu'avant
+  - 'kind: ''upsell'' survit à l''analyse ; une valeur inconnue est refusée'
+  - formContextSchema n'est pas modifié
+  test_cible: pnpm exec vitest run src/lib/checkout/schemas/order.upsell.test.ts src/lib/checkout/schemas/lead.draft.test.ts src/lib/checkout/schemas/lead.owbs.test.ts src/lib/checkout/repos/__tests__/pure.test.ts
+  etat: a_faire
+- id: UPS-008
+  titre: Événements upsell_* et paramètres ajoutés à purchase
+  lot: 0
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/lib/upsell/tracking-events.ts
+    - src/lib/upsell/tracking-events.test.ts
+    - src/lib/tracking/schemas.test.ts
+    modifies:
+    - src/lib/tracking/schemas.ts
+    - src/lib/tracking/first-party-events.ts
+    - src/lib/tracking/checkout-events.ts
+    - src/lib/tracking/first-party-events.test.ts
+  lire:
+  - 08-suivi-analytique/evenements.csv
+  - 08-suivi-analytique/schemas-evenements.md
+  - 00-cadrage/referentiel.yaml
+  criteres:
+  - 'Les 4 événements sont dans la liste interne : aucun n''atteint Meta, Google ou TikTok (D12)'
+  - address_completed, address_step_view et address_step_abandon gardent leur schéma strict à l'identique
+  - upsell_price est en MAD, pas en centimes
+  test_cible: pnpm exec vitest run src/lib/upsell/tracking-events.test.ts src/lib/tracking/schemas.test.ts src/lib/tracking/first-party-events.test.ts src/lib/tracking/event-catalog.google-ads.test.ts src/app/api/track/route.analytics-taxonomy.test.ts
+  etat: a_faire
+- id: UPS-009
+  titre: 'Store du formulaire en version 4 : sélection d''upsell rangée à part'
+  lot: 0
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/lib/checkout/state/wizard-store.upsell.test.ts
+    modifies:
+    - src/lib/checkout/state/wizard-store.ts
+  lire:
+  - 07-prix-commande/compose-cart.md
+  criteres:
+  - 'Un état v3 persisté donne upsell: null, rien d''autre ne change'
+  - 'Aucun prix n''est persisté : identifiants et booléens seulement'
+  - restartAfterPurchase et reset remettent upsell à null ; aucune action d'upsell n'écrit cartSnapshot
+  - La clé de stockage femiglow.wizard.v1 ne change pas
+  test_cible: pnpm exec vitest run src/lib/checkout/state/wizard-store.upsell.test.ts src/lib/checkout/state/wizard-store.test.ts src/lib/checkout/state/wizard-store.coupon.test.ts src/lib/checkout/state/wizard-store.loyalty.test.ts src/lib/checkout/state/wizard-store.purge.test.ts
+  etat: a_faire
+- id: UPS-010
+  titre: 'Textes fixes de la cliente : section upsell du dictionnaire'
+  lot: 0
+  voie: B
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-002
+  fichiers:
+    crees:
+    - src/lib/checkout/i18n/dictionary.upsell.test.ts
+    modifies:
+    - src/lib/checkout/i18n/dictionary.ts
+    - src/lib/checkout/i18n/locales/fr.ts
+    - src/lib/checkout/i18n/locales/ar.ts
+    - src/lib/checkout/i18n/locales/en.ts
+  lire:
+  - 04-experience-cliente/textes.csv
+  - 04-experience-cliente/integration-etape2.md
+  - 02-principes/regles.yaml
+  criteres:
+  - Textes repris de textes.csv, sans réécriture
+  - 'Aucun texte n''écrit MAD ni درهم : la devise vient du formateur (AR12, AR29)'
+  - Vouvoiement, ni point d'exclamation, ni emoji (C1–C9)
+  test_cible: pnpm exec vitest run src/lib/checkout/i18n/dictionary.upsell.test.ts src/lib/checkout/i18n/dictionary.test.ts
+  etat: a_faire
+- id: UPS-011
+  titre: 'Droits : ressource upsell et garde des routes d''administration'
+  lot: 0
+  voie: C
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-002
+  fichiers:
+    crees:
+    - src/lib/upsell/admin/guard.ts
+    - src/lib/upsell/admin/guard.test.ts
+    modifies:
+    - src/lib/admin-config/types.ts
+    - src/lib/admin-config/schemas.ts
+    - src/lib/admin-config/defaults.ts
+    - src/components/admin/settings/RbacEditor.tsx
+  lire:
+  - 05-back-office/roles.md
+  - 05-back-office/matrice-droits.csv
+  criteres:
+  - 'superadmin : 4 actions ; admin : read, write, publish ; editor : read, write ; viewer : read'
+  - 'Une matrice enregistrée sans la clé upsell : superadmin passe, les autres reçoivent 403'
+  - 'L''entrée de menu n''est PAS ajoutée ici (lot 3) : rien de visible dans l''admin'
+  test_cible: pnpm exec vitest run src/lib/upsell/admin/guard.test.ts src/lib/admin-config/defaults-legal.test.ts src/lib/admin-config/nav-config.test.ts src/lib/admin-config/resolve.nav.test.ts
+  etat: a_faire
+- id: UPS-012
+  titre: composeCart et resolveUpsellReference
+  lot: 1
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-006
+  - UPS-007
+  fichiers:
+    crees:
+    - src/lib/upsell/compose-cart.ts
+    - src/lib/upsell/compose-cart.test.ts
+    modifies: []
+  lire:
+  - 07-prix-commande/compose-cart.md
+  - 07-prix-commande/regles-de-prix.md
+  - 07-prix-commande/cas-de-prix.csv
+  criteres:
+  - Sans ajout, cart EST le panier reçu (même référence)
+  - 'Entrées gelées (Object.freeze) : aucune exception ; composeCart est idempotente'
+  - 'Pour chaque cas 201 de cas-de-prix.csv : mainSubtotalCents − min(code, mainSubtotalCents) + upsellCents = expected_envoye_cents'
+  - Ne lève jamais ; ni horloge, ni réseau, ni store, ni window
+  test_cible: pnpm exec vitest run src/lib/upsell/compose-cart.test.ts
+  etat: a_faire
+- id: UPS-013
+  titre: Devis signé de l'offre et éligibilité
+  lot: 1
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-003
+  - UPS-005
+  fichiers:
+    crees:
+    - src/lib/upsell/offer-quote.ts
+    - src/lib/upsell/offer-quote.test.ts
+    - src/lib/upsell/eligibility.ts
+    - src/lib/upsell/eligibility.test.ts
+    modifies: []
+  lire:
+  - 07-prix-commande/devis-offre.md
+  - 07-prix-commande/stock.md
+  - 06-donnees/schema.md
+  criteres:
+  - Un devis du kit principal présenté sur une ligne d'upsell est refusé (cas P30)
+  - 'Sans secret : pas de devis, aucune exception (cas P16)'
+  - 'Le devis ne peut pas imposer un prix : il sert à retrouver l''offre (DP3)'
+  - 'eligibility est pure : l''état du stock lui est passé en argument'
+  test_cible: pnpm exec vitest run src/lib/upsell/offer-quote.test.ts src/lib/upsell/eligibility.test.ts src/lib/checkout/price-quote.test.ts
+  etat: a_faire
+- id: UPS-014
+  titre: 'Résolution du contenu : blocs par langue et variables'
+  lot: 1
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/lib/upsell/content.ts
+    - src/lib/upsell/content.test.ts
+    modifies: []
+  lire:
+  - 04-experience-cliente/composants.md
+  - 04-experience-cliente/textes.csv
+  - 05-back-office/editeur-presentation.md
+  - 00-cadrage/referentiel.yaml
+  criteres:
+  - 'Les montants restent des centimes jusqu''au rendu : content.ts ne formate aucun prix et n''écrit aucune devise'
+  - 'Bloc obligatoire vide pour la langue : résultat « contenu manquant », jamais d''exception'
+  - '{{taux_prise}} n''est résolue que si une valeur mesurée est fournie (C9)'
+  - Utilisable tel quel dans le navigateur et sur le serveur (BO-05)
+  test_cible: pnpm exec vitest run src/lib/upsell/content.test.ts
+  etat: a_faire
+- id: UPS-015
+  titre: Contrôle de conformité du contenu
+  lot: 1
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-014
+  fichiers:
+    crees:
+    - src/lib/upsell/content-lint.ts
+    - src/lib/upsell/content-lint.test.ts
+    - src/lib/upsell/__fixtures__/textes-depart.json
+    modifies: []
+  lire:
+  - 02-principes/regles.yaml
+  - 02-principes/principes.md
+  - 04-experience-cliente/textes.csv
+  - 05-back-office/editeur-presentation.md
+  criteres:
+  - 'Refuse : point d''exclamation, emoji, majuscules continues, mots interdits, compte à rebours, fausse rareté, devise en dur, variable inconnue, longueur dépassée'
+  - 'Style : fond teinté + bordure refusé (AR17) ; or_poudre comme texte refusé'
+  - 'B1 : {{prix}} présent dans le titre OU dans le bloc prix (écart relevé par 04 et 05)'
+  - 'Les textes de départ : 0 erreur bloquante'
+  test_cible: pnpm exec vitest run src/lib/upsell/content-lint.test.ts
+  etat: a_faire
+- id: UPS-016
+  titre: 'Tirage du bras : hachage et cases'
+  lot: 1
+  voie: A
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/lib/upsell/experiment/allocate.ts
+    - src/lib/upsell/experiment/allocate.test.ts
+    modifies: []
+  lire:
+  - 09-experimentation/moteur.md
+  criteres:
+  - '100 000 graines aléatoires : parts à ± 0,5 point des poids'
+  - 'Graines qui se suivent (x-0001 … x-9999) : parts à ± 1,5 point'
+  - 'Somme des poids ≠ 10 000 : résultat d''erreur, pas d''exception'
+  - Le générateur du test a une graine fixe
+  test_cible: pnpm exec vitest run src/lib/upsell/experiment/allocate.test.ts
+  etat: a_faire
+- id: UPS-017
+  titre: Bandit de Thompson et essai puis bascule
+  lot: 1
+  voie: A
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/lib/upsell/experiment/thompson.ts
+    - src/lib/upsell/experiment/thompson.test.ts
+    - src/lib/upsell/experiment/test-and-roll.ts
+    - src/lib/upsell/experiment/test-and-roll.test.ts
+    modifies: []
+  lire:
+  - 09-experimentation/moteur.md
+  - 09-experimentation/strategies.md
+  - 09-experimentation/configuration.yaml
+  - 09-experimentation/simulation.py
+  criteres:
+  - 'Même graine, mêmes tirages : aucun Math.random dans ces fichiers'
+  - 'Deux bras identiques : probabilité ≈ 0,5 ; exemple de strategies.md §6 à ± 0,01'
+  - 'Poids du bandit : plancher respecté, témoin exclu du partage, somme = 10 000'
+  test_cible: pnpm exec vitest run src/lib/upsell/experiment/thompson.test.ts src/lib/upsell/experiment/test-and-roll.test.ts
+  etat: a_faire
+- id: UPS-018
+  titre: Garde-fou et contrôle de répartition
+  lot: 1
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/lib/upsell/experiment/guardrail.ts
+    - src/lib/upsell/experiment/guardrail.test.ts
+    modifies: []
+  lire:
+  - 09-experimentation/moteur.md
+  - 09-experimentation/regle-arret-bascule.md
+  criteres:
+  - khi-deux 1,000 à 3 degrés de liberté → 0,8013 (± 0,0005)
+  - 'Effectif attendu nul : ignoré, pas de division par zéro'
+  - 'Hasard injecté : graine fixe dans les tests'
+  test_cible: pnpm exec vitest run src/lib/upsell/experiment/guardrail.test.ts
+  etat: a_faire
+- id: UPS-019
+  titre: 'Décision : decide()'
+  lot: 1
+  voie: A
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-017
+  - UPS-018
+  fichiers:
+    crees:
+    - src/lib/upsell/experiment/decide.ts
+    - src/lib/upsell/experiment/decide.test.ts
+    modifies: []
+  lire:
+  - 09-experimentation/regle-arret-bascule.md
+  - 09-experimentation/moteur.md
+  - 09-experimentation/configuration.yaml
+  - 00-cadrage/referentiel.yaml
+  criteres:
+  - 'Stratégies fixed et thompson — gagnant seulement si : 7 jours pleins ET 400 fiches mûres par bras ET (probabilité ≥ 95 % OU perte attendue ≤ 1 %) ET garde-fou respecté (AR02)'
+  - 'Stratégie test_and_roll — à la fin de la phase d''essai fixée à l''avance : le bras au meilleur revenu par fiche attendu est retenu, sans seuil de probabilité, si le garde-fou est respecté (AR22)'
+  - 'Garde-fou : alerte à 90 %, pause à 97,5 %, jamais avant 400 fiches mûres (AR03)'
+  - 'auto_switch faux : aucune action winner ; tous les bras en pause : alerte all_arms_paused, aucun gagnant'
+  - 'Pure et déterministe : mêmes entrées et même graine, mêmes actions'
+  test_cible: pnpm exec vitest run src/lib/upsell/experiment/decide.test.ts
+  etat: a_faire
+- id: UPS-020
+  titre: 'Accès aux données : réglages, offres, présentations'
+  lot: 1
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-004
+  - UPS-006
+  fichiers:
+    crees:
+    - src/lib/upsell/db/repos/settings.ts
+    - src/lib/upsell/db/repos/offers.ts
+    - src/lib/upsell/db/repos/presentations.ts
+    - src/lib/upsell/db/repos/config.pglite.integration.test.ts
+    modifies: []
+  lire:
+  - 06-donnees/schema.md
+  - 05-back-office/editeur-presentation.md
+  - 05-back-office/roles.md
+  criteres:
+  - 'Modifier une présentation publiée : erreur upsell_presentation_frozen ; « modifier » crée une ligne version + 1 liée par source_presentation_id'
+  - 'Supprimer une offre visée par une présentation : upsell_offer_in_use'
+  - 'Écriture avec version périmée : upsell_stale_version'
+  - 'upsell_settings : une seule ligne, enabled faux au départ'
+  test_cible: pnpm exec vitest run src/lib/upsell/db/repos/config.pglite.integration.test.ts
+  etat: a_faire
+- id: UPS-021
+  titre: 'Accès aux données : expériences, bras, journal des décisions'
+  lot: 1
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-004
+  - UPS-006
+  fichiers:
+    crees:
+    - src/lib/upsell/db/repos/experiments.ts
+    - src/lib/upsell/db/repos/decision-log.ts
+    - src/lib/upsell/db/repos/experiments.pglite.integration.test.ts
+    modifies: []
+  lire:
+  - 06-donnees/schema.md
+  - 09-experimentation/regle-arret-bascule.md
+  - 05-back-office/experience-pilotage.md
+  criteres:
+  - 'Deux expériences running sur le même emplacement : refus upsell_experiment_conflict'
+  - Lancement refusé sans témoin unique, sans encadré, ou si la somme des poids ≠ 10 000 (upsell_experiment_invalid)
+  - 'Transition impossible : upsell_bad_transition ; chaque transition écrit une ligne de journal'
+  - Expérience servie = running, sinon la plus récente completed avec un bras winner de poids non nul (AR05)
+  test_cible: pnpm exec vitest run src/lib/upsell/db/repos/experiments.pglite.integration.test.ts
+  etat: a_faire
+- id: UPS-022
+  titre: 'Accès aux données : affectations et état de la fiche'
+  lot: 1
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-004
+  - UPS-006
+  fichiers:
+    crees:
+    - src/lib/upsell/db/repos/assignments.ts
+    - src/lib/upsell/db/repos/assignments.pglite.integration.test.ts
+    modifies: []
+  lire:
+  - 06-donnees/schema.md
+  - 09-experimentation/moteur.md
+  - 10-crm-abandon/abandon.md
+  criteres:
+  - 'Deux insertions simultanées pour la même fiche et la même expérience : une seule ligne'
+  - exposed_at et selected_at ne sont jamais écrasées ; unselected_at suit la dernière décoche
+  - order_id et order_net_cents s'écrivent ensemble ; selected_final figé sur ce que la commande contient
+  - Une fiche forcée (AR21) porte forced = true
+  test_cible: pnpm exec vitest run src/lib/upsell/db/repos/assignments.pglite.integration.test.ts
+  etat: a_faire
+- id: UPS-023
+  titre: Statistiques par bras
+  lot: 1
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-004
+  - UPS-006
+  fichiers:
+    crees:
+    - src/lib/upsell/stats/queries.ts
+    - src/lib/upsell/stats/queries.pglite.integration.test.ts
+    modifies: []
+  lire:
+  - 06-donnees/requetes.sql
+  - 08-suivi-analytique/tableaux-de-bord.md
+  - 08-suivi-analytique/entonnoir.md
+  criteres:
+  - Dénominateur = fiches affectées, vues ou non (témoin compris)
+  - Fiches forcées exclues ; fiches affectées depuis moins de 60 minutes exclues des chiffres « mûrs »
+  - Revenu par fiche (K02) = Σ order_net_cents / fiches ; taux de commande (K04) = commandes / fiches
+  - 'Lecture seule : aucune écriture dans ces requêtes'
+  test_cible: pnpm exec vitest run src/lib/upsell/stats/queries.pglite.integration.test.ts
+  etat: a_faire
+- id: UPS-024
+  titre: UpsellPrice, feuille de style de la carte, types des gabarits
+  lot: 1
+  voie: C
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/components/checkout/upsell/UpsellPrice.tsx
+    - src/components/checkout/upsell/UpsellPrice.test.tsx
+    - src/components/checkout/upsell/upsell.css
+    - src/components/checkout/upsell/templates/types.ts
+    modifies: []
+  lire:
+  - 04-experience-cliente/composants.md
+  - 04-experience-cliente/gabarits.md
+  - 04-experience-cliente/accessibilite.md
+  - 04-experience-cliente/contrastes.csv
+  criteres:
+  - 'Jamais d''arrondi : 15800 ÷ 2 s''affiche 79, 29800 ÷ 2 s''affiche 149'
+  - Les couleurs viennent de src/styles/tokens.css (AR13) ; aucun code couleur dans un .tsx ; pas de grenat
+  - 'prefers-reduced-motion : aucune animation'
+  test_cible: pnpm exec vitest run src/components/checkout/upsell/UpsellPrice.test.tsx
+  etat: a_faire
+- id: UPS-025
+  titre: Gabarits carte_case et carte_photo
+  lot: 1
+  voie: C
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-024
+  fichiers:
+    crees:
+    - src/components/checkout/upsell/templates/CarteCase.tsx
+    - src/components/checkout/upsell/templates/CarteCase.test.tsx
+    - src/components/checkout/upsell/templates/CartePhoto.tsx
+    - src/components/checkout/upsell/templates/CartePhoto.test.tsx
+    modifies: []
+  lire:
+  - 04-experience-cliente/gabarits.md
+  - 04-experience-cliente/composants.md
+  - 04-experience-cliente/accessibilite.md
+  - prototypes/cliente.html
+  criteres:
+  - Aucun import de store, de traduction, de réseau ni de mesure
+  - L'état coché ne change pas la hauteur de la carte
+  - Entrée ne coche pas et n'envoie pas le formulaire ; Espace coche
+  - 'jest-axe : aucune violation ; rendu sous dir="rtl" sans propriété physique (left/right)'
+  test_cible: pnpm exec vitest run src/components/checkout/upsell/templates/CarteCase.test.tsx src/components/checkout/upsell/templates/CartePhoto.test.tsx
+  etat: a_faire
+- id: UPS-026
+  titre: Gabarits bascule_duo et ligne_discrete
+  lot: 1
+  voie: C
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-024
+  fichiers:
+    crees:
+    - src/components/checkout/upsell/templates/BasculeDuo.tsx
+    - src/components/checkout/upsell/templates/BasculeDuo.test.tsx
+    - src/components/checkout/upsell/templates/LigneDiscrete.tsx
+    - src/components/checkout/upsell/templates/LigneDiscrete.test.tsx
+    modifies: []
+  lire:
+  - 04-experience-cliente/gabarits.md
+  - 04-experience-cliente/composants.md
+  - 04-experience-cliente/accessibilite.md
+  - prototypes/cliente.html
+  criteres:
+  - 'bascule_duo : « 1 kit » est l''option choisie au départ (D01)'
+  - Zone tactile ≥ 44 px ; aucun texte en dur
+  - 'jest-axe : aucune violation ; rendu sous dir="rtl"'
+  test_cible: pnpm exec vitest run src/components/checkout/upsell/templates/BasculeDuo.test.tsx src/components/checkout/upsell/templates/LigneDiscrete.test.tsx
+  etat: a_faire
+- id: UPS-027
+  titre: 'Raccords : plafond de crédit, contexte du formulaire, purge'
+  lot: 1
+  voie: D
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-003
+  - UPS-004
+  fichiers:
+    crees: []
+    modifies:
+    - src/lib/checkout/shipping-fee.ts
+    - src/lib/checkout/shipping-fee.test.ts
+    - src/lib/checkout/state/form-context-sync.ts
+    - src/lib/checkout/state/form-context-sync.test.ts
+    - src/lib/reset/planner.ts
+    - src/lib/reset/planner.test.ts
+  lire:
+  - 07-prix-commande/compose-cart.md
+  - 06-donnees/README.md
+  criteres:
+  - Tous les appelants actuels de shipping-fee.ts donnent les mêmes résultats (paramètre absent)
+  - 'shouldResetUpsellSelection : vrai si la page n''apporte plus d''upsell, ou une autre expérience, un autre bras, une autre offre'
+  - formContextSchema côté serveur n'est pas modifié
+  test_cible: pnpm exec vitest run src/lib/checkout/shipping-fee.test.ts src/lib/checkout/state/form-context-sync.test.ts src/lib/reset/planner.test.ts src/components/checkout/wizard/WizardCartRecap.shipping.test.tsx src/components/checkout/wizard/WizardCartRecap.credit.test.tsx src/lib/reset/config-schema.test.ts
+  etat: a_faire
+- id: UPS-028
+  titre: 'Commande : lignes d''upsell, prix de l''offre, plafond de la remise'
+  lot: 2
+  voie: A
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-004
+  - UPS-007
+  - UPS-012
+  - UPS-013
+  - UPS-020
+  fichiers:
+    crees:
+    - src/lib/checkout/repos/order-upsell.pglite.integration.test.ts
+    modifies:
+    - src/lib/checkout/repos/order-repo.ts
+  lire:
+  - 07-prix-commande/regles-de-prix.md
+  - 07-prix-commande/cas-de-prix.csv
+  - 07-prix-commande/devis-offre.md
+  - 07-prix-commande/erreurs.csv
+  - 06-donnees/schema.md
+  criteres:
+  - Le prix facturé de la ligne d'upsell est celui de l'offre en base ; prix envoyé différent → 422 price_mismatch (P14, P15, P21)
+  - La remise du code est plafonnée au total des lignes principales (AR06, P09)
+  - Écrit line_kind, upsell_offer_id, compare_at_unit_price_cents, orders.upsell_cents, orders.upsell_arm_id dans la même écriture que la commande
+  - Une commande sans ligne d'upsell donne exactement les mêmes lignes et le même total qu'avant
+  - Quantité ≠ offre, doublon de ligne, upsell sans ligne principale → 400 invalid_input (P18, P19, P20)
+  test_cible: pnpm exec vitest run src/lib/checkout/repos/order-upsell.pglite.integration.test.ts src/lib/checkout/repos/__tests__/pure.test.ts src/lib/coupons/pricing-integration.test.ts
+  etat: a_faire
+- id: UPS-029
+  titre: 'Commande : doublon sur les lignes principales, 2e kit invendable'
+  lot: 2
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-028
+  fichiers:
+    crees:
+    - src/lib/checkout/repos/order-upsell-stock.pglite.integration.test.ts
+    modifies:
+    - src/lib/checkout/repos/order-repo.ts
+    - src/lib/checkout/repos/order-duplicate.pglite.integration.test.ts
+  lire:
+  - 07-prix-commande/idempotence-doublons.md
+  - 07-prix-commande/stock.md
+  - 07-prix-commande/regles-de-prix.md
+  criteres:
+  - 'Empreinte du doublon calculée sur les lignes principales seulement (AR07) : P26 et P27 renvoient la commande existante'
+  - '2e kit invendable : 409 upsell_unavailable avec details.reason ; la commande d''un kit n''est jamais perdue (AR10, P28)'
+  - 'Offre archivée, SKU inconnu, service coupé : 409 upsell_unavailable (P11, P12, P23)'
+  - Les cas existants du fichier de doublon restent verts, non modifiés
+  test_cible: pnpm exec vitest run src/lib/checkout/repos/order-upsell-stock.pglite.integration.test.ts src/lib/checkout/repos/order-duplicate.pglite.integration.test.ts src/lib/checkout/repos/stock-repo.pglite.integration.test.ts src/lib/checkout/repos/order-upsell.pglite.integration.test.ts
+  etat: a_faire
+- id: UPS-030
+  titre: 'Route de commande : bras de la fiche, lien de mesure, réponse'
+  lot: 2
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-029
+  - UPS-022
+  - UPS-005
+  fichiers:
+    crees:
+    - src/app/api/checkout/order/__tests__/order-upsell.unit.test.ts
+    modifies:
+    - src/app/api/checkout/order/route.ts
+  lire:
+  - 07-prix-commande/contrat-api.yaml
+  - 07-prix-commande/erreurs.csv
+  - 07-prix-commande/sequence-commande.puml
+  - 10-crm-abandon/email-confirmation.md
+  criteres:
+  - 'Une fiche du témoin qui envoie une ligne d''upsell : 409 upsell_unavailable, raison not_eligible (DP4)'
+  - 'Échec de l''écriture du lien de mesure : la commande répond 201, journal checkout.order.upsell_link_failed'
+  - La réponse porte upsellCents et itemsCount lus sur les lignes écrites
+  - 'Service coupé + corps d''aujourd''hui : réponse identique à celle d''avant'
+  test_cible: pnpm exec vitest run src/app/api/checkout/order/__tests__/order-upsell.unit.test.ts src/app/api/checkout/order/__tests__/order-confirmation-volet.unit.test.ts src/app/api/checkout/order/__tests__/order-confirmation-email.integration.test.ts src/lib/checkout/api/idempotency-middleware.errors.test.ts
+  etat: a_faire
+- id: UPS-031
+  titre: 'Ce que la page sert : expérience en cours, présentations, offres publiques'
+  lot: 2
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-013
+  - UPS-020
+  - UPS-021
+  - UPS-005
+  fichiers:
+    crees:
+    - src/lib/upsell/serve.ts
+    - src/lib/upsell/serve.pglite.integration.test.ts
+    modifies: []
+  lire:
+  - 09-experimentation/moteur.md
+  - 07-prix-commande/devis-offre.md
+  - 07-prix-commande/stock.md
+  - 12-plans/mise-en-ligne.md
+  - 00-cadrage/referentiel.yaml
+  criteres:
+  - 'CHECKOUT_UPSELL=off ou upsell_settings.enabled faux : renvoie null sans autre lecture'
+  - 'Rupture connue (stock épuisé et sell_when_out faux) : la présentation n''est pas servie, journal upsell.hidden_stock'
+  - 'Toute erreur (base lente, exception) : null et journal ; la page se rend comme aujourd''hui'
+  - 'Avec ?upsell=<clé> et aucune expérience servie : sert le brouillon le plus récent de l''emplacement (décision ML-1) ; sans le paramètre : null'
+  - Ne renvoie jamais le prix sans passer par l'offre en base ; aucun secret dans l'objet passé au navigateur
+  test_cible: pnpm exec vitest run src/lib/upsell/serve.pglite.integration.test.ts
+  etat: a_faire
+- id: UPS-032
+  titre: 'Affectation côté serveur : assignLead, exposition, coche'
+  lot: 2
+  voie: B
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-016
+  - UPS-013
+  - UPS-021
+  - UPS-022
+  - UPS-005
+  fichiers:
+    crees:
+    - src/lib/upsell/assignment.ts
+    - src/lib/upsell/assignment.pglite.integration.test.ts
+    modifies: []
+  lire:
+  - 09-experimentation/moteur.md
+  - 09-experimentation/pieges.md
+  - 12-plans/mise-en-ligne.md
+  - 00-cadrage/referentiel.yaml
+  criteres:
+  - 'Deux appels simultanés : une seule ligne, le même bras rendu'
+  - 'Coupé (variable ou admin) : aucune ligne écrite, résultat skipped'
+  - '?upsell=<clé de bras> : bras forcé, ligne marquée forced = true, exclue des statistiques ; ignoré quand le service est coupé (AR21)'
+  - 'Service en marche et aucune expérience servie : ?upsell=<clé> désigne un bras de l''expérience en brouillon la plus récente de l''emplacement, si ses présentations sont publiées (décision ML-1 de mise-en-ligne.md) ; sans le paramètre, rien n''est servi'
+  - 'Hasard cryptographique injecté : les tests passent une source à graine fixe'
+  - Une fiche affectée dont le navigateur n'a pas attendu la réponse reste comptée dans son bras, sans exposition (AR24)
+  - Aucun téléphone ni prénom dans les journaux upsell.assignment.*
+  test_cible: pnpm exec vitest run src/lib/upsell/assignment.pglite.integration.test.ts
+  etat: a_faire
+- id: UPS-033
+  titre: Route PATCH /api/checkout/lead/[leadId]/upsell et panier de la fiche
+  lot: 2
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-032
+  - UPS-012
+  fichiers:
+    crees:
+    - src/app/api/checkout/lead/[leadId]/upsell/route.ts
+    - src/app/api/checkout/lead/[leadId]/upsell/route.test.ts
+    - src/lib/checkout/repos/lead-upsell.pglite.integration.test.ts
+    modifies:
+    - src/lib/checkout/api/rate-limit-guard.ts
+    - src/lib/checkout/api/rate-limit-guard.test.ts
+    - src/lib/checkout/repos/lead-repo.ts
+  lire:
+  - 07-prix-commande/contrat-api.yaml
+  - 07-prix-commande/erreurs.csv
+  - 10-crm-abandon/abandon.md
+  - 09-experimentation/moteur.md
+  criteres:
+  - 'Chaque raison de erreurs.csv (upsell_off, lead_not_found, lead_frozen, experiment_not_running, unknown_arm, offer_unavailable, not_eligible, storage_error) : 200, applied false, journal nommé'
+  - 'Coche : cart_snapshot de la fiche porte la ligne kind upsell ; décoche : elle disparaît (D14)'
+  - Le panier est recomposé par composeCart avec l'offre lue en base, jamais avec un prix envoyé
+  - Aucune clé d'idempotence ; la route ne peut pas faire échouer une commande
+  test_cible: pnpm exec vitest run 'src/app/api/checkout/lead/[leadId]/upsell/route.test.ts' src/lib/checkout/repos/lead-upsell.pglite.integration.test.ts src/lib/checkout/api/rate-limit-guard.test.ts 'src/app/api/checkout/lead/[leadId]/address/draft/route.test.ts' src/app/api/checkout/lead/sync/__tests__/route.test.ts
+  etat: a_faire
+- id: UPS-034
+  titre: Tâche planifiée runUpsellTick et appel depuis /api/cron/tick
+  lot: 2
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-019
+  - UPS-021
+  - UPS-023
+  - UPS-005
+  fichiers:
+    crees:
+    - src/lib/upsell/experiment/tick.ts
+    - src/lib/upsell/experiment/tick.pglite.integration.test.ts
+    - src/app/api/cron/tick/route.test.ts
+    modifies:
+    - src/app/api/cron/tick/route.ts
+  lire:
+  - 09-experimentation/tache-planifiee.md
+  - 09-experimentation/regle-arret-bascule.md
+  criteres:
+  - 'Deux passages en même temps : un seul travaille (mise à jour atomique de weights_updated_at)'
+  - 'CHECKOUT_UPSELL=off ou admin coupé : la tâche ne lit rien d''autre et ne journalise rien'
+  - 'Une exception de runUpsellTick est attrapée par la route : les webhooks partent quand même'
+  - 'Bascule : expérience completed, bras winner, part témoin gardée, ligne winner au journal, annulable (AR05)'
+  test_cible: pnpm exec vitest run src/lib/upsell/experiment/tick.pglite.integration.test.ts src/app/api/cron/tick/route.test.ts
+  etat: a_faire
+- id: UPS-035
+  titre: Alertes de l'atelier
+  lot: 2
+  voie: B
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-019
+  - UPS-021
+  - UPS-023
+  fichiers:
+    crees:
+    - src/lib/upsell/admin/alerts.ts
+    - src/lib/upsell/admin/alerts.test.ts
+    modifies: []
+  lire:
+  - 05-back-office/interface-proactive.md
+  - 09-experimentation/regle-arret-bascule.md
+  criteres:
+  - 'Fonction pure : chiffres et journal en entrée, liste d''alertes en sortie'
+  - Aucun « gagnant » signalé avant les seuils (BO-09)
+  - Le rappel livraison à 14 jours se calcule depuis la ligne winner du journal (BO-11)
+  test_cible: pnpm exec vitest run src/lib/upsell/admin/alerts.test.ts
+  etat: a_faire
+- id: UPS-036
+  titre: 'Hook use-upsell : état, enregistrement, exposition, panier composé'
+  lot: 2
+  voie: C
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-008
+  - UPS-009
+  - UPS-010
+  - UPS-012
+  - UPS-014
+  fichiers:
+    crees:
+    - src/components/checkout/upsell/use-upsell.ts
+    - src/components/checkout/upsell/use-upsell.test.tsx
+    - src/lib/upsell/client.ts
+    modifies: []
+  lire:
+  - 04-experience-cliente/composants.md
+  - 04-experience-cliente/parcours.md
+  - 04-experience-cliente/etats-ecran.csv
+  - 07-prix-commande/compose-cart.md
+  - 08-suivi-analytique/schemas-evenements.md
+  criteres:
+  - 'Trois appuis rapides : un seul PATCH, avec l''état final'
+  - 'PATCH en échec : 2 nouveaux essais (1 s, 3 s) puis sync failed et journal upsell.patch_failed ; jamais d''exception, jamais de bandeau'
+  - 'Sans sélection ou status off : useComposedCart renvoie le panier reçu par identité'
+  - 'cartSnapshot du store n''est jamais écrit ; affectation sans réponse en 1,5 s : status off, la carte ne s''affiche pas même si la réponse arrive ensuite (AR01, AR24)'
+  - upsell_view émis une fois par fiche, après 1 s à 50 %, marge basse = barre d'action + clavier
+  test_cible: pnpm exec vitest run src/components/checkout/upsell/use-upsell.test.tsx src/lib/checkout/state/wizard-store.upsell.test.ts
+  etat: a_faire
+- id: UPS-037
+  titre: 'UpsellSlot : le seul composant importé par l''étape 2'
+  lot: 2
+  voie: C
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-036
+  - UPS-025
+  - UPS-026
+  fichiers:
+    crees:
+    - src/components/checkout/upsell/UpsellSlot.tsx
+    - src/components/checkout/upsell/UpsellSlot.test.tsx
+    modifies: []
+  lire:
+  - 04-experience-cliente/composants.md
+  - 04-experience-cliente/accessibilite.md
+  - 04-experience-cliente/etats-ecran.csv
+  criteres:
+  - 'status off : rend null, aucun nœud, aucune classe (coupé = rien)'
+  - 'Erreur de rendu d''un gabarit : rien d''affiché, journal upsell.render_failed, le formulaire continue'
+  - Attributs data-testid="wizard-upsell", data-upsell-state, data-upsell-sync, data-template, data-arm, data-upsell-viewed
+  - Une seule zone aria-live polie ; replié = inert et aria-hidden
+  test_cible: pnpm exec vitest run src/components/checkout/upsell/UpsellSlot.test.tsx
+  etat: a_faire
+- id: UPS-038
+  titre: Envoi de la commande et de la mesure avec le panier composé
+  lot: 2
+  voie: C
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-007
+  - UPS-008
+  - UPS-009
+  - UPS-012
+  - UPS-027
+  fichiers:
+    crees:
+    - src/lib/checkout/state/use-wizard-mutations.upsell.test.tsx
+    modifies:
+    - src/lib/checkout/state/use-wizard-mutations.ts
+  lire:
+  - 07-prix-commande/compose-cart.md
+  - 07-prix-commande/erreurs.csv
+  - 07-prix-commande/idempotence-doublons.md
+  - 08-suivi-analytique/evenements.csv
+  - 08-suivi-analytique/valeur-achat-pixels.md
+  criteres:
+  - expectedTotalCents = mainSubtotalCents − min(crédit, mainSubtotalCents) + upsellCents
+  - '409 upsell_unavailable (ou 422 avec 2e kit) : la ligne est retirée et la commande renvoyée UNE fois, clé d''idempotence neuve, sans rien demander (AR10)'
+  - 'purchase : items du panier composé, upsell_selected, upsell_value, upsell_arm ; valeur = total du serveur'
+  - 'Sans upsell : corps de la commande et événements identiques à aujourd''hui (comparaison d''objets)'
+  test_cible: pnpm exec vitest run src/lib/checkout/state/use-wizard-mutations.upsell.test.tsx src/lib/checkout/state/use-wizard-mutations.test.tsx src/lib/checkout/state/use-wizard-mutations.tracking-jpid.test.tsx src/lib/checkout/client/wizard-client.idempotency.test.ts src/lib/checkout/state/use-applied-coupon.test.tsx
+  etat: a_faire
+- id: UPS-039
+  titre: 'API d''administration : offres, réglages, statistiques'
+  lot: 2
+  voie: D
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-011
+  - UPS-020
+  - UPS-023
+  fichiers:
+    crees:
+    - src/app/api/admin/upsell/offers/route.ts
+    - src/app/api/admin/upsell/offers/[id]/route.ts
+    - src/app/api/admin/upsell/offers/route.test.ts
+    - src/app/api/admin/upsell/settings/route.ts
+    - src/app/api/admin/upsell/settings/route.test.ts
+    - src/app/api/admin/upsell/stats/route.ts
+    - src/app/api/admin/upsell/stats/route.test.ts
+    modifies: []
+  lire:
+  - 05-back-office/roles.md
+  - 05-back-office/matrice-droits.csv
+  - 05-back-office/ecrans/offre-edition.md
+  - 05-back-office/ecrans/reglages.md
+  - 10-crm-abandon/README.md
+  criteres:
+  - 'Chaque route commence par requireUpsell(action) : 401 sans session, 403 viewer sur une écriture, 403 editor sur publish'
+  - 'crm_label égal au titre du produit principal : refusé (DC4)'
+  - 'Changer le prix d''une offre servie par une expérience en cours : 409 upsell_offer_in_use'
+  - Chaque écriture ajoute une ligne à audit_events
+  test_cible: pnpm exec vitest run src/app/api/admin/upsell/offers/route.test.ts src/app/api/admin/upsell/settings/route.test.ts src/app/api/admin/upsell/stats/route.test.ts
+  etat: a_faire
+- id: UPS-040
+  titre: 'API d''administration : présentations, publication, aperçu'
+  lot: 2
+  voie: D
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-011
+  - UPS-020
+  - UPS-015
+  fichiers:
+    crees:
+    - src/app/api/admin/upsell/presentations/route.ts
+    - src/app/api/admin/upsell/presentations/[id]/route.ts
+    - src/app/api/admin/upsell/presentations/[id]/publish/route.ts
+    - src/app/api/admin/upsell/preview/route.ts
+    - src/app/api/admin/upsell/presentations/route.test.ts
+    modifies: []
+  lire:
+  - 05-back-office/editeur-presentation.md
+  - 05-back-office/ecrans/presentation-editeur.md
+  - 05-back-office/roles.md
+  - 02-principes/regles.yaml
+  criteres:
+  - 'Publication avec une règle bloquante en échec : 422 upsell_content_lint_failed, liste jointe'
+  - 'PATCH d''une présentation publiée : 409 upsell_presentation_frozen'
+  - preview ne demande que read et n'écrit rien
+  - Chaque écriture ajoute une ligne à audit_events
+  test_cible: pnpm exec vitest run src/app/api/admin/upsell/presentations/route.test.ts
+  etat: a_faire
+- id: UPS-041
+  titre: 'API d''administration : expériences et actions de pilotage'
+  lot: 2
+  voie: D
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-011
+  - UPS-021
+  fichiers:
+    crees:
+    - src/app/api/admin/upsell/experiments/route.ts
+    - src/app/api/admin/upsell/experiments/[id]/route.ts
+    - src/app/api/admin/upsell/experiments/[id]/[action]/route.ts
+    - src/app/api/admin/upsell/experiments/route.test.ts
+    modifies: []
+  lire:
+  - 05-back-office/experience-pilotage.md
+  - 05-back-office/ecrans/experience-detail.md
+  - 05-back-office/roles.md
+  - 09-experimentation/regle-arret-bascule.md
+  - 09-experimentation/premier-test.yaml
+  criteres:
+  - 'Action hors de la liste fermée : 404 ; action impossible dans l''état : 409 upsell_bad_transition'
+  - start, pause, resume, stop, declare-winner, rollback demandent publish ; chacune écrit audit_events ET upsell_decision_log
+  - rollback met auto_switch à faux (AR05)
+  - Le corps de premier-test.yaml, envoyé tel quel, crée l'expérience à 4 bras
+  test_cible: pnpm exec vitest run src/app/api/admin/upsell/experiments/route.test.ts
+  etat: a_faire
+- id: UPS-042
+  titre: Textes de l'atelier et client d'API
+  lot: 2
+  voie: D
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-003
+  fichiers:
+    crees:
+    - src/components/admin/upsell/texts.ts
+    - src/components/admin/upsell/texts.test.ts
+    - src/components/admin/upsell/api.ts
+    modifies: []
+  lire:
+  - 05-back-office/textes-interface.csv
+  - 05-back-office/roles.md
+  criteres:
+  - 'Aucun composant de l''atelier n''écrira un libellé en dur : tout vient de texts.ts'
+  - api.ts rend le code d'erreur du serveur (upsell_*), pas un message générique
+  test_cible: pnpm exec vitest run src/components/admin/upsell/texts.test.ts
+  etat: a_faire
+- id: UPS-043
+  titre: 'Webhooks : commande, abandon de panier, abandon de l''étape 1'
+  lot: 2
+  voie: E
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-004
+  - UPS-007
+  fichiers:
+    crees:
+    - src/lib/webhooks/outbound/sources/from-order.upsell.test.ts
+    - src/lib/webhooks/outbound/sources/from-cart-abandon.upsell.test.ts
+    modifies:
+    - src/lib/webhooks/outbound/sources/from-order.ts
+    - src/lib/webhooks/outbound/sources/from-cart-abandon.ts
+    - src/lib/webhooks/outbound/sources/from-wizard-step1-abandon.ts
+    - src/lib/webhooks/outbound/sources/from-wizard-step1-abandon.test.ts
+  lire:
+  - 10-crm-abandon/webhook-commande.md
+  - 10-crm-abandon/abandon.md
+  - 10-crm-abandon/exemples-webhook.json
+  criteres:
+  - 'Aucun champ nouveau dans la charge utile : le schéma strict de payload.ts n''est pas modifié (D13)'
+  - Chaque exemple « après » de exemples-webhook.json est produit à l'identique
+  - 'Sans ligne d''upsell : les trois charges utiles sont identiques, octet pour octet, à celles d''aujourd''hui'
+  test_cible: pnpm exec vitest run src/lib/webhooks/outbound/sources/from-order.upsell.test.ts src/lib/webhooks/outbound/sources/from-cart-abandon.upsell.test.ts src/lib/webhooks/outbound/sources/from-wizard-step1-abandon.test.ts src/lib/webhooks/outbound/__tests__/payload.test.ts src/lib/webhooks/outbound/__tests__/dispatcher.test.ts src/lib/webhooks/outbound/cart-abandon-scanner.test.ts src/lib/webhooks/outbound/lead-step1-abandon-scanner.test.ts src/lib/webhooks/outbound/sources/from-wizard-step1-abandon.city.test.ts src/lib/webhooks/outbound/sources/from-wizard-step2.test.ts
+  etat: a_faire
+- id: UPS-044
+  titre: 'Meta : unités, contenus regroupés, liste blanche des paramètres'
+  lot: 2
+  voie: E
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-008
+  fichiers:
+    crees: []
+    modifies:
+    - src/lib/tracking/providers/meta.ts
+    - src/lib/tracking/providers/meta.test.ts
+  lire:
+  - 08-suivi-analytique/valeur-achat-pixels.md
+  - 08-suivi-analytique/evenements.csv
+  criteres:
+  - 'Commande 1 kit + 1 kit duo : num_items 2, un seul élément dans contents avec quantity 2'
+  - upsell_selected, upsell_value, upsell_arm ne partent pas dans custom_data
+  - 'Commande à une ligne : charge envoyée à Meta identique à celle d''aujourd''hui'
+  test_cible: pnpm exec vitest run src/lib/tracking/providers/meta.test.ts src/lib/tracking/event-mapper.test.ts
+  etat: a_faire
+- id: UPS-045
+  titre: 'Coquille du formulaire : récapitulatif composé, sélection gardée ou effacée'
+  lot: 3
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-036
+  - UPS-027
+  fichiers:
+    crees:
+    - src/components/checkout/wizard/WizardShell.upsell.test.tsx
+    modifies:
+    - src/components/checkout/wizard/WizardShell.tsx
+  lire:
+  - 04-experience-cliente/integration-etape2.md
+  - 07-prix-commande/compose-cart.md
+  criteres:
+  - La comparaison panier du store / panier du serveur (lignes 216-230) n'est pas modifiée
+  - 'Sans prop upsell : rendu identique à aujourd''hui (comparaison de l''arbre rendu)'
+  - Passer de la page au panneau garde la sélection
+  test_cible: pnpm exec vitest run src/components/checkout/wizard/WizardShell.upsell.test.tsx src/components/checkout/wizard/WizardCartRecap.test.tsx src/components/checkout/wizard/WizardCartRecap.coupon.test.tsx src/components/checkout/wizard/WizardCartRecap.welcome.test.tsx src/components/sections/KitCommanderSection.sheet.test.tsx
+  etat: a_faire
+- id: UPS-046
+  titre: 'Étape 2 : insertion de la carte, total partout, remerciement'
+  lot: 3
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-037
+  - UPS-038
+  - UPS-010
+  fichiers:
+    crees:
+    - src/components/checkout/wizard/steps/AddressStepV2.upsell.test.tsx
+    - src/components/checkout/wizard/steps/ThankYouStep.upsell.test.tsx
+    modifies:
+    - src/components/checkout/wizard/steps/AddressStepV2.tsx
+    - src/components/checkout/wizard/steps/ThankYouStep.tsx
+  lire:
+  - 04-experience-cliente/integration-etape2.md
+  - 04-experience-cliente/etats-ecran.csv
+  - 04-experience-cliente/accessibilite.md
+  criteres:
+  - 'Un seul ajout dans le formulaire : la case n''a pas de name et n''entre pas dans react-hook-form'
+  - 'Upsell coupé : l''arbre rendu de l''étape 2 et du remerciement est identique à celui d''aujourd''hui'
+  - 'Coche : le total change dans la barre d''action, le bouton en ligne et la carte, sans animation de la barre (AR14)'
+  - Aucun libellé de bouton modifié ; AddressStep.tsx (ancienne étape 2) non touché
+  test_cible: pnpm exec vitest run src/components/checkout/wizard/steps/AddressStepV2.upsell.test.tsx src/components/checkout/wizard/steps/ThankYouStep.upsell.test.tsx src/components/checkout/wizard/steps/AddressStepV2.test.tsx src/components/checkout/wizard/steps/AddressStepV2.ack.test.tsx src/components/checkout/wizard/steps/AddressStepV2.draft.test.tsx src/components/checkout/wizard/steps/ThankYouStep.test.tsx src/components/checkout/wizard/steps/ThankYouStep.loyalty.test.tsx src/components/checkout/wizard/StepActionBar.test.tsx
+  etat: a_faire
+- id: UPS-047
+  titre: 'Page /kit : chargement de l''expérience servie et forçage de recette'
+  lot: 3
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-031
+  - UPS-045
+  fichiers:
+    crees:
+    - src/components/sections/KitCommanderSection.upsell.test.tsx
+    modifies:
+    - src/components/sections/KitCommanderSectionBound.tsx
+    - src/components/sections/KitCommanderSection.tsx
+  lire:
+  - 04-experience-cliente/integration-etape2.md
+  - 09-experimentation/moteur.md
+  - 12-plans/mise-en-ligne.md
+  criteres:
+  - /commander et l'ancienne étape 2 ne reçoivent jamais la prop (périmètre v1)
+  - 'loadServedUpsell en erreur ou lent : la page se rend comme aujourd''hui'
+  - ?upsell=off masque la carte ; ?upsell=<clé> est ignoré quand le service est coupé
+  test_cible: pnpm exec vitest run src/components/sections/KitCommanderSection.upsell.test.tsx src/components/sections/KitCommanderSection.sheet.test.tsx src/lib/checkout/kit-checkout-config.test.ts src/lib/checkout/kit-checkout-exposure.test.ts
+  etat: a_faire
+- id: UPS-048
+  titre: 'Atelier : entrée de menu, coquille à onglets, vue d''ensemble'
+  lot: 3
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-011
+  - UPS-035
+  - UPS-039
+  - UPS-042
+  fichiers:
+    crees:
+    - src/app/admin/upsell/layout.tsx
+    - src/app/admin/upsell/page.tsx
+    - src/components/admin/upsell/UpsellTabs.tsx
+    - src/components/admin/upsell/Overview.tsx
+    - src/components/admin/upsell/Overview.test.tsx
+    modifies:
+    - src/components/admin/AdminShell.tsx
+    - src/components/admin/AdminShell.nav.test.tsx
+    - src/lib/admin-config/defaults.ts
+    - src/lib/admin-config/nav-config.test.ts
+  lire:
+  - 05-back-office/navigation.md
+  - 05-back-office/ecrans/vue-ensemble.md
+  - 05-back-office/interface-proactive.md
+  - prototypes/admin.html
+  criteres:
+  - 'Sans upsell:read : entrée de menu masquée, pages renvoyées vers /admin'
+  - Aucun chiffre sans son dénominateur ; aucun gagnant affiché avant les seuils
+  - Style de la coquille existante (stone), pas la palette de CouponsManager (BO-01)
+  test_cible: pnpm exec vitest run src/components/admin/upsell/Overview.test.tsx src/components/admin/AdminShell.nav.test.tsx src/lib/admin-config/nav-config.test.ts src/components/admin/AdminShell.test.tsx src/lib/admin-config/resolve.nav.test.ts src/lib/admin-config/defaults-legal.test.ts
+  etat: a_faire
+- id: UPS-049
+  titre: 'Atelier : offres et réglages'
+  lot: 3
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-039
+  - UPS-042
+  fichiers:
+    crees:
+    - src/app/admin/upsell/offers/page.tsx
+    - src/app/admin/upsell/offers/[id]/page.tsx
+    - src/components/admin/upsell/OffersList.tsx
+    - src/components/admin/upsell/OfferForm.tsx
+    - src/components/admin/upsell/OfferForm.test.tsx
+    - src/app/admin/upsell/settings/page.tsx
+    - src/components/admin/upsell/SettingsForm.tsx
+    - src/components/admin/upsell/SettingsForm.test.tsx
+    modifies: []
+  lire:
+  - 05-back-office/ecrans/offres-liste.md
+  - 05-back-office/ecrans/offre-edition.md
+  - 05-back-office/ecrans/reglages.md
+  - prototypes/admin.html
+  criteres:
+  - Les prix se saisissent en dirhams et s'enregistrent en centimes ; prix de référence > prix
+  - L'interrupteur général demande une confirmation qui dit ce que voient les clientes
+  - Filtres dans l'URL ; états vides et erreurs repris des fiches d'écran
+  test_cible: pnpm exec vitest run src/components/admin/upsell/OfferForm.test.tsx src/components/admin/upsell/SettingsForm.test.tsx
+  etat: a_faire
+- id: UPS-050
+  titre: 'Atelier : présentations et éditeur avec aperçu'
+  lot: 3
+  voie: B
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-040
+  - UPS-042
+  - UPS-015
+  - UPS-025
+  - UPS-026
+  fichiers:
+    crees:
+    - src/app/admin/upsell/presentations/page.tsx
+    - src/app/admin/upsell/presentations/[id]/page.tsx
+    - src/components/admin/upsell/PresentationsList.tsx
+    - src/components/admin/upsell/PresentationEditor.tsx
+    - src/components/admin/upsell/PhonePreview.tsx
+    - src/components/admin/upsell/CompliancePanel.tsx
+    - src/components/admin/upsell/PresentationEditor.test.tsx
+    modifies: []
+  lire:
+  - 05-back-office/editeur-presentation.md
+  - 05-back-office/ecrans/presentations-liste.md
+  - 05-back-office/ecrans/presentation-editeur.md
+  - prototypes/admin.html
+  criteres:
+  - L'aperçu rend les gabarits de src/components/checkout/upsell/templates, pas une copie
+  - Le contrôle de conformité tourne dans le navigateur avec content-lint.ts ; le serveur décide à la publication
+  - Aucun réglage ne permet de précocher la case (D01)
+  - Aperçu arabe en dir="rtl"
+  test_cible: pnpm exec vitest run src/components/admin/upsell/PresentationEditor.test.tsx
+  etat: a_faire
+- id: UPS-051
+  titre: 'Atelier : expériences, résultats, pilotage, journal'
+  lot: 3
+  voie: B
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-041
+  - UPS-039
+  - UPS-042
+  fichiers:
+    crees:
+    - src/app/admin/upsell/experiments/page.tsx
+    - src/app/admin/upsell/experiments/[id]/page.tsx
+    - src/components/admin/upsell/ExperimentsList.tsx
+    - src/components/admin/upsell/ExperimentDetail.tsx
+    - src/components/admin/upsell/ExperimentDetail.test.tsx
+    modifies: []
+  lire:
+  - 05-back-office/experience-pilotage.md
+  - 05-back-office/ecrans/experiences-liste.md
+  - 05-back-office/ecrans/experience-detail.md
+  - 09-experimentation/regle-arret-bascule.md
+  - prototypes/admin.html
+  criteres:
+  - 'Stratégie proposée par défaut : test_and_roll ; le bandit affiche l''avertissement de AR04'
+  - Chaque action qui change ce que voient les clientes demande une confirmation et le droit publish
+  - 'Avant 7 jours et 400 fiches mûres par bras : chiffres affichés, aucun gagnant (BO-09)'
+  - « Annuler la bascule » en un clic, avec confirmation
+  test_cible: pnpm exec vitest run src/components/admin/upsell/ExperimentDetail.test.tsx
+  etat: a_faire
+- id: UPS-052
+  titre: 'Atelier : mise en place guidée en 5 étapes'
+  lot: 3
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-049
+  - UPS-050
+  - UPS-051
+  fichiers:
+    crees:
+    - src/app/admin/upsell/setup/page.tsx
+    - src/components/admin/upsell/SetupWizard.tsx
+    - src/components/admin/upsell/SetupWizard.test.tsx
+    modifies: []
+  lire:
+  - 05-back-office/wizard.md
+  - 05-back-office/wizard.puml
+  - 09-experimentation/premier-test.yaml
+  - prototypes/admin.html
+  criteres:
+  - 'L''assistant n''a pas d''état propre : chaque étape enregistre un brouillon (BO-06)'
+  - 'Réutilise OfferForm, PresentationEditor et le réglage d''expérience : aucune copie'
+  - La dernière étape propose le premier test de premier-test.yaml (parts fixes, témoin)
+  test_cible: pnpm exec vitest run src/components/admin/upsell/SetupWizard.test.tsx
+  etat: a_faire
+- id: UPS-053
+  titre: 'Écrans existants : leads et analytique du formulaire'
+  lot: 3
+  voie: C
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-004
+  - UPS-023
+  fichiers:
+    crees:
+    - src/components/admin/analytics/checkout/CheckoutUpsellSteps.tsx
+    - src/components/admin/analytics/checkout/CheckoutUpsellSteps.test.tsx
+    modifies:
+    - src/app/admin/leads/page.tsx
+    - src/app/admin/leads/[id]/page.tsx
+    - src/lib/db/queries/leads.ts
+    - src/lib/db/queries/leads.test.ts
+    - src/lib/analytics/queries/checkout.ts
+    - src/lib/analytics/queries/checkout.test.ts
+    - src/components/admin/analytics/checkout/CheckoutDashboard.tsx
+    - src/components/admin/analytics/checkout/index.ts
+  lire:
+  - 05-back-office/ecrans/leads-liste-et-fiche.md
+  - 05-back-office/ecrans/analytique-formulaire.md
+  - 08-suivi-analytique/tableaux-de-bord.md
+  criteres:
+  - 'Sans aucune donnée d''upsell : les deux écrans sont identiques à aujourd''hui'
+  - 'CHECKOUT_STAGES n''est pas modifié : les ratios existants ne bougent pas'
+  - Les liens vers l'atelier ne s'affichent qu'avec upsell:read
+  test_cible: pnpm exec vitest run src/components/admin/analytics/checkout/CheckoutUpsellSteps.test.tsx src/lib/db/queries/leads.test.ts src/lib/analytics/queries/checkout.test.ts src/lib/db/queries/leads.union.test.ts src/lib/analytics/queries/checkout.audit.test.ts src/components/admin/analytics/checkout/CheckoutDashboard.refetch.test.tsx src/components/admin/analytics/checkout/CheckoutFunnelStepper.test.tsx src/components/admin/analytics/checkout/CheckoutKpiGrid.test.tsx src/lib/admin/leads/journey.test.ts
+  etat: a_faire
+- id: UPS-054
+  titre: Parcours de bout en bout de la cliente (mobile, RTL, service coupé)
+  lot: 4
+  voie: A
+  type: agent
+  taille: L
+  depend_de:
+  - UPS-030
+  - UPS-033
+  - UPS-046
+  - UPS-047
+  fichiers:
+    crees:
+    - e2e/_helpers/upsell.ts
+    - e2e/upsell-step2.spec.ts
+    modifies: []
+  lire:
+  - 11-qualite-tests/matrice-tests.csv
+  - 11-qualite-tests/recette.md
+  - 04-experience-cliente/parcours.md
+  - 13-execution-agentique/contexte-de-travail.md
+  criteres:
+  - 'Service coupé : la capture d''accessibilité (arbre des rôles) de l''étape 2 est identique avec et sans le code de l''upsell'
+  - 'Commande avec 2e kit : orders.upsell_cents = 5900 (avec GLOW99 ; 9900 sans code), 2 lignes dans order_items, upsell_assignment liée'
+  - '/ar/kit : carte en RTL, montants en LTR, aucun débordement horizontal à 360 px'
+  - 'axe : aucune violation sérieuse ou critique sur l''étape 2 avec la carte'
+  - Le serveur local est le sien (port 3220, NEXT_DIST_DIR=.next-upsell-e2e), arrêté à la fin
+  test_cible: PLAYWRIGHT_BASE_URL=http://127.0.0.1:3220 E2E_DATABASE_URL=postgres://femiglow:test@127.0.0.1:55432/femiglow_test pnpm exec playwright test e2e/upsell-step2.spec.ts --project=chromium --no-deps
+  etat: a_faire
+- id: UPS-055
+  titre: Parcours de bout en bout de l'atelier
+  lot: 4
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-054
+  - UPS-048
+  - UPS-049
+  - UPS-050
+  - UPS-051
+  - UPS-052
+  - UPS-053
+  fichiers:
+    crees:
+    - e2e/upsell-admin.spec.ts
+    modifies: []
+  lire:
+  - 11-qualite-tests/matrice-tests.csv
+  - 05-back-office/wizard.md
+  - 05-back-office/roles.md
+  criteres:
+  - De l'assistant au lancement du premier test, sans requête SQL à la main
+  - Une présentation avec un point d'exclamation ne se publie pas
+  - 'Interrupteur général coupé depuis l''admin : /kit n''affiche plus la carte au rechargement'
+  test_cible: PLAYWRIGHT_BASE_URL=http://127.0.0.1:3220 E2E_DATABASE_URL=postgres://femiglow:test@127.0.0.1:55432/femiglow_test pnpm exec playwright test e2e/upsell-admin.spec.ts --project=chromium
+  etat: a_faire
+- id: UPS-056
+  titre: Script de déploiement bin/deployer-upsell.sh (écrit, jamais lancé)
+  lot: 4
+  voie: B
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-004
+  fichiers:
+    crees:
+    - bin/deployer-upsell.sh
+    modifies: []
+  lire:
+  - 12-plans/runbook-deploiement.md
+  - 06-donnees/retour-arriere.md
+  - 13-execution-agentique/regles-agents.md
+  criteres:
+  - Refuse si le nombre de migrations en attente n'est pas exactement 1, et si ce n'est pas *_upsell_init
+  - installer refuse une compilation qui contient l'adresse de la base de test ou qui ne contient pas wizard-upsell
+  - Essai sur le port 8019 avant toute bascule ; retour automatique à .next-prev si /kit ou /ar/kit ne répond pas 200
+  - 'Le script n''est PAS exécuté par l''agent : seule sa syntaxe est contrôlée'
+  test_cible: bash -n ../../bin/deployer-upsell.sh
+  etat: a_faire
+- id: UPS-057
+  titre: Non-régression ciblée du tunnel existant
+  lot: 4
+  voie: B
+  type: agent
+  taille: S
+  depend_de:
+  - UPS-030
+  - UPS-033
+  - UPS-034
+  - UPS-043
+  - UPS-044
+  - UPS-046
+  - UPS-047
+  - UPS-053
+  fichiers:
+    crees: []
+    modifies: []
+  lire:
+  - 11-qualite-tests/non-regression.md
+  criteres:
+  - Tous les fichiers de test listés dans non-regression.md pour un fichier partagé touché ont été relancés, résultat collé
+  - Aucun test existant modifié hors de ceux que taches.yaml nomme ; aucun test supprimé ou affaibli
+  - La suite complète n'est PAS lancée ici
+  test_cible: pnpm exec vitest run src/components/checkout/wizard src/lib/checkout src/app/api/checkout src/lib/webhooks/outbound src/lib/tracking src/lib/admin-config src/lib/reset src/lib/db/queries src/lib/analytics/queries/checkout.test.ts src/components/admin/AdminShell.test.tsx src/components/admin/AdminShell.nav.test.tsx src/components/sections/KitCommanderSection.sheet.test.tsx
+  etat: a_faire
+- id: UPS-058
+  titre: Revue indépendante avant la suite complète
+  lot: 4
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-054
+  - UPS-055
+  - UPS-056
+  - UPS-057
+  fichiers:
+    crees:
+    - docs/upsell-duo/12-plans/comptes-rendus/revue.md
+    modifies: []
+  lire:
+  - 11-qualite-tests/qualite-code.md
+  - 13-execution-agentique/controle-de-lot.md
+  - 00-cadrage/referentiel.yaml
+  - 02-principes/regles.yaml
+  criteres:
+  - Agent distinct de ceux qui ont écrit le code
+  - Les recherches d'interdits de qualite-code.md §6 ne rendent rien
+  - 'git diff --stat b51660cb..HEAD comparé à arborescence.txt : aucun fichier hors liste'
+  - Chaque constat a une correction commitée ou une ligne « reste à faire » avec son propriétaire
+  test_cible: pnpm exec vitest run src/lib/upsell src/components/checkout/upsell
+  etat: a_faire
+- id: UPS-059
+  titre: 'Pré-fusion : suite complète, types, lint, Playwright — UNE seule fois'
+  lot: 4
+  voie: A
+  type: agent
+  taille: M
+  depend_de:
+  - UPS-058
+  fichiers:
+    crees: []
+    modifies: []
+  lire:
+  - 11-qualite-tests/strategie-tests.md
+  - 13-execution-agentique/contexte-de-travail.md
+  criteres:
+  - pnpm typecheck et pnpm lint verts
+  - 'Suite Vitest complète lancée UNE fois : aucun échec hors de la liste connue de contexte-de-travail.md §5 ; tout échec inattendu est rejoué seul sur b51660cb pour dire s''il est antérieur'
+  - Les deux fichiers Playwright de l'upsell et les parcours existants du tunnel passent
+  - node scripts/_validate-migrations.mjs vert
+  - 'Après une correction : seuls les fichiers en échec sont relancés, pas la suite'
+  test_cible: pnpm typecheck && pnpm lint && pnpm exec vitest run && node scripts/_validate-migrations.mjs && PLAYWRIGHT_BASE_URL=http://127.0.0.1:3220 E2E_DATABASE_URL=postgres://femiglow:test@127.0.0.1:55432/femiglow_test pnpm exec playwright test e2e/upsell-step2.spec.ts e2e/upsell-admin.spec.ts e2e/checkout-step2-v2.spec.ts e2e/kit-etape2-accuse.spec.ts e2e/checkout-wizard-kit.spec.ts --project=chromium
+  etat: a_faire
+- id: UPS-060
+  titre: Accord de fusion et fusion de la branche
+  lot: 4
+  voie: P
+  type: proprietaire
+  taille: S
+  depend_de:
+  - UPS-059
+  fichiers:
+    crees: []
+    modifies: []
+  lire:
+  - 12-plans/runbook-deploiement.md
+  - 06-donnees/retour-arriere.md
+  criteres:
+  - Compte rendu de pré-fusion et revue lus
+  - 'Si feat/assistant-vocal a fusionné avant : migration renommée 0090_upsell_init, journal corrigé, node scripts/_validate-migrations.mjs vert'
+  - Branche poussée et fusionnée par le propriétaire, ou sur son ordre écrit
+  verification: La branche servie contient le commit de fusion ; le journal des migrations a une seule entrée *_upsell_init
+  etat: a_faire
+- id: UPS-061
+  titre: Déploiement avec migration, service coupé
+  lot: 4
+  voie: P
+  type: proprietaire
+  taille: M
+  depend_de:
+  - UPS-060
+  - UPS-056
+  fichiers:
+    crees: []
+    modifies: []
+  lire:
+  - 12-plans/runbook-deploiement.md
+  - 12-plans/mise-en-ligne.md
+  criteres:
+  - Chaque étape qui touche la production a reçu un accord explicite
+  - Sauvegarde de la base présente et non vide avant la migration
+  - 'Après bascule : /kit et /ar/kit répondent 200 ; upsell_settings.enabled = false ; le formulaire est identique à celui d''avant'
+  - Version précédente gardée dans .next-prev
+  verification: bash bin/deployer-upsell.sh verifier rend « aucune migration en attente » et le BUILD_ID attendu
+  etat: a_faire
+- id: UPS-062
+  titre: Mise en service interne, recette sur téléphone, essai Baiti et Trello
+  lot: 4
+  voie: P
+  type: proprietaire
+  taille: M
+  depend_de:
+  - UPS-061
+  - UPS-001
+  fichiers:
+    crees: []
+    modifies: []
+  lire:
+  - 12-plans/mise-en-ligne.md
+  - 11-qualite-tests/recette.md
+  - 10-crm-abandon/webhook-commande.md
+  - 05-back-office/wizard.md
+  criteres:
+  - Offre active, présentations publiées, expérience du premier test créée et laissée en brouillon
+  - 'Recette de recette.md passée sur un vrai téléphone : français, arabe, avec et sans code, panneau et page, par ?upsell=<clé de bras>'
+  - 'Q5 : une commande de test à 2 kits donne une carte Trello lisible (quantité 2, « Pack FemiGlow + Kit duo », note upsell:…)'
+  - Les commandes de recette sont annulées dans Trello et n'entrent pas dans les statistiques
+  verification: La grille de recette.md est remplie, sans ligne « bloquant » ouverte
+  etat: a_faire
+- id: UPS-063
+  titre: 'Lancer le premier test : parts fixes, témoin, décision à la main'
+  lot: 4
+  voie: P
+  type: proprietaire
+  taille: S
+  depend_de:
+  - UPS-062
+  fichiers:
+    crees: []
+    modifies: []
+  lire:
+  - 09-experimentation/premier-test.yaml
+  - 12-plans/mise-en-ligne.md
+  - 08-suivi-analytique/plan-de-mesure.md
+  criteres:
+  - Les six lignes de a_lire_avant_de_lancer sont remplies
+  - Expérience lancée depuis l'admin, en parts fixes, auto_switch à faux (Q9, AR23)
+  - 'Contrôle à 1 heure et à 24 heures : répartition conforme, commandes à 2 lignes dans Trello, aucun critère d''arrêt'
+  verification: 'Requête R1 de 06-donnees/requetes.sql : des fiches dans chaque bras, témoin compris'
+  etat: a_faire
+- id: UPS-064
+  titre: Décision à 7 jours
+  lot: 4
+  voie: P
+  type: proprietaire
+  taille: S
+  depend_de:
+  - UPS-063
+  fichiers:
+    crees: []
+    modifies: []
+  lire:
+  - 12-plans/mise-en-ligne.md
+  - 09-experimentation/regle-arret-bascule.md
+  - 08-suivi-analytique/plan-de-mesure.md
+  criteres:
+  - 7 jours pleins et 400 fiches mûres par bras, sinon on prolonge (42 jours au plus)
+  - 'Décision écrite : gagnant déclaré à la main, test prolongé, ou arrêt'
+  - Le garde-fou du taux de commande a été lu avant de décider
+  verification: Une ligne manual ou winner dans upsell_decision_log, avec les chiffres du jour
+  etat: a_faire
+- id: UPS-065
+  titre: Bilan livraison à 14 jours
+  lot: 4
+  voie: P
+  type: proprietaire
+  taille: S
+  depend_de:
+  - UPS-064
+  fichiers:
+    crees: []
+    modifies: []
+  lire:
+  - 08-suivi-analytique/plan-de-mesure.md
+  - 05-back-office/experience-pilotage.md
+  - 10-crm-abandon/confirmation-telephonique.md
+  criteres:
+  - K07 (2e kits retirés à l'appel) et K08 (taux de livraison 2 kits contre 1 kit) relevés dans Trello
+  - 'Décision écrite : garder, changer le prix ou le texte, couper'
+  - Le rappel de l'admin est clos par une ligne manual (delivery_check)
+  verification: Le rappel « livraison à 14 jours » n'est plus affiché dans /admin/upsell
+  etat: a_faire

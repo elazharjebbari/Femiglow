@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upsell « 2e kit » — maquette de la cliente</title>
+<style>
+/* Maquette autonome. Aucun appel réseau, aucune police externe. Données fictives.
+   Couleurs : jetons de apps/web/src/styles/tokens.css, qui font foi (AR13) ;
+   les noms (ivoire, sable…) sont ceux des styles du dossier. Grenat du bouton : --color-action. */
+:root {
+  --ivoire: #FBF8F1; --sable: #F5EFE3; --sauge-pale: #E0EDE0; --rose-poudre: #F2CECC;
+  --sauge: #C5DBC4; --sauge-profond: #4F6D52; --or-poudre: #C8A876;
+  --encre: #2C2A28; --encre-doux: rgba(44, 42, 40, 0.7); --gris-sauge: rgba(44, 42, 40, 0.20);
+  --grenat: #8E3F3B; --grenat-clair: #A34A45; --sur-grenat: #FFFDF8;
+  --blanc: #FFFFFF;
+  --corps: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --titre: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --arabe: "Noto Naskh Arabic", "Geeza Pro", "Segoe UI", Tahoma, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--corps); color: var(--encre); background: var(--sable); font-size: 14px; line-height: 1.5; }
+button, select, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ───────── Habillage de la maquette ───────── */
+.top { padding: 18px 24px 14px; border-bottom: 1px solid var(--gris-sauge); background: var(--ivoire); }
+.top h1 { margin: 0; font-family: var(--titre); font-weight: 400; font-size: 26px; letter-spacing: -0.005em; }
+.top p { margin: 2px 0 0; color: var(--encre-doux); font-size: 13px; }
+.layout { display: grid; grid-template-columns: 290px minmax(0, 1fr) 320px; gap: 20px; padding: 20px 24px 40px; align-items: start; }
+@media (max-width: 1180px) { .layout { grid-template-columns: 270px minmax(0, 1fr); } .rules { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .layout { grid-template-columns: minmax(0, 1fr); padding: 14px; } }
+.panel { background: var(--ivoire); border: 1px solid var(--gris-sauge); border-radius: 14px; padding: 14px; }
+.panel h2 { margin: 0 0 10px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sauge-profond); }
+.ctl { margin-bottom: 12px; }
+.ctl > span { display: block; font-size: 12px; color: var(--encre-doux); margin-bottom: 5px; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg button { flex: 1 1 auto; min-height: 32px; padding: 4px 9px; border: 1px solid var(--gris-sauge); border-radius: 8px; background: var(--blanc); font-size: 12.5px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--sauge-profond); border-color: var(--sauge-profond); color: var(--ivoire); }
+.seg button:focus-visible, .ctl select:focus-visible, .check input:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
+.ctl select { width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid var(--gris-sauge); border-radius: 8px; background: var(--blanc); font-size: 12.5px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; margin: 6px 0; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--sauge-profond); }
+.insp { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--gris-sauge); }
+.insp table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.insp td { padding: 3px 0; vertical-align: top; }
+.insp td:first-child { width: 46%; padding-inline-end: 8px; }
+.insp td:last-child { text-align: end; font-variant-numeric: tabular-nums; }
+.insp .abs { color: var(--encre-doux); font-style: italic; }
+.insp p { margin: 8px 0 2px; font-size: 12px; color: var(--encre-doux); }
+.insp .live { font-size: 12.5px; min-height: 19px; }
+.insp ol { margin: 0; padding-inline-start: 18px; font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--encre); }
+.insp ol li { margin: 2px 0; word-break: break-word; }
+.note { font-size: 11.5px; color: var(--encre-doux); margin: 10px 0 0; }
+
+.stage { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.fit { position: relative; }
+.device { transform-origin: 0 0; position: absolute; inset-block-start: 0; inset-inline-start: 0; background: var(--encre); border-radius: 42px; padding: 12px; box-shadow: 0 24px 60px rgba(42, 46, 42, 0.22); }
+.device[data-kind="tablette"] { border-radius: 28px; }
+.device[data-kind="bureau"] { border-radius: 14px; padding: 30px 8px 8px; }
+.device[data-kind="bureau"]::before { content: ""; position: absolute; inset-block-start: 11px; inset-inline-start: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--gris-sauge); box-shadow: 15px 0 0 var(--gris-sauge), 30px 0 0 var(--gris-sauge); }
+.caption { margin-top: 12px; font-size: 12px; color: var(--encre-doux); text-align: center; }
+
+.rules ul { list-style: none; margin: 0; padding: 0; }
+.rules li { display: grid; grid-template-columns: 14px 38px 1fr; gap: 6px; padding: 6px 0; border-top: 1px solid rgba(199, 204, 193, 0.6); font-size: 12.5px; line-height: 1.4; color: var(--encre-doux); }
+.rules li:first-child { border-top: 0; }
+.rules li i { width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; border: 1.5px solid var(--gris-sauge); }
+.rules li b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rules li.on { color: var(--encre); }
+.rules li.on i { background: var(--sauge-profond); border-color: var(--sauge-profond); }
+.rules .count { font-size: 12px; color: var(--encre-doux); margin: 0 0 6px; }
+.rules .warn { margin-top: 10px; padding: 9px 10px; border-radius: 10px; background: var(--sable); font-size: 12px; }
+
+/* ───────── L'écran simulé ───────── */
+.screen { position: relative; background: var(--ivoire); border-radius: 30px; overflow: hidden; font-size: 16px; line-height: 1.5; color: var(--encre); }
+.device[data-kind="tablette"] .screen { border-radius: 16px; }
+.device[data-kind="bureau"] .screen { border-radius: 6px; }
+.screen[dir="rtl"] { font-family: var(--arabe); }
+.scroll { height: 100%; overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; }
+.page { flex: 1 0 auto; padding: 16px 20px 20px; }
+.screen.sm .page { padding: 28px 32px; }
+.screen.lg .page { padding: 36px 48px; }
+.eyebrow { font-size: 11.5px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 500; color: var(--sauge-profond); margin: 0 0 10px; }
+.screen[dir="rtl"] .eyebrow { letter-spacing: 0; font-size: 13px; }
+.formcard { max-width: 672px; margin: 0 auto; background: var(--blanc); border: 1px solid rgba(42, 46, 42, 0.1); border-radius: 6px; padding: 24px; box-shadow: 0 1px 2px rgba(42, 46, 42, 0.05); }
+.screen.sm .formcard { padding: 32px; }
+.screen.lg .formcard { padding: 40px; }
+.formcard > * + * { margin-top: 16px; }
+
+.recap { display: none; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid rgba(42, 46, 42, 0.1); border-radius: 6px; background: var(--ivoire); }
+.screen.sm .recap, .screen.merci .recap { display: flex; }
+.recap .thumb { width: 40px; height: 48px; flex: none; border-radius: 5px; background: var(--sauge-pale); display: grid; place-items: center; }
+.recap .body { flex: 1; min-width: 0; }
+.recap .head { font-size: 14px; font-weight: 500; margin: 0; }
+.recap .sub { font-size: 12px; color: var(--encre-doux); margin: 1px 0 0; }
+.recap .amt { display: flex; align-items: baseline; gap: 8px; font-size: 14px; margin: 0; white-space: nowrap; }
+.recap .amt b { font-weight: 500; }
+.recap .amt s { font-size: 12px; color: var(--encre-doux); }
+
+.progress { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.progress p { margin: 0; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.progress button { border: 0; background: none; padding: 0; font-size: 12px; color: var(--encre-doux); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.track { height: 3px; margin-top: 6px; border-radius: 99px; background: rgba(42, 46, 42, 0.1); overflow: hidden; }
+.track i { display: block; height: 100%; width: 66%; border-radius: 99px; background: var(--sauge-profond); transition: width 320ms ease-out; }
+.ack { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 500; color: var(--sauge-profond); }
+.ack bdi { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.steptitle h2 { margin: 0; font-family: var(--titre); font-style: italic; font-weight: 400; font-size: 24px; line-height: 1.2; letter-spacing: -0.005em; }
+.screen[dir="rtl"] .steptitle h2 { font-family: var(--arabe); font-style: normal; font-size: 20px; font-weight: 600; }
+.steptitle p { margin: 4px 0 0; font-size: 13px; color: var(--encre-doux); }
+.steptitle.sr { margin: -1px !important; }
+
+form.addr > * + * { margin-top: 12px; }
+.field label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 5px; }
+.field select, .field input { display: block; width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--gris-sauge); border-radius: 6px; background: var(--ivoire); font-size: 16px; }
+.field select:focus-visible, .field input:focus-visible { outline: 2px solid var(--encre); outline-offset: 1px; }
+.field input::placeholder { color: #6B675F; }
+.ship { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 0; font-size: 13px; color: var(--encre-doux); }
+.ship b { font-weight: 500; color: var(--encre); }
+
+.reveal { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 240ms ease-out, opacity 240ms ease-out; }
+.reveal > div { min-height: 0; overflow: hidden; padding: 4px; margin: -4px; }  /* 4 px : place de l'anneau de focus */
+.reveal.open { grid-template-rows: 1fr; opacity: 1; }
+.reveal:not(.open) { margin-top: 0 !important; }
+.notelink { display: block; border: 0; background: none; padding: 4px 0; font-size: 14px; color: var(--encre-doux); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(42, 46, 42, 0.25); cursor: pointer; text-align: start; }
+
+/* Montants : toujours de gauche à droite, chiffres alignés. */
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; white-space: nowrap; }
+.num .cur { font-size: 0.78em; font-weight: 500; line-height: 0; }  /* ne grossit pas la ligne */
+
+/* ───────── La carte d'upsell ───────── */
+.ups { --fond: var(--sable); --accent: var(--sauge-profond); --case-contour: var(--accent); --case-plein: var(--accent); --eco: var(--accent); --doux: var(--encre-doux); --trait: transparent; --filet: transparent;
+  position: relative; display: grid; width: 100%; margin: 0; border: 1px solid var(--trait); border-radius: 12px; background: var(--fond); color: var(--encre); cursor: pointer; text-align: start; -webkit-tap-highlight-color: transparent; transition: transform 120ms ease-out, opacity 200ms ease-out; }
+.ups[data-fond="ivoire"] { --fond: var(--ivoire); --trait: var(--gris-sauge); }
+.ups[data-fond="ivoire"][data-bordure="pointilles"] { border-style: dashed; }
+.ups[data-fond="sable"] { --fond: var(--sable); }
+.ups[data-fond="sauge_pale"] { --fond: var(--sauge-pale); }
+.ups[data-fond="rose_poudre"] { --fond: var(--rose-poudre); --doux: rgba(44, 42, 40, 0.8); }
+/* sauge profond sur rose poudré : 3,97. Suffit pour la case, pas pour un texte : économie en encre. */
+.ups[data-fond="rose_poudre"][data-accent="sauge_profond"] { --eco: var(--encre); }
+.ups[data-accent="encre"] { --accent: var(--encre); }
+/* or_poudre ne passe ni comme texte ni comme contour : décor seulement, repli en encre. */
+.ups[data-accent="or_poudre"] { --accent: var(--or-poudre); --case-contour: rgba(44, 42, 40, 0.6); --case-plein: var(--encre); --eco: var(--encre); --filet: var(--or-poudre); }
+.ups::before { content: ""; position: absolute; inset-block: 10px; inset-inline-start: 0; width: 2px; border-radius: 2px; background: var(--filet); }
+.ups:active { transform: scale(0.99); }
+.ups:focus-within:has(input:focus-visible) { outline: 2px solid var(--encre); outline-offset: 2px; }
+.ups.fige { opacity: 0.7; pointer-events: none; }
+.ups input { position: absolute; opacity: 0; margin: 0; width: 24px; height: 24px; cursor: pointer; }
+.box { width: 24px; height: 24px; border: 1.5px solid var(--case-contour); border-radius: 6px; background: transparent; display: grid; place-items: center; transition: background-color 200ms ease-out, border-color 200ms ease-out; }
+.box svg { width: 16px; height: 16px; }
+.box path { fill: none; stroke: var(--ivoire); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset 200ms ease-out; }
+.box.rond { border-radius: 50%; }
+.box.rond::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ivoire); transform: scale(0); transition: transform 200ms ease-out; }
+@media (hover: hover) { .ups:hover .box, .pill:hover .box { border-color: var(--encre); border-width: 2px; } }
+input:checked + .box { background: var(--case-plein); border-color: var(--case-plein); }
+input:checked + .box path { stroke-dashoffset: 0; transition-delay: 100ms; }
+input:checked + .box.rond::after { transform: scale(1); }
+
+.ut { font-size: 15px; line-height: 19px; font-weight: 600; letter-spacing: -0.003em; }
+.us { font-size: 12.5px; line-height: 16px; color: var(--doux); }
+.up { font-size: 16px; line-height: 20px; font-weight: 600; }
+.up s, .ref { font-size: 12.5px; line-height: 16px; font-weight: 400; color: var(--doux); text-decoration: line-through; }
+.eco { color: var(--eco); }
+/* Deux textes dans la même case de grille : la hauteur ne change pas à la coche. */
+.swap { display: grid; }
+.swap > span { grid-area: 1 / 1; transition: opacity 240ms ease-out, transform 240ms ease-out; }
+.swap > .b { opacity: 0; transform: translateY(4px); }
+.is-on .swap > .a { opacity: 0; transform: translateY(-4px); }
+.is-on .swap > .b { opacity: 1; transform: none; }
+
+.ups.case { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; padding: 9px 11px; min-height: 56px; }  /* + 1 px de bordure = 10 / 12 */
+.ups.case .box { grid-area: 1 / 1; }
+.ups.case input { inset-block-start: 9px; inset-inline-start: 11px; }
+.ups.case .ut { grid-area: 1 / 2; }
+.ups.case .prix { grid-area: 1 / 3; display: flex; flex-direction: column; align-items: flex-end; }
+.ups.case .us { grid-area: 2 / 2 / 3 / 4; }
+.screen.sm .ups.case .prix { flex-direction: row-reverse; align-items: baseline; gap: 10px; }
+
+.ups.photo { grid-template-columns: 24px minmax(0, 1fr) 56px; column-gap: 10px; row-gap: 2px; padding: 5px 11px; min-height: 56px; }  /* + 1 px de bordure = 6 / 12 */
+.ups.photo .box { grid-area: 1 / 1; margin-top: 4px; }
+.ups.photo input { inset-block-start: 9px; inset-inline-start: 11px; }
+.ups.photo .main { grid-area: 1 / 2; min-height: 56px; display: flex; flex-direction: column; justify-content: center; }
+.ups.photo .prix { display: flex; align-items: baseline; gap: 8px; line-height: 18px; }
+.ups.photo .up { font-size: 15px; line-height: 18px; }
+.ups.photo .vignette svg { display: block; }
+.ups.photo .vignette { grid-area: 1 / 3; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: var(--ivoire); box-shadow: 0 0 0 1px var(--gris-sauge); }
+.ups.photo[data-accent="or_poudre"] .vignette { box-shadow: 0 0 0 1px var(--or-poudre); }
+.ups.photo .us { grid-area: 2 / 2 / 3 / 4; }
+
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.pill { --fond: var(--sable); --accent: var(--sauge-profond); --case-contour: var(--accent); --case-plein: var(--accent); --doux: var(--encre-doux); --bord-on: var(--accent);
+  position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; row-gap: 1px; align-content: start; padding: 8px; border-radius: 12px; background: var(--fond); box-shadow: inset 0 0 0 1px var(--gris-sauge); cursor: pointer; transition: box-shadow 200ms ease-out, transform 120ms ease-out; -webkit-tap-highlight-color: transparent; }
+.pill[data-fond="ivoire"] { --fond: var(--ivoire); }
+.pill[data-fond="sauge_pale"] { --fond: var(--sauge-pale); }
+.pill[data-fond="rose_poudre"] { --fond: var(--rose-poudre); --doux: rgba(44, 42, 40, 0.8); }
+.pill[data-accent="encre"] { --accent: var(--encre); }
+.pill[data-accent="or_poudre"] { --case-contour: rgba(44, 42, 40, 0.6); --case-plein: var(--encre); --bord-on: var(--encre); }
+.pill:active { transform: scale(0.99); }
+.pill:has(input:checked) { box-shadow: inset 0 0 0 1.5px var(--bord-on); }
+.pill:has(input:focus-visible) { outline: 2px solid var(--encre); outline-offset: 2px; }
+.pill input { position: absolute; opacity: 0; margin: 0; width: 24px; height: 24px; inset-block-start: 8px; inset-inline-start: 8px; cursor: pointer; }
+.pill .box { grid-area: 1 / 1; }
+.pill .pt { grid-area: 1 / 2; font-size: 15px; line-height: 24px; font-weight: 600; }
+.pill .pl { grid-column: 1 / -1; font-size: 12.5px; line-height: 17px; color: var(--doux); display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.pill .pl .up { font-size: 15px; line-height: 17px; color: var(--encre); }
+.pill .pd { grid-column: 1 / -1; font-size: 12px; line-height: 15px; color: var(--doux); }
+.screen.sm .pill .pl, .screen.sm .pill .pd { grid-column: 2; }
+.duo.fige { opacity: 0.7; pointer-events: none; }
+
+.ups.ligne { grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; align-items: center; min-height: 56px; padding: 8px 0; background: transparent; border: 0; border-radius: 8px; }
+.ups.ligne::before { display: none; }
+.ups.ligne input { inset-block-start: 16px; inset-inline-start: 0; }
+.ups.ligne .lt { font-size: 14px; line-height: 20px; font-weight: 500; }
+.ups.ligne .lt .up { font-size: 14px; line-height: 20px; }
+.ups.ligne .lt .ref { margin-inline-start: 6px; }
+.ups.ligne .swap > span { align-self: center; }
+
+/* ───────── Boutons de commande : seul usage du grenat ───────── */
+.cta { display: grid; width: 100%; align-items: center; border: 0; color: var(--sur-grenat); background: linear-gradient(180deg, var(--grenat-clair), var(--grenat)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 24px rgba(142, 63, 59, 0.24); cursor: pointer; text-align: start; transition: transform 120ms ease-out; -webkit-tap-highlight-color: transparent; }
+.cta:active { transform: scale(0.985); }
+.cta:focus-visible { outline: 2px solid var(--encre); outline-offset: 3px; }
+.cta[disabled] { cursor: wait; }
+.cta .badge { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: rgba(255, 253, 248, 0.16); }
+.cta.inl { grid-template-columns: 34px 1fr 14px; gap: 10px; padding: 12px 14px; border-radius: 14px; animation: entre 280ms ease-out both; }
+.cta.inl .t { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.2; }
+.cta.inl .s { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.3; opacity: 0.92; }
+.cta.bar { grid-template-columns: 34px 1fr; gap: 10px; padding: 9px 14px; border-radius: 14px; min-height: 52px; }
+.cta.bar .t { font-size: 16px; font-weight: 600; letter-spacing: 0.01em; }
+.screen[dir="rtl"] .cta .chev { transform: scaleX(-1); }
+@keyframes entre { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.inlwrap { padding-top: 4px; }
+.screen.lg .inlwrap { display: none; }
+
+.actionbar { position: sticky; bottom: 0; z-index: 3; padding: 12px 16px 14px; background: var(--ivoire); border-top: 1px solid rgba(42, 46, 42, 0.1); box-shadow: 0 -6px 18px rgba(42, 46, 42, 0.06); }
+.actionbar > * { max-width: 672px; margin-inline: auto; }
+.actionbar > * + * { margin-top: 10px; }
+.actionbar.efface { visibility: hidden; height: 0; padding: 0; border: 0; overflow: hidden; }
+.screen.lg .actionbar { position: static; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.tot .l { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 13px; color: var(--encre-doux); }
+.tot .l .promo { font-weight: 500; color: var(--sauge-profond); }
+.tot .v { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.tot .v b { font-size: 22px; font-weight: 600; line-height: 1.25; }
+.tot .v b .cur { font-size: 14px; }
+.tot .v s { font-size: 14px; color: var(--encre-doux); }
+.reass { margin-bottom: 0; text-align: center; font-size: 12px; color: var(--encre-doux); }
+.amt b, .tot .v b { display: inline-block; }
+.screen[dir="rtl"] .tot .v { flex-direction: row-reverse; }
+
+/* Remerciement */
+.merci-bloc { display: none; }
+.screen.merci .merci-bloc { display: block; }
+.screen.merci .etape2, .screen.merci .actionbar { display: none; }
+.merci-bloc > * + * { margin-top: 20px; }
+.merci-bloc h2:focus { outline: none; }
+.merci-bloc h2 { margin: 0; font-family: var(--titre); font-style: italic; font-weight: 400; font-size: 28px; line-height: 1.2; }
+.screen[dir="rtl"] .merci-bloc h2 { font-family: var(--arabe); font-style: normal; font-size: 22px; font-weight: 600; }
+.merci-bloc header p { margin: 10px 0 0; color: var(--encre-doux); font-size: 15px; }
+.merci-bloc header p.contenu { color: var(--encre); font-weight: 500; }
+.refbox { border: 1px solid rgba(42, 46, 42, 0.15); border-radius: 6px; padding: 14px 16px; }
+.refbox span { display: block; font-size: 13px; color: var(--encre-doux); }
+.refbox code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+.ghost { border: 1px solid var(--gris-sauge); border-radius: 8px; background: transparent; padding: 9px 14px; font-size: 14px; cursor: pointer; }
+.ghost:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
+
+/* Repères de la maquette (hors produit) : où le total est affiché. */
+.screen.reperes [data-rep] { outline: 1.5px dashed var(--or-poudre); outline-offset: 3px; border-radius: 4px; position: relative; }
+.screen.reperes [data-rep]::after { content: attr(data-rep); position: absolute; inset-block-start: -10px; inset-inline-end: -8px; width: 17px; height: 17px; border-radius: 50%; background: var(--encre); color: var(--ivoire); font: 600 10.5px/17px var(--corps); text-align: center; text-decoration: none; }
+
+/* Mouvement réduit : préférence du système, ou case de la maquette. */
+.screen.calme *, .screen.calme *::before, .screen.calme *::after { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .screen *, .screen *::before, .screen *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Upsell « 2e kit » — écran de la cliente</h1>
+  <p>Étape 2 du formulaire de <code>/kit</code>. Maquette cliquable, données fictives, aucun appel réseau. Dossier : <code>docs/upsell-duo/04-experience-cliente/</code>.</p>
+</header>
+
+<div class="layout">
+
+  <aside class="panel" aria-label="Réglages de la maquette">
+    <h2>Réglages</h2>
+    <div class="ctl"><span>Gabarit</span>
+      <div class="seg" data-key="tpl">
+        <button type="button" data-val="carte_case">carte_case</button>
+        <button type="button" data-val="carte_photo">carte_photo</button>
+        <button type="button" data-val="bascule_duo">bascule_duo</button>
+        <button type="button" data-val="ligne_discrete">ligne_discrete</button>
+      </div>
+    </div>
+    <div class="ctl"><span>Langue</span>
+      <div class="seg" data-key="lang">
+        <button type="button" data-val="fr">Français</button>
+        <button type="button" data-val="ar">Arabe (RTL)</button>
+        <button type="button" data-val="en">English</button>
+      </div>
+    </div>
+    <div class="ctl"><span>Largeur de l'écran</span>
+      <div class="seg" data-key="width">
+        <button type="button" data-val="360">360</button>
+        <button type="button" data-val="390">390</button>
+        <button type="button" data-val="768">Tablette</button>
+        <button type="button" data-val="1080">Bureau</button>
+      </div>
+    </div>
+    <div class="ctl"><span>Code promo (saisi ou retiré à l'étape 2)</span>
+      <div class="seg" data-key="scen">
+        <button type="button" data-val="code">Avec GLOW99 · kit 99 · 2e kit +59</button>
+        <button type="button" data-val="sans">Sans code · kit 199 · 2e kit +99</button>
+      </div>
+    </div>
+    <div class="ctl"><label for="c-titre"><span style="display:block;font-size:12px;color:var(--encre-doux);margin-bottom:5px">Variante de titre</span></label>
+      <select id="c-titre"></select>
+    </div>
+    <div class="ctl"><span>Fond de la carte</span>
+      <div class="seg" data-key="fond">
+        <button type="button" data-val="sable">sable</button>
+        <button type="button" data-val="ivoire">ivoire + trait</button>
+        <button type="button" data-val="sauge_pale">sauge pâle</button>
+        <button type="button" data-val="rose_poudre">rose poudré</button>
+      </div>
+    </div>
+    <div class="ctl"><span>Accent</span>
+      <div class="seg" data-key="accent">
+        <button type="button" data-val="sauge_profond">sauge profond</button>
+        <button type="button" data-val="or_poudre">or poudré</button>
+        <button type="button" data-val="encre">encre</button>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="c-rep"> Montrer où le total est affiché</label>
+    <label class="check"><input type="checkbox" id="c-calme"> Mouvement réduit</label>
+    <div class="seg" style="margin-top:8px"><button type="button" id="c-raz">Recommencer</button></div>
+
+    <div class="insp">
+      <h2>Ce qui se passe</h2>
+      <table aria-label="Les endroits où le total est affiché">
+        <tbody id="i-tot"></tbody>
+      </table>
+      <p>Annoncé au lecteur d'écran</p>
+      <div class="live" id="i-live">—</div>
+      <p>Envoyé (simulé, rien ne part)</p>
+      <ol id="i-log"></ol>
+    </div>
+    <p class="note">Les montants sont des exemples. La devise affichée est celle du formulaire : « MAD » en français et en anglais, « درهم » en arabe (AR12). Aucun texte ne l'écrit en dur : elle vient du formateur de prix.</p>
+  </aside>
+
+  <main class="stage">
+    <div class="fit" id="fit">
+      <div class="device" id="device" data-kind="telephone">
+        <div class="screen" id="screen" dir="ltr" lang="fr">
+          <div class="scroll" id="scroll">
+            <div class="page">
+              <p class="eyebrow" id="t-eyebrow"></p>
+              <div class="formcard" id="formcard">
+
+                <div class="recap" role="region" id="recap">
+                  <div class="thumb" aria-hidden="true">
+                    <svg width="26" height="34" viewBox="0 0 26 34"><rect x="5" y="9" width="16" height="21" rx="3" fill="#A8B89E"/><rect x="8" y="4" width="10" height="6" rx="2" fill="#4A5D4A"/><rect x="8" y="16" width="10" height="7" rx="1" fill="#F7F4EE"/></svg>
+                  </div>
+                  <div class="body">
+                    <p class="head" id="r-head"></p>
+                    <p class="sub" id="r-sub"></p>
+                  </div>
+                  <p class="amt" data-rep="1"><b id="r-total"></b><s id="r-ref"></s></p>
+                </div>
+
+                <div class="etape2">
+                  <div>
+                    <div class="progress"><p id="t-progress"></p><button type="button" id="t-back"></button></div>
+                    <div class="track"><i id="bar-progress"></i></div>
+                  </div>
+                  <p class="ack" style="margin-top:16px">
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span id="t-ack"></span>
+                  </p>
+                  <div class="steptitle" id="steptitle" style="margin-top:16px"><h2 id="t-title"></h2><p id="t-subtitle"></p></div>
+
+                  <form class="addr" id="form" novalidate style="margin-top:16px">
+                    <div class="field">
+                      <label for="f-city" id="t-citylabel"></label>
+                      <select id="f-city"></select>
+                    </div>
+                    <p class="ship" id="ship" role="status" hidden><span id="t-ship"></span><b id="v-ship"></b></p>
+                    <div class="reveal" id="rev-addr"><div>
+                      <div class="field">
+                        <label for="f-addr" id="t-addrlabel"></label>
+                        <input id="f-addr" type="text" autocomplete="off" enterkeyhint="done">
+                      </div>
+                    </div></div>
+
+                    <!-- Point d'insertion : après le bloc adresse, avant le bouton du formulaire. -->
+                    <div class="reveal" id="slot" data-upsell-state="hidden"><div id="slot-in"></div></div>
+                    <p class="sr" id="ups-live" aria-live="polite" aria-atomic="true"></p>
+
+                    <div class="inlwrap" id="inlwrap" hidden>
+                      <button type="submit" class="cta inl" id="cta-inl">
+                        <span class="badge" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2.5 16.5 6v8L10 17.5 3.5 14V6L10 2.5Zm0 15V9.75M3.5 6 10 9.75 16.5 6M6.75 4.25l6.5 3.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                        <span><span class="t" id="t-inl"></span><span class="s" id="v-inl" data-rep="3"></span></span>
+                        <svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      </button>
+                    </div>
+                    <button type="button" class="notelink" id="t-note" hidden></button>
+                  </form>
+                </div>
+
+                <section class="merci-bloc" id="merci" aria-labelledby="m-title">
+                  <header role="status">
+                    <h2 id="m-title"></h2>
+                    <p id="m-sub"></p>
+                    <p class="contenu" id="m-contenu" hidden></p>
+                  </header>
+                  <div class="refbox"><span id="m-reflabel"></span><code>ord_EXEMPLE_0001</code></div>
+                  <button type="button" class="ghost" id="m-new"></button>
+                </section>
+
+              </div>
+            </div>
+
+            <div class="actionbar" id="actionbar">
+              <div class="tot" id="tot" hidden>
+                <p class="l"><span id="t-totlabel"></span><span class="promo" id="t-promo"></span></p>
+                <p class="v" dir="ltr" data-rep="2"><b id="v-total" class="num"></b><s id="v-ref" class="num"></s></p>
+              </div>
+              <button type="submit" form="form" class="cta bar" id="cta-bar">
+                <span class="badge" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2.5 16.5 6v8L10 17.5 3.5 14V6L10 2.5Zm0 15V9.75M3.5 6 10 9.75 16.5 6M6.75 4.25l6.5 3.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="t" id="t-bar"></span>
+              </button>
+              <p class="reass" id="t-reass"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="caption" id="caption"></p>
+  </main>
+
+  <aside class="panel rules" aria-label="Règles respectées">
+    <h2>Règles respectées</h2>
+    <p class="count" id="rules-count"></p>
+    <ul id="rules"></ul>
+    <div class="warn" id="rules-warn" hidden></div>
+    <p class="note">Numéros : <code>02-principes/principes.md</code>. Point plein : la règle est illustrée par l'écran tel qu'il est réglé en ce moment.</p>
+  </aside>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ─────────── Données fictives ───────────
+  var VILLES = [
+    { id: 'casablanca', fr: 'Casablanca', ar: 'الدار البيضاء', frais: 20, delai: 1 },
+    { id: 'rabat', fr: 'Rabat', ar: 'الرباط', frais: 25, delai: 1 },
+    { id: 'marrakech', fr: 'Marrakech', ar: 'مراكش', frais: 30, delai: 2 },
+    { id: 'tanger', fr: 'Tanger', ar: 'طنجة', frais: 35, delai: 2 },
+    { id: 'agadir', fr: 'Agadir', ar: 'أكادير', frais: 35, delai: 2 },
+    { id: 'autre', fr: 'Autre ville', ar: 'مدينة أخرى', en: 'Another city', frais: 45, delai: 0 }
+  ];
+  // 2e kit : deux prix portés par l'offre (AR27, AR28) : 59 avec un code promo, 99 sans.
+  // La devise vient du formateur (AR12, AR29).
+  var OFFRE = { prixAvecCode: 59, prixSansCode: 99 };
+  function prixOffre() { return S.scen === 'code' ? OFFRE.prixAvecCode : OFFRE.prixSansCode; }
+  var KIT = { code: 99, sans: 199, avantCode: 199 };
+
+  // Textes du formulaire : repris du dictionnaire existant (addressV2, cartRecap, thankYou).
+  var F = {
+    fr: {
+      cur: 'MAD', eyebrow: 'Votre commande', prenom: 'Fatima',
+      progress: 'Fatima, plus que la livraison', progressFin: 'Fatima, c’est presque fini', back: 'Modifier',
+      ack: 'Noté · on vous appelle au ', title: 'Où livrer votre kit ?', subtitle: 'Vous payez à la réception.',
+      cityLabel: 'Votre ville', cityVide: 'Choisir une ville', addrLabel: 'Quartier, rue et numéro (facultatif)', addrPh: 'Ex. : Hay Salam, rue 4, n° 12',
+      delais: ['Délai confirmé par téléphone', 'Livraison en 24 à 48 h', 'Livraison en 2 à 3 jours'],
+      totLabel: 'Total à la réception', insteadOf: 'au lieu de', promo: 'Code GLOW99 : −',
+      ctaVille: 'Choisir ma ville', ctaOk: 'Confirmer ma commande', ctaEnvoi: 'Enregistrement…', reass: 'Rien à payer maintenant',
+      inlSub: ' à la réception · rien à payer maintenant', note: 'Ajouter une note pour le livreur',
+      pack: ' × Pack FemiGlow', shipAttente: '+ livraison selon la ville', shipDont: 'dont livraison ',
+      mTitle: 'Commande reçue, on vous rappelle.', mSub: 'Nous vous contactons sous 24 h pour confirmer la livraison. Le paiement se fait à la livraison.',
+      mRef: 'Référence de votre commande', mNew: 'Passer une nouvelle commande'
+    },
+    ar: {
+      cur: 'درهم', eyebrow: 'طلبكِ', prenom: 'فاطمة',
+      progress: 'فاطمة، بقي التوصيل فقط', progressFin: 'فاطمة، أوشكتِ على الانتهاء', back: 'تعديل',
+      ack: 'وصلتنا معلوماتكِ · سنتصل بكِ على ', title: 'أين نوصل طقمكِ؟', subtitle: 'تدفعين عند الاستلام.',
+      cityLabel: 'مدينتكِ', cityVide: 'اختاري مدينة', addrLabel: 'الحي والشارع والرقم (اختياري)', addrPh: 'مثال: حي السلام، زنقة 4، رقم 12',
+      delais: ['نؤكد مدة التوصيل عبر الهاتف', 'التوصيل خلال 24 إلى 48 ساعة', 'التوصيل خلال يومين إلى 3 أيام'],
+      totLabel: 'المجموع عند الاستلام', insteadOf: 'بدلًا من', promo: 'الرمز GLOW99: −',
+      ctaVille: 'اختيار مدينتي', ctaOk: 'تأكيد طلبي', ctaEnvoi: 'جارٍ التسجيل…', reass: 'لا شيء للدفع الآن',
+      inlSub: ' عند الاستلام · لا شيء للدفع الآن', note: 'إضافة ملاحظة لعامل التوصيل',
+      pack: ' × مجموعة FemiGlow', shipAttente: '+ التوصيل حسب المدينة', shipDont: 'منها التوصيل ',
+      mTitle: 'تم استلام طلبك، سنتصل بك.', mSub: 'سنتصل بك خلال 24 ساعة لتأكيد التوصيل. الدفع يتم عند الاستلام.',
+      mRef: 'رقم الطلب', mNew: 'طلب جديد'
+    },
+    en: {
+      cur: 'MAD', eyebrow: 'Your order', prenom: 'Fatima',
+      progress: 'Fatima, just delivery left', progressFin: 'Fatima, almost done', back: 'Edit',
+      ack: 'Noted · we will call you on ', title: 'Where should we deliver your kit?', subtitle: 'You pay on delivery.',
+      cityLabel: 'Your city', cityVide: 'Choose a city', addrLabel: 'Area, street and number (optional)', addrPh: 'E.g. Hay Salam, street 4, no. 12',
+      delais: ['Delivery time confirmed by phone', 'Delivery in 24 to 48 h', 'Delivery in 2 to 3 days'],
+      totLabel: 'Total on delivery', insteadOf: 'instead of', promo: 'Code GLOW99: −',
+      ctaVille: 'Choose my city', ctaOk: 'Confirm my order', ctaEnvoi: 'Saving…', reass: 'Nothing to pay now',
+      inlSub: ' on delivery · nothing to pay now', note: 'Add a note for the courier',
+      pack: ' × FemiGlow Pack', shipAttente: '+ delivery by city', shipDont: 'incl. delivery ',
+      mTitle: 'Order received, we will call you back.', mSub: 'We will contact you within 24 h to confirm delivery. Payment is made on delivery.',
+      mRef: 'Your order reference', mNew: 'Place a new order'
+    }
+  };
+
+  // Textes de l'upsell : 04-experience-cliente/textes.csv. Arabe standard adressé à une femme, registre du site ;
+  // « darija » et « walida » sont les deux bras de test en darija. Relecture native requise avant la mise en ligne.
+  var U = {
+    fr: {
+      titres: {
+        depart: 'Un 2e kit pour maman ou ma sœur', darija: 'Un 2e kit pour maman ou ma sœur', ouvert: 'Un 2e kit, pour vous ou pour offrir', maman: 'Un 2e kit pour votre maman',
+        soeur: 'Un 2e kit pour votre sœur', walida: 'Un 2e kit pour ma mère', prenom: '{{prenom}}, un 2e kit pour votre maman',
+        prix_par_kit: '2 kits, {{prix_par_kit}} le kit', premiere_personne: 'J\'ajoute un 2e kit pour {{prix}}',
+        un_chacune: 'Un kit pour vous, un kit pour maman', garder_offrir: 'Un 2e kit à garder ou à offrir'
+      },
+      prix: '+{{prix}}', prix_reference: 'au lieu de {{prix_reference}}', assurance: 'Même colis, même livraison.',
+      titre_coche: '2e kit ajouté · vous économisez {{economie}}', detail_coche: '{{nb_kits}} kits · {{total}} + livraison',
+      b_legende: 'Nombre de kits', b_un: '1 kit', b_un_detail: 'Ma commande', b_duo: '2 kits', b_duo_detail: '{{prix_par_kit}} le kit',
+      ligne: 'J\'ajoute un 2e kit', ligne_coche: '2e kit ajouté · {{total}} + livraison',
+      annonce_ajout: '2e kit ajouté.', annonce_retrait: '2e kit retiré.', annonce_prix: 'Prix du 2e kit mis à jour.',
+      merci: '{{nb_kits}} kits · {{total}} + livraison', recap_duo: 'dont 2e kit {{prix}}'
+    },
+    ar: {
+      titres: {
+        depart: 'كيت ثانٍ لوالدتكِ أو لأختكِ', darija: 'زيدي كيت تاني لماماك ولا ختك', ouvert: 'كيت ثانٍ، لكِ أو لتهديه', maman: 'كيت ثانٍ لوالدتكِ',
+        soeur: 'كيت ثانٍ لأختكِ', walida: 'زيدي كيت تاني للواليدة', prenom: '{{prenom}}، كيت ثانٍ لوالدتكِ',
+        prix_par_kit: 'كيتان، {{prix_par_kit}} للكيت الواحد', premiere_personne: 'أضيف كيتًا ثانيًا بـ {{prix}}',
+        un_chacune: 'كيت لكِ وكيت لوالدتكِ', garder_offrir: 'كيت ثانٍ تحتفظين به أو تهدينه'
+      },
+      prix: '+{{prix}}', prix_reference: 'بدل {{prix_reference}}', assurance: 'في نفس الطلب، بنفس التوصيل.',
+      titre_coche: 'أُضيف الكيت الثاني · وفّرتِ {{economie}}', detail_coche: 'كيتان · {{total}} + التوصيل',
+      b_legende: 'عدد الكيتات', b_un: 'كيت واحد', b_un_detail: 'طلبي', b_duo: 'كيتان', b_duo_detail: '{{prix_par_kit}} للكيت الواحد',
+      ligne: 'أضيف كيتًا ثانيًا', ligne_coche: 'أُضيف الكيت الثاني · {{total}} + التوصيل',
+      annonce_ajout: 'أُضيف الكيت الثاني.', annonce_retrait: 'أُزيل الكيت الثاني.', annonce_prix: 'تم تحديث سعر الكيت الثاني.',
+      merci: 'كيتان · {{total}} + التوصيل', recap_duo: 'منها الكيت الثاني {{prix}}'
+    },
+    en: {
+      titres: {
+        depart: 'A 2nd kit for my mum or my sister', ouvert: 'A 2nd kit, for you or to give', maman: 'A 2nd kit for your mum',
+        soeur: 'A 2nd kit for your sister', walida: 'A 2nd kit for my mother', prenom: '{{prenom}}, a 2nd kit for your mum',
+        prix_par_kit: '2 kits, {{prix_par_kit}} per kit', premiere_personne: 'I add a 2nd kit for {{prix}}',
+        un_chacune: 'One kit for you, one for your mum', garder_offrir: 'A 2nd kit to keep or to give'
+      },
+      prix: '+{{prix}}', prix_reference: 'instead of {{prix_reference}}', assurance: 'Same parcel, same delivery.',
+      titre_coche: '2nd kit added · you save {{economie}}', detail_coche: '{{nb_kits}} kits · {{total}} + delivery',
+      b_legende: 'Number of kits', b_un: '1 kit', b_un_detail: 'My order', b_duo: '2 kits', b_duo_detail: '{{prix_par_kit}} per kit',
+      ligne: 'I add a 2nd kit', ligne_coche: '2nd kit added · {{total}} + delivery',
+      annonce_ajout: '2nd kit added.', annonce_retrait: '2nd kit removed.', annonce_prix: '2nd kit price updated.',
+      merci: '{{nb_kits}} kits · {{total}} + delivery', recap_duo: 'incl. 2nd kit {{prix}}'
+    }
+  };
+  var TITRES_LIBELLES = {
+    depart: 'Départ : maman ou sœur', darija: 'Bras de test : darija du brief (arabe seulement)', ouvert: 'Pour vous ou pour offrir', maman: 'Maman seule', soeur: 'Sœur seule',
+    walida: 'Ma mère / الواليدة (darija)', prenom: 'Avec le prénom', prix_par_kit: 'Prix par kit', premiere_personne: 'Première personne',
+    un_chacune: 'Un kit chacune', garder_offrir: 'À garder ou à offrir'
+  };
+
+  var REGLES = [
+    ['R1', 'Aucun champ, aucune étape de plus. Sans coche, la commande part comme avant.', function () { return true; }],
+    ['R2', 'Case décochée par défaut. Décocher est aussi simple que cocher, sans message.', function () { return true; }],
+    ['R3', 'Ni compte à rebours, ni faux stock, ni preuve sociale.', function () { return true; }],
+    ['R7', 'La carte n\'emploie ni grenat ni couleur vive ; le total existant garde son comportement.', function () { return true; }],
+    ['A4', 'La carte apparaît dès que la ville est choisie, sans attendre l\'adresse.', function (s) { return s.ouvert && !s.adresseValide; }],
+    ['A2', 'Juste au-dessus du bouton, dans la zone du pouce.', function (s) { return s.ouvert; }],
+    ['A3', 'Hauteur repliée : 76 px au plus (88 avec la vignette).', function (s) { return s.ouvert && s.hauteur > 0 && s.hauteur <= s.plafond; }],
+    ['A5', 'Aucune étape ajoutée à la progression.', function () { return true; }],
+    ['B1', 'Le supplément est écrit, pas le total : « +59 » avec un code promo, « +99 » sans.', function (s) { return s.ouvert && !s.sel; }],
+    ['B2', 'Prix de référence à côté, plus petit, barré, et lisible (encre à 70 %).', function (s) { return s.ouvert; }],
+    ['B4', 'À la coche, le total change partout où il est affiché à ce moment-là, sans animation.', function (s) { return s.sel; }],
+    ['B5', 'Cochée, la carte dit l\'économie comme un gain à part.', function (s) { return s.sel && (s.tpl === 'carte_case' || s.tpl === 'carte_photo'); }],
+    ['B9', 'Ce qui ne change pas est redit : même colis, même livraison.', function (s) { return s.ouvert && !s.sel && (s.tpl === 'carte_case' || s.tpl === 'carte_photo'); }],
+    ['C1', 'Une raison d\'en prendre deux : offrir à une proche.', function (s) { return s.ouvert && (s.tpl === 'carte_case' || s.tpl === 'carte_photo') && !s.sel; }],
+    ['C6', 'Voix de la maison : ni exclamation, ni emoji, ni majuscule d\'emphase.', function () { return true; }],
+    ['C8', 'Une seule offre, un seul encadré.', function () { return true; }],
+    ['D1', 'Un seul trait distinctif : fond teinté sans bordure, ou trait fin sur ivoire.', function (s) { return s.ouvert && s.tpl !== 'ligne_discrete'; }],
+    ['D3', 'Toute la carte se touche ; case visible de 24 px ; 56 px de haut au moins.', function (s) { return s.ouvert && s.hauteur >= 56; }],
+    ['D4', 'Contrastes calculés : accent or poudré replié en encre pour la case et le texte.', function (s) { return s.ouvert && s.accent === 'or_poudre'; }],
+    ['D5', 'L\'état coché se lit sans la couleur : coche, texte, total.', function (s) { return s.sel; }],
+    ['D6', 'Animations de 200 à 400 ms sur la carte seulement, aucune boucle ; le total ne s\'anime pas ; mouvement réduit respecté.', function (s) { return s.sel || s.calme; }],
+    ['D7', 'Arabe : case à droite, montants isolés de gauche à droite, chiffres latins.', function (s) { return s.lang === 'ar' && s.ouvert; }],
+    ['D8', 'Vraie case à cocher ; le nouveau total est annoncé une seule fois.', function (s) { return s.annonce !== ''; }],
+    ['E4', 'Le remerciement ajoute une seule ligne, seulement s\'il y a un 2e kit.', function (s) { return s.etape === 'merci' && s.sel; }]
+  ];
+
+  // ─────────── État ───────────
+  var S = {
+    tpl: 'carte_case', lang: 'fr', width: 360, scen: 'code', fond: 'sable', accent: 'sauge_profond', titre: 'depart',
+    ville: '', adresse: '', sel: false, etape: 'adresse', calme: false, reperes: false, annonce: '', vue: false, log: []
+  };
+  var HAUTEURS = { 360: 640, 390: 760, 768: 880, 1080: 760 };
+  var minuteAnnonce = 0, minuteVue = 0, minuteEnvoi = 0, minutePatch = 0;
+
+  function $(id) { return document.getElementById(id); }
+  function ville() { for (var i = 0; i < VILLES.length; i++) { if (VILLES[i].id === S.ville) return VILLES[i]; } return null; }
+  function nomVille(v) { return S.lang === 'ar' ? v.ar : (S.lang === 'en' && v.en ? v.en : v.fr); }
+  function estLg() { return S.width >= 1024; }
+  function estSm() { return S.width >= 640; }
+  function adresseValide() { return S.adresse.trim().length >= 5; }
+
+  // Un seul endroit formate un montant (rôle de UpsellPrice) : jamais d'arrondi.
+  function nombre(n) {
+    if (Math.round(n) === n) return String(n);
+    var t = n.toFixed(2);
+    return S.lang === 'en' ? t : t.replace('.', ',');
+  }
+  function montant(n, signe) {
+    return '<bdi dir="ltr" class="num">' + (signe || '') + nombre(n) + ' <span class="cur">' + F[S.lang].cur + '</span></bdi>';
+  }
+  function montantTexte(n) { return nombre(n) + ' ' + F[S.lang].cur; }
+
+  function calcul() {
+    var v = ville();
+    var kit = S.scen === 'code' ? KIT.code : KIT.sans;
+    var refUpsell = kit;                                  // prix net du kit qu'elle paie : compareAtSource = main_net (AR19)
+    var frais = v ? v.frais : null;
+    var offre = prixOffre();
+    var biens = kit + (S.sel ? offre : 0);
+    var total = biens + (frais || 0);
+    var ref = null;
+    if (S.scen === 'code') ref = KIT.avantCode + (S.sel ? refUpsell : 0) + (frais || 0);
+    else if (S.sel) ref = kit + refUpsell + (frais || 0);
+    return {
+      kit: kit, frais: frais, biens: biens, total: total, ref: ref, qte: S.sel ? 2 : 1,
+      vars: {
+        prix: offre, prix_reference: refUpsell, economie: refUpsell - offre,
+        total: kit + offre, prix_par_kit: (kit + offre) / 2, nb_kits: 2
+      }
+    };
+  }
+
+  // Remplace les {{variables}} : montants par montant(), le reste par du texte isolé.
+  function remplir(texte, c) {
+    return texte.replace(/\{\{(\w+)\}\}/g, function (_, nom) {
+      if (nom === 'prenom') return '<bdi>' + F[S.lang].prenom + '</bdi>';
+      if (nom === 'ville') { var v = ville(); return '<bdi>' + (v ? nomVille(v) : '') + '</bdi>'; }
+      if (nom === 'nb_kits') return String(c.vars.nb_kits);
+      if (Object.prototype.hasOwnProperty.call(c.vars, nom)) return montant(c.vars[nom]);
+      return '';
+    });
+  }
+  function remplirTexte(texte, c) {
+    return texte.replace(/\{\{(\w+)\}\}/g, function (_, nom) {
+      if (nom === 'prenom') return F[S.lang].prenom;
+      if (nom === 'nb_kits') return String(c.vars.nb_kits);
+      if (Object.prototype.hasOwnProperty.call(c.vars, nom)) return montantTexte(c.vars[nom]);
+      return '';
+    });
+  }
+
+  // ─────────── Gabarits ───────────
+  var COCHE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>';
+  var VIGNETTE = '<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">' +
+    '<rect width="56" height="56" fill="#E8EDE3"/><ellipse cx="28" cy="47" rx="21" ry="3.5" fill="#C7CCC2"/>' +
+    '<rect x="9" y="20" width="18" height="26" rx="3.5" fill="#A8B89E"/><rect x="12.5" y="13" width="11" height="8" rx="2" fill="#4A5D4A"/><rect x="12" y="28" width="12" height="9" rx="1.5" fill="#F7F4EE"/>' +
+    '<rect x="29" y="23" width="18" height="23" rx="3.5" fill="#E8D5D0"/><rect x="32.5" y="16" width="11" height="8" rx="2" fill="#B8956B"/><rect x="32" y="30" width="12" height="8" rx="1.5" fill="#F7F4EE"/></svg>';
+
+  function prixHtml(c, u) {
+    var prefixe = u.prix_reference.replace(/\{\{\w+\}\}/g, '').replace(/\s+$/, '');
+    return {
+      // Bloc « prix » = « +{{prix}} » : le signe entre dans le <bdi>, pour rester devant le nombre en arabe (D7).
+      offre: '<span class="up">' + (u.prix.charAt(0) === '+' ? montant(c.vars.prix, '+') : remplir(u.prix, c)) + '</span>',
+      ref: '<s class="ref"><span class="sr">' + prefixe + ' </span>' + montant(c.vars.prix_reference) + '</s>'
+    };
+  }
+  function titreCoche(c, u) {
+    // L'économie est mise en avant dans le titre coché (B5).
+    return u.titre_coche.replace(/\{\{economie\}\}/, '<span class="eco">' + montant(c.vars.economie) + '</span>');
+  }
+  function attrs() { return ' data-fond="' + S.fond + '" data-accent="' + S.accent + '" data-bordure="' + (S.fond === 'ivoire' ? 'fine' : 'aucune') + '"'; }
+
+  function gabarit(c) {
+    var u = U[S.lang], p = prixHtml(c, u), coche = S.sel ? ' checked' : '';
+    var titre = remplir(u.titres[S.titre] || u.titres.depart, c);
+    if (S.tpl === 'carte_case') {
+      return '<label class="ups case" for="ups-in"' + attrs() + '>' +
+        '<input type="checkbox" id="ups-in" aria-describedby="ups-sub"' + coche + '><span class="box" aria-hidden="true">' + COCHE + '</span>' +
+        '<span class="ut swap"><span class="a">' + titre + '</span><span class="b">' + titreCoche(c, u) + '</span></span>' +
+        '<span class="prix">' + p.offre + p.ref + '</span>' +
+        '<span class="us swap" id="ups-sub"><span class="a">' + u.assurance + '</span><span class="b">' + remplir(u.detail_coche, c) + '</span></span>' +
+        '</label>';
+    }
+    if (S.tpl === 'carte_photo') {
+      return '<label class="ups photo" for="ups-in"' + attrs() + '>' +
+        '<input type="checkbox" id="ups-in" aria-describedby="ups-sub"' + coche + '><span class="box" aria-hidden="true">' + COCHE + '</span>' +
+        '<span class="main"><span class="ut swap"><span class="a">' + titre + '</span><span class="b">' + titreCoche(c, u) + '</span></span>' +
+        '<span class="prix">' + p.offre + p.ref + '</span></span>' +
+        '<span class="vignette">' + VIGNETTE + '</span>' +
+        '<span class="us swap" id="ups-sub"><span class="a">' + u.assurance + '</span><span class="b">' + remplir(u.detail_coche, c) + '</span></span>' +
+        '</label>';
+    }
+    if (S.tpl === 'bascule_duo') {
+      var a = ' data-fond="' + S.fond + '" data-accent="' + S.accent + '"';
+      return '<fieldset class="duo"><legend class="sr">' + u.b_legende + '</legend>' +
+        '<label class="pill"' + a + '><input type="radio" name="ups-duo" value="1"' + (S.sel ? '' : ' checked') + '><span class="box rond" aria-hidden="true"></span>' +
+        '<span class="pt">' + u.b_un + '</span><span class="pl">' + u.b_un_detail + '</span></label>' +
+        '<label class="pill"' + a + '><input type="radio" name="ups-duo" value="2"' + (S.sel ? ' checked' : '') + '><span class="box rond" aria-hidden="true"></span>' +
+        '<span class="pt">' + u.b_duo + '</span><span class="pl">' + p.offre + p.ref + '</span><span class="pd">' + remplir(u.b_duo_detail, c) + '</span></label>' +
+        '</fieldset>';
+    }
+    return '<label class="ups ligne" for="ups-in" data-fond="ivoire" data-accent="' + S.accent + '" data-bordure="aucune">' +
+      '<input type="checkbox" id="ups-in"' + coche + '><span class="box" aria-hidden="true">' + COCHE + '</span>' +
+      '<span class="lt swap"><span class="a">' + u.ligne + ' · ' + p.offre + p.ref + '</span><span class="b">' + remplir(u.ligne_coche, c) + '</span></span>' +
+      '</label>';
+  }
+
+  // ─────────── Rendu ───────────
+  function poserMontant(el, html) {
+    if (el.getAttribute('data-v') === html) return;
+    var premier = el.getAttribute('data-v') === null;
+    el.setAttribute('data-v', html);
+    el.innerHTML = html;
+    // AR14 : le total change sans animation, comme aujourd'hui (ActionBarTotal.tsx:21).
+    // Seule la carte s'anime (coche, changement de texte).
+    void premier;
+  }
+
+  function journal(ligne) {
+    S.log.unshift(ligne);
+    if (S.log.length > 6) S.log.length = 6;
+  }
+
+  function rendreCarte() {
+    var c = calcul();
+    $('slot-in').innerHTML = gabarit(c);
+    var racine = $('slot-in');
+    var entrees = racine.querySelectorAll('input');
+    for (var i = 0; i < entrees.length; i++) {
+      entrees[i].addEventListener('change', surChoix);
+      entrees[i].addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    }
+    majEtatCarte();
+  }
+
+  function majEtatCarte() {
+    var slot = $('slot'), ouvert = S.ville !== '' && S.etape !== 'merci';
+    slot.classList.toggle('open', ouvert);
+    slot.classList.toggle('is-on', S.sel);
+    slot.setAttribute('data-upsell-state', !ouvert ? 'hidden' : (S.sel ? 'selected' : 'idle'));
+    var dedans = $('slot-in');
+    if (ouvert) { dedans.removeAttribute('inert'); dedans.removeAttribute('aria-hidden'); }
+    else { dedans.setAttribute('inert', ''); dedans.setAttribute('aria-hidden', 'true'); }
+    var fige = S.etape === 'envoi';
+    var carte = dedans.firstElementChild;
+    if (carte) carte.classList.toggle('fige', fige);
+    var entrees = dedans.querySelectorAll('input');
+    for (var i = 0; i < entrees.length; i++) entrees[i].disabled = fige;
+    // Textes masqués de l'état inactif : hors de l'arbre d'accessibilité.
+    var as = dedans.querySelectorAll('.swap > .a'), bs = dedans.querySelectorAll('.swap > .b');
+    for (i = 0; i < as.length; i++) as[i].setAttribute('aria-hidden', S.sel ? 'true' : 'false');
+    for (i = 0; i < bs.length; i++) bs[i].setAttribute('aria-hidden', S.sel ? 'false' : 'true');
+  }
+
+  function surChoix(e) {
+    var cible = e.target, nouveau;
+    if (cible.type === 'radio') nouveau = cible.value === '2';
+    else nouveau = cible.checked;
+    if (nouveau === S.sel) return;
+    S.sel = nouveau;
+    journal(nouveau ? 'événement upsell_select' : 'événement upsell_unselect');
+    majEtatCarte();
+    majTotaux();
+    // Un seul enregistrement et une seule annonce, 400 ms après le dernier appui.
+    window.clearTimeout(minutePatch);
+    window.clearTimeout(minuteAnnonce);
+    minutePatch = window.setTimeout(function () {
+      journal('PATCH …/lead/[leadId]/upsell : ' + (S.sel ? 'cochée, panier 2 lignes' : 'décochée, panier 1 ligne'));
+      majInspecteur();
+    }, 400);
+    minuteAnnonce = window.setTimeout(function () {
+      var c = calcul(), u = U[S.lang];
+      S.annonce = (S.sel ? u.annonce_ajout : u.annonce_retrait) + ' ' + F[S.lang].totLabel + (S.lang === 'fr' ? ' : ' : ': ') + montantTexte(c.total) + '.';
+      $('ups-live').textContent = S.annonce;
+      majInspecteur();
+      majRegles();
+    }, 400);
+    majInspecteur();
+    majRegles();
+  }
+
+  function majTextes() {
+    var f = F[S.lang], ecran = $('screen');
+    ecran.setAttribute('dir', S.lang === 'ar' ? 'rtl' : 'ltr');
+    ecran.setAttribute('lang', S.lang === 'ar' ? 'ar-MA' : S.lang);
+    $('t-eyebrow').textContent = f.eyebrow;
+    $('t-back').textContent = f.back;
+    $('t-ack').innerHTML = f.ack + '<bdi dir="ltr">06 00 00 00 00</bdi>';
+    $('t-title').textContent = f.title;
+    $('t-subtitle').textContent = f.subtitle;
+    $('t-citylabel').textContent = f.cityLabel;
+    $('t-addrlabel').textContent = f.addrLabel;
+    $('f-addr').setAttribute('placeholder', f.addrPh);
+    $('t-totlabel').textContent = f.totLabel;
+    $('t-reass').textContent = f.reass;
+    $('t-inl').textContent = f.ctaOk;
+    $('t-note').textContent = f.note;
+    $('m-title').textContent = f.mTitle;
+    $('m-sub').textContent = f.mSub;
+    $('m-reflabel').textContent = f.mRef;
+    $('m-new').textContent = f.mNew;
+    $('recap').setAttribute('aria-label', f.eyebrow);
+    var sel = $('f-city'), html = '<option value="">' + f.cityVide + '</option>';
+    for (var i = 0; i < VILLES.length; i++) {
+      html += '<option value="' + VILLES[i].id + '"' + (VILLES[i].id === S.ville ? ' selected' : '') + '>' + nomVille(VILLES[i]) + '</option>';
+    }
+    sel.innerHTML = html;
+  }
+
+  function majTotaux() {
+    var c = calcul(), f = F[S.lang], u = U[S.lang], v = ville();
+    // 1. Récapitulatif
+    $('r-head').textContent = c.qte + f.pack;
+    var sous = v ? f.shipDont + montant(c.frais) : f.shipAttente;
+    if (S.sel) sous += ' · ' + remplir(u.recap_duo, c);
+    $('r-sub').innerHTML = sous;
+    poserMontant($('r-total'), montant(c.total));
+    $('r-ref').innerHTML = c.ref !== null ? '<span class="sr">' + f.insteadOf + ' </span>' + montant(c.ref) : '';
+    // Livraison
+    $('ship').hidden = !v;
+    if (v) { $('t-ship').textContent = f.delais[v.delai]; $('v-ship').innerHTML = montant(c.frais); }
+    // 2. Barre d'action
+    $('tot').hidden = !v;
+    poserMontant($('v-total'), nombre(c.total) + ' <span class="cur">' + f.cur + '</span>');
+    $('v-ref').innerHTML = c.ref !== null ? '<span class="sr">' + f.insteadOf + ' </span>' + nombre(c.ref) + ' ' + f.cur : '';
+    $('t-promo').innerHTML = S.scen === 'code' ? f.promo + montant(100) : '';
+    // 3. Bouton du formulaire
+    poserMontant($('v-inl'), montant(c.total) + f.inlSub);
+    // Remerciement
+    $('m-contenu').hidden = !S.sel;
+    $('m-contenu').innerHTML = S.sel ? remplir(u.merci, c) : '';
+    majPhase();
+  }
+
+  function majPhase() {
+    var f = F[S.lang], v = ville(), envoi = S.etape === 'envoi';
+    var inl = !!v && adresseValide() && !estLg();
+    $('rev-addr').classList.toggle('open', !!v);
+    $('steptitle').classList.toggle('sr', !!v);   // reste lu par les lecteurs d'écran
+    if (v) $('rev-addr').firstElementChild.removeAttribute('inert'); else $('rev-addr').firstElementChild.setAttribute('inert', '');
+    $('inlwrap').hidden = !inl;
+    $('t-note').hidden = !v;
+    $('t-bar').textContent = envoi ? f.ctaEnvoi : (v ? f.ctaOk : f.ctaVille);
+    $('t-inl').textContent = envoi ? f.ctaEnvoi : f.ctaOk;
+    $('cta-bar').disabled = envoi;
+    $('cta-inl').disabled = envoi;
+    $('t-progress').textContent = v && adresseValide() ? f.progressFin : f.progress;
+    $('bar-progress').style.width = (envoi ? 100 : (!v ? 66 : (adresseValide() ? 95 : 80))) + '%';
+    majBarre();
+  }
+
+  // Jamais deux boutons identiques : la barre s'efface quand le bouton du formulaire est à l'écran.
+  function majBarre() {
+    var barre = $('actionbar'), efface = false;
+    if (!estLg() && !$('inlwrap').hidden && S.etape !== 'merci') {
+      var b = $('cta-inl').getBoundingClientRect(), z = $('scroll').getBoundingClientRect();
+      var visible = Math.min(b.bottom, z.bottom) - Math.max(b.top, z.top);
+      efface = b.height > 0 && visible / b.height >= 0.6;
+    }
+    barre.classList.toggle('efface', efface);
+  }
+
+  function placerBarre() {
+    var barre = $('actionbar');
+    if (estLg()) { if (barre.parentNode !== $('formcard')) $('formcard').appendChild(barre); }
+    else if (barre.parentNode !== $('scroll')) $('scroll').appendChild(barre);
+  }
+
+  function majCadre() {
+    var ecran = $('screen'), appareil = $('device'), h = HAUTEURS[S.width];
+    ecran.style.width = S.width + 'px';
+    ecran.style.height = h + 'px';
+    ecran.classList.toggle('sm', estSm());
+    ecran.classList.toggle('lg', estLg());
+    ecran.classList.toggle('merci', S.etape === 'merci');
+    ecran.classList.toggle('calme', S.calme);
+    ecran.classList.toggle('reperes', S.reperes);
+    appareil.setAttribute('data-kind', S.width >= 1024 ? 'bureau' : (S.width >= 640 ? 'tablette' : 'telephone'));
+    placerBarre();
+    var large = appareil.offsetWidth, haut = appareil.offsetHeight;
+    var dispo = $('fit').parentNode.clientWidth || large;
+    var echelle = Math.min(1, dispo / large);
+    appareil.style.transform = 'scale(' + echelle + ')';
+    $('fit').style.width = Math.round(large * echelle) + 'px';
+    $('fit').style.height = Math.round(haut * echelle) + 'px';
+    var carteForm = $('formcard'), style = window.getComputedStyle(carteForm);
+    var utile = carteForm.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    $('caption').textContent = 'Écran simulé : ' + S.width + ' × ' + h + ' px' + (echelle < 1 ? ', affiché à ' + Math.round(echelle * 100) + ' %' : '') +
+      ' · largeur utile du formulaire : ' + Math.round(utile) + ' px (mode page).';
+  }
+
+  function hauteurCarte() {
+    var carte = $('slot-in').firstElementChild;
+    if (!carte || !$('slot').classList.contains('open')) return 0;
+    var t = $('device').style.transform.match(/scale\(([\d.]+)\)/);
+    var echelle = t ? parseFloat(t[1]) : 1;
+    return Math.round(carte.getBoundingClientRect().height / (echelle || 1));
+  }
+
+  function majInspecteur() {
+    var c = calcul(), v = ville(), lignes = [];
+    var surMerci = S.etape === 'merci';
+    var barreVisible = !!v && !surMerci && !$('actionbar').classList.contains('efface');
+    var inlVisible = !$('inlwrap').hidden && !surMerci;
+    function rang(n, nom, present, pourquoi) {
+      return '<tr><td>' + n + '. ' + nom + '</td><td' + (present ? '' : ' class="abs"') + '>' + (present ? montantTexte(c.total) : pourquoi) + '</td></tr>';
+    }
+    lignes.push(rang(1, 'Récapitulatif', estSm() || surMerci, 'masqué sous 640 px'));
+    lignes.push(rang(2, 'Barre d\'action', barreVisible, !v ? 'sans ville, pas de total' : (surMerci ? '—' : 'effacée : bouton du formulaire à l\'écran')));
+    lignes.push(rang(3, 'Bouton du formulaire', inlVisible, estLg() ? 'absent sur bureau' : 'après l\'adresse'));
+    lignes.push('<tr><td>4. Annonce</td><td' + (S.annonce ? '' : ' class="abs"') + '>' + (S.annonce ? 'faite une fois' : 'à la coche') + '</td></tr>');
+    $('i-tot').innerHTML = lignes.join('');
+    $('i-live').textContent = S.annonce || '—';
+    var html = '';
+    for (var i = 0; i < S.log.length; i++) html += '<li>' + S.log[i] + '</li>';
+    $('i-log').innerHTML = html || '<li>rien pour l\'instant</li>';
+  }
+
+  function majRegles() {
+    var h = hauteurCarte();
+    var etat = {
+      ouvert: S.ville !== '' && S.etape !== 'merci', adresseValide: adresseValide(), sel: S.sel, tpl: S.tpl, lang: S.lang, accent: S.accent,
+      calme: S.calme, annonce: S.annonce, etape: S.etape, hauteur: h, plafond: S.tpl === 'carte_photo' ? 88 : 76
+    };
+    var html = '', n = 0;
+    for (var i = 0; i < REGLES.length; i++) {
+      var on = !!REGLES[i][2](etat), texte = REGLES[i][1];
+      if (REGLES[i][0] === 'A3' && h > 0) texte += ' Mesuré ici : ' + h + ' px.';
+      if (on) n++;
+      html += '<li' + (on ? ' class="on"' : '') + '><i></i><b>' + REGLES[i][0] + '</b><span>' + texte + '</span></li>';
+    }
+    $('rules').innerHTML = html;
+    $('rules-count').textContent = n + ' règles sur ' + REGLES.length + ' illustrées à l\'instant.';
+    var alerte = $('rules-warn'), messages = [];
+    if (S.scen === 'sans') messages.push('AR28 — Sans code promo, le 2e kit est à 99 : 199 + 99 = 298, sous le seuil de 300. Prix de référence 199, économie 100. Changer de scénario simule un code saisi ou retiré : la case reste cochée, le prix et le total changent, l\'annonce est faite.');
+    if (h > etat.plafond) messages.push('A3 — Cette combinaison dépasse le plafond à cette largeur (' + h + ' px pour ' + etat.plafond + '). L\'éditeur avertirait.');
+    if (S.tpl === 'bascule_duo') messages.push('bascule_duo — Le prix par kit est exact (158 ÷ 2 = 79) : jamais arrondi (149 sans code).');
+    alerte.hidden = messages.length === 0;
+    alerte.innerHTML = messages.join('<br>');
+  }
+
+  function majBoutons() {
+    var groupes = document.querySelectorAll('.seg[data-key]');
+    for (var g = 0; g < groupes.length; g++) {
+      var cle = groupes[g].getAttribute('data-key'), boutons = groupes[g].querySelectorAll('button');
+      for (var b = 0; b < boutons.length; b++) boutons[b].setAttribute('aria-pressed', String(S[cle]) === boutons[b].getAttribute('data-val') ? 'true' : 'false');
+    }
+    var liste = $('c-titre'), html = '';
+    for (var k in TITRES_LIBELLES) {
+      if (Object.prototype.hasOwnProperty.call(TITRES_LIBELLES, k)) html += '<option value="' + k + '"' + (k === S.titre ? ' selected' : '') + '>' + TITRES_LIBELLES[k] + '</option>';
+    }
+    liste.innerHTML = html;
+    liste.disabled = S.tpl === 'bascule_duo' || S.tpl === 'ligne_discrete';
+  }
+
+  function programmerVue() {
+    window.clearTimeout(minuteVue);
+    if (S.vue || S.ville === '' || S.etape !== 'adresse') return;
+    minuteVue = window.setTimeout(function () {
+      var carte = $('slot-in').firstElementChild;
+      if (!carte || S.vue) return;
+      var r = carte.getBoundingClientRect(), z = $('scroll').getBoundingClientRect();
+      var bas = z.bottom, barre = $('actionbar');
+      if (!estLg() && !barre.classList.contains('efface')) bas -= barre.getBoundingClientRect().height;
+      var visible = Math.min(r.bottom, bas) - Math.max(r.top, z.top);
+      if (r.height > 0 && visible / r.height >= 0.5) {
+        S.vue = true;
+        journal('événement upsell_view (visible 1 s)');
+        journal('PATCH …/lead/[leadId]/upsell : exposée');
+        majInspecteur();
+      } else programmerVue();
+    }, 1000);
+  }
+
+  function toutRendre() {
+    majBoutons();
+    majTextes();
+    majCadre();
+    rendreCarte();
+    majTotaux();
+    majCadre();
+    majInspecteur();
+    window.setTimeout(function () { majBarre(); majInspecteur(); majRegles(); }, S.calme ? 0 : 300);
+    majRegles();
+    programmerVue();
+  }
+
+  function confirmer(e) {
+    e.preventDefault();
+    if (S.etape !== 'adresse') return;
+    if (!ville()) { $('f-city').focus(); return; }
+    S.etape = 'envoi';
+    majEtatCarte(); majPhase();
+    journal('POST /api/checkout/order : ' + (S.sel ? '2 lignes (dont kind:\'upsell\' + priceQuote)' : '1 ligne') + ', expectedTotalCents ' + (calcul().biens * 100));
+    majInspecteur();
+    window.clearTimeout(minuteEnvoi);
+    minuteEnvoi = window.setTimeout(function () {
+      S.etape = 'merci';
+      journal('événement purchase : upsell_selected ' + (S.sel ? 'true, upsell_value ' + prixOffre() : 'false'));
+      toutRendre();
+      $('scroll').scrollTop = 0;
+      $('m-title').setAttribute('tabindex', '-1');
+      $('m-title').focus();
+    }, S.calme ? 0 : 700);
+  }
+
+  function recommencer() {
+    window.clearTimeout(minuteAnnonce); window.clearTimeout(minutePatch); window.clearTimeout(minuteEnvoi); window.clearTimeout(minuteVue);
+    S.ville = ''; S.adresse = ''; S.sel = false; S.etape = 'adresse'; S.annonce = ''; S.vue = false; S.log = [];
+    $('f-addr').value = ''; $('ups-live').textContent = '';
+    var anciens = document.querySelectorAll('[data-v]');
+    for (var i = 0; i < anciens.length; i++) anciens[i].removeAttribute('data-v');
+    toutRendre();
+    $('scroll').scrollTop = 0;
+  }
+
+  // ─────────── Branchements ───────────
+  document.addEventListener('click', function (e) {
+    var bouton = e.target.closest ? e.target.closest('.seg[data-key] button') : null;
+    if (!bouton) return;
+    var cle = bouton.parentNode.getAttribute('data-key'), val = bouton.getAttribute('data-val');
+    S[cle] = cle === 'width' ? parseInt(val, 10) : val;
+    if (cle === 'lang' || cle === 'scen') { S.annonce = ''; $('ups-live').textContent = ''; }
+    toutRendre();
+    // AR28 : code promo saisi ou retiré. La case garde son état ; si elle est cochée, le nouveau prix est annoncé.
+    if (cle === 'scen' && S.sel && S.etape !== 'merci') {
+      var cc = calcul();
+      S.annonce = U[S.lang].annonce_prix + ' ' + F[S.lang].totLabel + (S.lang === 'fr' ? ' : ' : ': ') + montantTexte(cc.total) + '.';
+      $('ups-live').textContent = S.annonce;
+      journal('code promo ' + (S.scen === 'code' ? 'validé' : 'retiré') + ' : PATCH …/upsell (état courant, couponCode) ; 2e kit à ' + prixOffre());
+      majInspecteur();
+    }
+  });
+  $('c-titre').addEventListener('change', function (e) { S.titre = e.target.value; toutRendre(); });
+  $('c-rep').addEventListener('change', function (e) { S.reperes = e.target.checked; majCadre(); });
+  $('c-calme').addEventListener('change', function (e) { S.calme = e.target.checked; majCadre(); majRegles(); });
+  $('c-raz').addEventListener('click', recommencer);
+  $('m-new').addEventListener('click', recommencer);
+  $('t-back').addEventListener('click', function () { journal('retour à l\'étape 1 (hors maquette)'); majInspecteur(); });
+  $('t-note').addEventListener('click', function () { journal('note pour le livreur (hors maquette)'); majInspecteur(); });
+  $('f-city').addEventListener('change', function (e) {
+    var avant = S.ville;
+    S.ville = e.target.value;
+    if (!avant && S.ville) journal('carte affichée : le bras a été tiré par le serveur à l\'entrée de l\'étape 2 (PATCH …/upsell, action assign)');
+    majEtatCarte(); majTotaux(); majInspecteur();
+    window.setTimeout(function () { majBarre(); majInspecteur(); majRegles(); }, S.calme ? 0 : 300);
+    majRegles();
+    programmerVue();
+  });
+  $('f-addr').addEventListener('input', function (e) {
+    S.adresse = e.target.value;
+    majPhase(); majInspecteur(); majRegles();
+  });
+  $('form').addEventListener('submit', confirmer);
+  $('scroll').addEventListener('scroll', function () { majBarre(); majInspecteur(); });
+  window.addEventListener('resize', function () { majCadre(); majBarre(); });
+
+  toutRendre();
+})();
+</script>
+</body>
+</html>

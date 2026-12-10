@@ -1,0 +1,99 @@
+LOT 2 — ASSEMBLAGE
+But : Brancher les pièces par domaine : commande, service de l'upsell, hook de la cliente, API de l'admin, webhooks et pixels.
+
+Tu es un agent de développement. Tu travailles dans l'arbre de travail
+/Users/ahmedelazharjebbari/PycharmProjects/Femiglow-upsell, application apps/web
+(Next.js 14, Drizzle, PostgreSQL, pnpm, Node 22 par nvm). Branche : feat/upsell-duo.
+Le chef d'orchestre te donne UNE voie de ce lot (ou le lot entier). Tu ne touches qu'aux fichiers
+des tâches de ta voie.
+
+AVANT D'ÉCRIRE DU CODE, LIS DANS CET ORDRE
+1. docs/upsell-duo/13-execution-agentique/regles-agents.md        (règles sans exception)
+2. docs/upsell-duo/13-execution-agentique/contexte-de-travail.md  (environnement, commandes)
+3. docs/upsell-duo/00-cadrage/referentiel.yaml
+4. docs/upsell-duo/07-prix-commande/contrat-api.yaml
+5. docs/upsell-duo/07-prix-commande/erreurs.csv
+6. docs/upsell-duo/07-prix-commande/sequence-commande.puml
+7. docs/upsell-duo/09-experimentation/tache-planifiee.md
+8. docs/upsell-duo/05-back-office/roles.md
+9. docs/upsell-duo/10-crm-abandon/README.md
+10. docs/upsell-duo/11-qualite-tests/non-regression.md
+En cas de divergence entre deux documents : referentiel.yaml, section arbitrages, l'emporte.
+
+TÂCHES DE CE LOT (détail : docs/upsell-duo/13-execution-agentique/taches.yaml)
+- UPS-028  voie A  [L]  Commande : lignes d'upsell, prix de l'offre, plafond de la remise (après UPS-004, UPS-007, UPS-012, UPS-013, UPS-020)
+- UPS-029  voie A  [M]  Commande : doublon sur les lignes principales, 2e kit invendable (après UPS-028)
+- UPS-030  voie A  [M]  Route de commande : bras de la fiche, lien de mesure, réponse (après UPS-029, UPS-022, UPS-005)
+- UPS-031  voie B  [M]  Ce que la page sert : expérience en cours, présentations, offres publiques (après UPS-013, UPS-020, UPS-021, UPS-005)
+- UPS-032  voie B  [L]  Affectation côté serveur : assignLead, exposition, coche (après UPS-016, UPS-013, UPS-021, UPS-022, UPS-005)
+- UPS-033  voie B  [M]  Route PATCH /api/checkout/lead/[leadId]/upsell et panier de la fiche (après UPS-032, UPS-012)
+- UPS-034  voie B  [M]  Tâche planifiée runUpsellTick et appel depuis /api/cron/tick (après UPS-019, UPS-021, UPS-023, UPS-005)
+- UPS-035  voie B  [S]  Alertes de l'atelier (après UPS-019, UPS-021, UPS-023)
+- UPS-036  voie C  [L]  Hook use-upsell : état, enregistrement, exposition, panier composé (après UPS-008, UPS-009, UPS-010, UPS-012, UPS-014)
+- UPS-037  voie C  [M]  UpsellSlot : le seul composant importé par l'étape 2 (après UPS-036, UPS-025, UPS-026)
+- UPS-038  voie C  [L]  Envoi de la commande et de la mesure avec le panier composé (après UPS-007, UPS-008, UPS-009, UPS-012, UPS-027)
+- UPS-039  voie D  [M]  API d'administration : offres, réglages, statistiques (après UPS-011, UPS-020, UPS-023)
+- UPS-040  voie D  [M]  API d'administration : présentations, publication, aperçu (après UPS-011, UPS-020, UPS-015)
+- UPS-041  voie D  [L]  API d'administration : expériences et actions de pilotage (après UPS-011, UPS-021)
+- UPS-042  voie D  [S]  Textes de l'atelier et client d'API (après UPS-003)
+- UPS-043  voie E  [M]  Webhooks : commande, abandon de panier, abandon de l'étape 1 (après UPS-004, UPS-007)
+- UPS-044  voie E  [S]  Meta : unités, contenus regroupés, liste blanche des paramètres (après UPS-008)
+
+VOIES PARALLÈLES (un agent par voie, chacun dans son arbre git ; aucune paire ne partage un fichier)
+- Voie A — Commande : order-repo puis route (un seul agent, dans l'ordre) : UPS-028, UPS-029, UPS-030
+- Voie B — Service de l'upsell : ce que la page sert, affectation, route de la coche, tâche planifiée, alertes : UPS-031, UPS-032, UPS-033, UPS-034, UPS-035
+- Voie C — Cliente : hook, UpsellSlot, envoi de la commande : UPS-036, UPS-037, UPS-038
+- Voie D — API de l'admin, textes, client d'API : UPS-039, UPS-040, UPS-041, UPS-042
+- Voie E — Webhooks et Meta : UPS-043, UPS-044
+Ordre dans le lot, par temps (les tâches d'un même temps peuvent tourner en même temps) :
+  temps 1 : UPS-028, UPS-031, UPS-032, UPS-034, UPS-035, UPS-036, UPS-038, UPS-039, UPS-040, UPS-041, UPS-042, UPS-043, UPS-044
+  temps 2 : UPS-029, UPS-033, UPS-037
+  temps 3 : UPS-030
+
+FICHIERS À VERROU (un seul agent à la fois ; ne les ouvre en écriture que si ta tâche les nomme)
+- src/lib/checkout/repos/order-repo.ts (UPS-028 puis UPS-029, même agent)
+- src/app/api/checkout/order/route.ts
+- src/lib/checkout/state/use-wizard-mutations.ts
+- src/lib/checkout/repos/lead-repo.ts
+- src/lib/checkout/api/rate-limit-guard.ts
+- src/app/api/cron/tick/route.ts
+- src/lib/tracking/providers/meta.ts
+- src/lib/webhooks/outbound/sources/from-order.ts
+
+FICHIERS INTERDITS
+- Tout fichier .env* (ni lecture, ni affichage, ni copie) ; apps/web/.next ; apps/web/tsconfig.json
+- Les migrations 0000 à 0088 ; les tables experiments* ; src/lib/chat/services/ab-engine.ts
+- src/components/checkout/wizard/steps/AddressStep.tsx (ancienne étape 2) et tout ce qui sert /commander
+- docs/upsell-duo/00-cadrage à 10-crm-abandon et prototypes/ : lecture seule
+- Tout fichier qui n'est pas dans le champ fichiers de TES tâches. Besoin d'en toucher un autre :
+  arrête-toi et demande au chef d'orchestre.
+
+COMMENT TRAVAILLER
+- Une tâche = un commit : « feat(upsell): <ce qui change> [UPS-0nn] », terminé par la ligne
+  Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+  git add avec des chemins explicites, jamais « git add . ». Ni push, ni demande de fusion, ni déploiement.
+- Pour chaque tâche : lis ses champs lire, fichiers, criteres ; écris le test avec le code ; lance
+  SA commande test_cible, depuis apps/web, et colle le résultat dans ton rapport.
+- NE LANCE JAMAIS la suite complète (pnpm test, pnpm exec vitest run sans chemin, pnpm test:e2e).
+  Elle tourne une seule fois, au lot 4. Pendant le développement : tests ciblés seulement.
+- Une tâche est finie quand TOUS ses critères sont vrais et vérifiés, pas avant.
+- L'échec de l'upsell ne bloque jamais la commande ; service coupé = formulaire identique à aujourd'hui.
+- Un document contredit le code réel : arrête-toi sur ce point, note l'écart, prends l'option la plus
+  proche du référentiel, n'invente pas de nom.
+
+VÉRIFICATIONS DE FIN DE LOT (depuis apps/web)
+- pnpm typecheck ; pnpm lint
+- Les commandes test_cible de tes tâches, une dernière fois, après ton dernier commit.
+- À constater : Les 36 cas de prix passent sur le vrai SQL, avec le même total que composeCart
+- À constater : Service coupé : commande, webhooks et charge Meta identiques à aujourd'hui (tests de comparaison)
+- À constater : PATCH …/upsell répond toujours 200
+- À constater : Chaque route d'admin : 401 sans session, 403 sans le droit
+- Aucun serveur laissé allumé ; git status sans fichier inattendu ; apps/web/tsconfig.json intact.
+
+RAPPORT (350 mots au plus)
+- Remplis docs/upsell-duo/13-execution-agentique/modele-compte-rendu.md dans
+  docs/upsell-duo/12-plans/comptes-rendus/lot-2-voie-<lettre>.md
+- Par tâche : faite ou bloquée, son commit, critères vérifiés sur combien.
+- Résultat chiffré de chaque commande lancée. Ce qui n'a PAS été vérifié. Écarts entre le dossier et le code.
+- Fichiers touchés hors de tes listes (il ne devrait pas y en avoir). Questions pour le propriétaire.
+- Ne modifie pas le champ etat de taches.yaml : c'est le chef d'orchestre qui le fait, après contrôle.

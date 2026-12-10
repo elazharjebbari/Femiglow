@@ -1,0 +1,72 @@
+@startgantt calendrier
+' Calendrier en jours de travail, sans date : J1 est le jour où le lot 0 commence.
+' Durées : estimation de charge avec les voies en parallèle (S = 0,5 j, M = 1 j, L = 2 j),
+' arrondie au jour supérieur, plus un jour de contrôle après chaque lot.
+' Les deux attentes de la fin (7 et 14 jours) sont des jours de calendrier imposés par la mesure.
+printscale daily zoom 1
+title Upsell « 2e kit » — du lot 0 au bilan de livraison (jours de travail, estimation)
+
+-- Développement (agents) --
+[Lot 0 — Contrats] as [L0] lasts 3 days
+[Contrôle du lot 0] as [C0] lasts 1 day
+[C0] starts at [L0]'s end
+[Lot 1 — Briques] as [L1] lasts 4 days
+[L1] starts at [C0]'s end
+[Contrôle du lot 1] as [C1] lasts 1 day
+[C1] starts at [L1]'s end
+[Lot 2 — Assemblage] as [L2] lasts 4 days
+[L2] starts at [C1]'s end
+[Contrôle du lot 2] as [C2] lasts 1 day
+[C2] starts at [L2]'s end
+[Lot 3 — Écrans et branchement] as [L3] lasts 3 days
+[L3] starts at [C2]'s end
+[Contrôle du lot 3, regard du propriétaire] as [C3] lasts 1 day
+[C3] starts at [L3]'s end
+[Lot 4 — Bout en bout, revue] as [L4] lasts 4 days
+[L4] starts at [C3]'s end
+[UPS-059 — Suite complète, une fois] as [PF] lasts 1 day
+[PF] starts at [L4]'s end
+
+-- En marge (propriétaire, sans attendre) --
+[UPS-001 — Questions, trafic, arabe, Trello] as [Q] lasts 5 days
+[Q] starts at [L0]'s start
+
+-- Mise en ligne (propriétaire) --
+[UPS-060 — Accord et fusion] as [FU] lasts 1 day
+[FU] starts at [PF]'s end
+[UPS-061 — Déploiement, service coupé] as [DE] lasts 1 day
+[DE] starts at [FU]'s end
+[UPS-062 — Interne, recette, essai Trello] as [RE] lasts 2 days
+[RE] starts at [DE]'s end
+[UPS-063 — Premier test lancé] as [T0] lasts 1 day
+[T0] starts at [RE]'s end
+[Test en cours : 7 jours pleins au moins] as [T7] lasts 7 days
+[T7] starts at [T0]'s end
+[UPS-064 — Décision] as [D7] lasts 1 day
+[D7] starts at [T7]'s end
+[Livraisons : 14 jours] as [T14] lasts 14 days
+[T14] starts at [D7]'s end
+[UPS-065 — Bilan livraison] as [B14] lasts 1 day
+[B14] starts at [T14]'s end
+
+[L0] is colored in #F5EFE6
+[L1] is colored in #E8EFE4
+[L2] is colored in #E6ECF5
+[L3] is colored in #F5E6EC
+[L4] is colored in #EFEFEF
+[PF] is colored in #FFD9A0
+[Q] is colored in #FFF3C4
+[FU] is colored in #FFF3C4
+[DE] is colored in #FFF3C4
+[RE] is colored in #FFF3C4
+[T0] is colored in #FFF3C4
+[D7] is colored in #FFF3C4
+[B14] is colored in #FFF3C4
+[T7] is colored in #DDDDDD
+[T14] is colored in #DDDDDD
+
+legend
+  Jaune : propriétaire. Gris : attente imposée par la mesure.
+  Si le test n'a pas 400 fiches mûres par bras à 7 jours, il se prolonge (42 jours au plus).
+end legend
+@endgantt

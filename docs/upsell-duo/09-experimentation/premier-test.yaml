@@ -1,0 +1,159 @@
+# Configuration exacte du premier test (proposition finale §2.4, question Q9).
+# Parts fixes, décision à la main : le premier test fait exception (AR23, Q9), parce qu'il sert
+# aussi à vérifier la mesure. test_and_roll est le défaut des expériences suivantes (AR04). À saisir par l'assistant /admin/upsell/setup,
+# ou à envoyer tel quel à POST /api/admin/upsell/experiments.
+# Les identifiants (uof_, upr_, uex_, uar_) sont créés par le serveur : on désigne ici par clé.
+
+a_lire_avant_de_lancer:
+  trafic_fiches_par_jour: null      # Q3 : résultat de trafic-etape2.sql, à reporter ici
+  taux_commande_etape2_pct: null    # idem
+  q4_lead_compte_comme_achat: null  # oui | non (08-suivi-analytique/valeur-achat-pixels.md §5)
+  q5_carte_trello_verifiee: null    # oui | non
+  q7_etiquette_trello_creee: null   # oui | non
+  q8_darija_relu: null              # oui | non — relecture native des textes arabes (standard, registre du site)
+  duree_prevue_jours: 28            # à recalculer : voir « lecture » plus bas
+
+offre:
+  key: duo-maman
+  name: "2e kit : 59 MAD avec code, 99 MAD sans"
+  type: extra_unit
+  crm_label: "Kit duo"
+  max_per_order: 1
+  lines:
+    - sku: FEMI-KIT-100             # SKU du kit ; valeur du script de données, à confirmer en base
+      quantity: 1
+      name: "Kit duo"
+      unitPriceCents: 9900          # AR28 : prix sans code promo
+      unitPriceWithCodeCents: 5900  # AR27 : prix avec un code promo valide (99 + 59 = 158)
+      compareAtUnitPriceCents: 9900 # exemple pour l'aperçu de l'admin
+      compareAtSource: main_net     # AR19 : prix de référence affiché = prix net du kit que la cliente paie
+  eligibility:
+    locales: [fr, ar]
+    devices: [mobile, tablet, desktop]
+    # aucune condition de ville ni de code pour le premier test
+
+presentations:
+  - key: carte-case-maman           # bras A
+    offer: duo-maman
+    template: carte_case
+    placement: step2_inline
+    content:
+      fr:
+        titre: "Un 2e kit pour maman ou ma sœur"
+        prix: "+{{prix}}"
+        prix_reference: "au lieu de {{prix_reference}}"
+        assurance: "Même colis, même livraison."
+        titre_coche: "2e kit ajouté · vous économisez {{economie}}"
+        detail_coche: "{{nb_kits}} kits · {{total}} + livraison"
+      ar:
+        titre: "كيت ثانٍ لوالدتكِ أو لأختكِ"
+        prix: "+{{prix}}"
+        prix_reference: "بدل {{prix_reference}}"
+        assurance: "في نفس الطلب، بنفس التوصيل."
+        titre_coche: "أُضيف الكيت الثاني · وفّرتِ {{economie}}"
+        detail_coche: "كيتان · {{total}} + التوصيل"
+  - key: carte-photo-maman          # bras B : mêmes textes que A, plus la vignette
+    offer: duo-maman
+    template: carte_photo
+    placement: step2_inline
+    media: "deux kits côte à côte, galerie existante (Q11) — identifiant à choisir dans l'admin"
+    content: "identique à carte-case-maman"
+  - key: carte-case-ouverte         # bras C : destinataire ouvert
+    offer: duo-maman
+    template: carte_case
+    placement: step2_inline
+    content:
+      fr:
+        titre: "Un 2e kit, pour vous ou pour offrir"
+        prix: "+{{prix}}"
+        prix_reference: "au lieu de {{prix_reference}}"
+        assurance: "Même colis, même livraison."
+        titre_coche: "2e kit ajouté · vous économisez {{economie}}"
+        detail_coche: "{{nb_kits}} kits · {{total}} + livraison"
+      ar:
+        titre: "كيت ثانٍ، لكِ أو لتهديه"   # 04-experience-cliente/textes.csv, titre.ouvert ; relecture native (Q8)
+        prix: "+{{prix}}"
+        prix_reference: "بدل {{prix_reference}}"
+        assurance: "في نفس الطلب، بنفس التوصيل."
+        titre_coche: "أُضيف الكيت الثاني · وفّرتِ {{economie}}"
+        detail_coche: "كيتان · {{total}} + التوصيل"
+
+experience:
+  key: duo-premier-test             # ne change plus après le lancement (graine du tirage)
+  name: "Premier test : encadré 2e kit, trois variantes"
+  placement: step2_inline
+  strategy: fixed
+  auto_switch: false                # Q9 : décision à la main
+  holdout_pct: 10                   # part témoin appliquée APRÈS la déclaration d'un gagnant
+  min_days: 7
+  min_per_arm: 400
+  strategy_config:
+    decision:
+      prob_best_min: 0.95
+      max_expected_loss_pct: 1.0    # affiché dans l'admin comme repère ; ne déclenche rien (auto_switch faux)
+      max_days: 42                  # alerte « sans conclusion »
+      cooldown_hours: 24
+    guardrail:
+      alert_prob: 0.90
+      pause_prob: 0.975             # AR03 ; la pause automatique d'un bras reste active : elle protège la nuit et le week-end
+      min_per_arm: 400
+      pooled_alert_prob: 0.975
+    srm:
+      p_threshold: 0.0005
+      min_total: 200
+      min_expected_per_arm: 5
+    posterior:
+      draws: 10000
+      prior_pseudo_count: 2
+      max_distinct_amounts: 30
+    maturity_minutes: 60
+    starved_hours: 48
+    delivery_reminder_days: 14
+  arms:
+    - key: temoin
+      label: "Témoin — sans encadré"
+      is_control: true
+      presentation: null
+      base_weight_bp: 2500
+    - key: a                        # minuscules : contrainte upsell_arm_key_check
+      label: "Carte « pour maman ou ma sœur »"
+      is_control: false
+      presentation: carte-case-maman
+      base_weight_bp: 2500
+    - key: b                        # minuscules : contrainte upsell_arm_key_check
+      label: "Carte avec vignette de deux kits"
+      is_control: false
+      presentation: carte-photo-maman
+      base_weight_bp: 2500
+    - key: c                        # minuscules : contrainte upsell_arm_key_check
+      label: "Carte « pour vous ou pour offrir »"
+      is_control: false
+      presentation: carte-case-ouverte
+      base_weight_bp: 2500
+
+lecture:
+  indicateur_principal: K02         # revenu commandé hors livraison par fiche affectée
+  garde_fou: K04                    # taux de commande de l'étape 2
+  regle: "08-suivi-analytique/plan-de-mesure.md §3 — pas de lecture avant le jour 7, décision au plus tard au jour 42"
+  si_trafic_sous_100_fiches_par_jour: "retirer le bras C (deux encadrés et le témoin à un tiers chacun) avant de lancer"
+  duree_indicative_jours:           # simulation, règle proposée, jour médian où les conditions de bascule seraient réunies
+    "100_fiches_par_jour": 22
+    "200_fiches_par_jour": 14
+    "400_fiches_par_jour": 9
+  attention: "ces durées viennent d'une simulation sous hypothèses ; elles ne promettent pas un résultat"
+
+tests_suivants:                     # après le premier test, un seul à la fois (F3)
+  - key: carte-case-darija          # bras « darija » : la phrase exacte du brief contre le texte standard du bras A
+    template: carte_case
+    titre_ar: "زيدي كيت تاني لماماك ولا ختك"   # 04-experience-cliente/textes.csv, titre.darija (registre darija)
+    note: "seul le titre arabe change ; les autres blocs et le français restent ceux du bras A. Ne concerne que /ar/kit."
+  - key: prix-60
+    note: "59 contre 60 MAD avec code (AR27 : 59 retenu ; 60 éventuelle variante)"
+
+recette_avant_lancement:
+  - "/kit?upsell=a, /kit?upsell=b, /kit?upsell=c, /ar/kit?upsell=a : encadré conforme, total à jour partout où il est affiché (AR15)"
+  - "/kit?upsell=temoin : aucun encadré"
+  - "avec GLOW99 : +59 MAD, 99 barré, total 158 ; sans code : +99 MAD, 199 barré, total 298 ; saisir puis retirer le code, case cochée : la case reste cochée, prix et total changent (AR28)"
+  - "une commande de test à 2 kits : fiche admin, carte Trello, événement purchase"
+  - "aucune de ces visites n'apparaît dans /admin/upsell (bras forcé = ligne forced, exclue des statistiques : AR21)"
+  - "/kit?upsell=off : aucun encadré ; avec le service coupé, ?upsell=a est ignoré"

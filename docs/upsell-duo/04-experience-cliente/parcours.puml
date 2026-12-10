@@ -1,0 +1,103 @@
+@startuml parcours-cliente-upsell-duo
+' Parcours de la cliente à l'étape 2 de /kit, avec l'encadré « 2e kit ».
+' Noms : docs/upsell-duo/00-cadrage/referentiel.yaml. Texte : parcours.md.
+' Montants d'exemple : kit 99 MAD (GLOW99), 2e kit 59 MAD, livraison 20 MAD.
+' Sans code promo : kit 199 MAD, 2e kit 99 MAD, total 298 MAD (AR28). Code saisi ou retiré
+' à l'étape 2 : le prix de la carte change aussitôt, la case reste cochée (parcours.md P8).
+
+title Étape 2 de /kit — parcours de la cliente avec l'encadré « 2e kit »
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam ArrowColor #4A5D4A
+skinparam ActivityBorderColor #4A5D4A
+skinparam ActivityBackgroundColor #F7F4EE
+skinparam ActivityDiamondBackgroundColor #EFE9DD
+skinparam ActivityDiamondBorderColor #4A5D4A
+skinparam NoteBackgroundColor #E8EDE3
+skinparam NoteBorderColor #C7CCC2
+skinparam PartitionBorderColor #C7CCC2
+
+start
+
+partition "Entrée à l'étape 2" {
+  :Étape 1 remplie, fiche créée;
+  if (CHECKOUT_UPSELL = off\nou upsell_settings.enabled = faux ?) then (oui)
+    :Aucune carte (G1)\nFormulaire identique à aujourd'hui;
+    :Confirmer : commande à 1 kit;
+    stop
+  else (non)
+  endif
+  :PATCH /api/checkout/lead/[leadId]/upsell (action assign)\nLe serveur tire le bras pour la fiche (F1, AR01);
+  if (Bras témoin, offre non éligible\nou pas de réponse en 1,5 s (AR24) ?) then (oui)
+    :Aucune carte;
+    :Confirmer : commande à 1 kit\n(champ upsell {experimentId, armId});
+    stop
+  else (non)
+  endif
+}
+
+partition "Apparition (A4)" {
+  :La cliente choisit sa ville;
+  note right
+    Condition : cityKnown
+    (AddressStepV2.tsx:232).
+    Pas l'adresse : elle est facultative.
+  end note
+  :La carte s'ouvre sous le champ adresse\n(240 ms, 0 ms si mouvement réduit);
+  if (Carte visible à 50 % pendant 1 s ?) then (oui)
+    :upsell_view (une fois par fiche)\nPATCH …/upsell : exposée;
+  else (non, clavier ouvert)
+    :Rien n'est compté\ntant que le clavier la cache;
+  endif
+}
+
+partition "Choix" {
+  repeat
+    if (Elle touche la carte décochée ?) then (oui, elle coche)
+      :Coche dessinée (300 ms)\nTitre : « 2e kit ajouté · vous économisez 40 MAD »\nTotal 119 → 178 MAD partout où il est affiché, sans animation\nAnnonce unique au lecteur d'écran;
+      :upsell_select\nPATCH …/upsell : cochée (400 ms après le dernier appui)\ncart_snapshot réécrit : 158 MAD;
+      if (PATCH en échec ?) then (oui)
+        :2 nouveaux essais (1 s, 3 s)\npuis journal upsell.patch_failed\nRien à l'écran;
+      else (non)
+      endif
+    elseif (Elle touche la carte cochée ?) then (oui, elle décoche)
+      :Retour à l'état de repos, sans message\nTotal 178 → 119 MAD;
+      :upsell_unselect\nPATCH …/upsell : décochée\ncart_snapshot réécrit : 99 MAD;
+    else (non, elle n'y touche pas)
+    endif
+  repeat while (Encore un appui sur la carte ?) is (oui)
+  -> non;
+}
+
+partition "Fin" {
+  if (Elle quitte la page ?) then (oui)
+    :PATCH en attente envoyé sur pagehide (keepalive);
+    :15 min plus tard : webhook cart.abandoned\nquantity 2, total_price 158 si la case était cochée;
+    stop
+  else (non, elle confirme)
+  endif
+
+  :POST /api/checkout/order\nitems[] : ligne principale\n+ ligne kind:'upsell' avec priceQuote si cochée;
+
+  if (Réseau en échec ?) then (oui)
+    :Bandeau bleu existant\nCarte inchangée, sélection gardée;
+    :Elle confirme de nouveau\n(même clé d'idempotence);
+    stop
+  elseif (Ligne d'upsell refusée ?) then (oui)
+    :409 upsell_unavailable ou 422 price_mismatch sur la ligne\n(rupture pour 2 unités, offre coupée, prix changé);
+    :Case décochée, carte repliée, total revenu à 119 MAD\nLe navigateur renvoie la commande une fois, sans la ligne (AR10);
+    :Commande à 1 kit créée\nRemerciement + « 1 kit. Le 2e n'était plus disponible. »;
+    stop
+  else (non, commande créée)
+  endif
+
+  if (2e kit dans la commande ?) then (oui)
+    :Remerciement + « 2 kits · 158 MAD + livraison »\npurchase : upsell_selected = true, upsell_value = 59;
+  else (non)
+    :Remerciement identique à aujourd'hui\npurchase : upsell_selected = false;
+  endif
+  stop
+}
+
+@enduml
