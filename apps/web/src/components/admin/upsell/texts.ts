@@ -528,3 +528,122 @@ export const UPSELL_ERROR_TEXT_KEYS: Readonly<Record<string, UpsellTextKey>> = {
 export function upsellErrorTextKey(code: string): UpsellTextKey | null {
   return UPSELL_ERROR_TEXT_KEYS[code] ?? null;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Libellés ajoutés au lot 3, absents de `textes-interface.csv`.
+//
+// Ils vivent à part de `UPSELL_ADMIN_TEXTS`, que `texts.test.ts` compare au CSV
+// clé par clé (« aucune clé en trop »). Même règle d'écriture : variables
+// `{nom}`, devise « MAD ». Un libellé manquant s'ajoute EN FIN de cet objet.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// prettier-ignore
+export const UPSELL_ADMIN_EXTRA_TEXTS = {
+  // ── commun (lot 3, voie B1) ──
+  "upsell.plus.commun.obligatoire": "Obligatoire.",
+  "upsell.plus.commun.erreur.enregistrement": "L'enregistrement n'a pas abouti. Rien n'a changé.",
+  // ── offres et offre (UPS-049) ──
+  "upsell.plus.offres.filtre.tous": "Tous",
+  "upsell.plus.offres.filtre.effacer": "Effacer le filtre",
+  "upsell.plus.offres.prix": "{avec} avec code · {sans} sans",
+  "upsell.plus.offres.contenu": "{n} × {nom}",
+  "upsell.plus.offres.cle_copie": "{cle}-copie",
+  "upsell.plus.offre.nouvelle": "Nouvelle offre",
+  "upsell.plus.offre.bloc.offre": "Offre",
+  "upsell.plus.offre.bloc.ligne": "Ligne ajoutée",
+  "upsell.plus.offre.cle.format": "Minuscules, chiffres et tirets, 2 à 40 caractères.",
+  "upsell.plus.offre.cle.prise": "Cette clé est déjà prise.",
+  "upsell.plus.offre.cle.figee": "figée",
+  "upsell.plus.offre.verrouille": "verrouillé",
+  "upsell.plus.offre.nom.longueur": "60 caractères au plus.",
+  "upsell.plus.offre.prix.positif": "Le prix doit être supérieur à 0, avec deux décimales au plus.",
+  "upsell.plus.offre.prix_avec_code.bornes": "Vide, ou entre 1 centime et le prix sans code promo.",
+  "upsell.plus.offre.quantite.bornes": "Un entier, 1 au moins.",
+  "upsell.plus.offre.max.bornes": "Un entier de 1 à 5.",
+  "upsell.plus.offre.reference.main_net": "Prix net du kit payé",
+  "upsell.plus.offre.reference.fixed": "Montant fixe",
+  "upsell.plus.offre.reference.exemple": "Avec « prix net du kit payé », ce montant est celui du kit avec le code : il sert d'exemple à l'aperçu.",
+  "upsell.plus.offre.appareil.mobile": "Mobile",
+  "upsell.plus.offre.appareil.desktop": "Ordinateur",
+  "upsell.plus.offre.villes.all": "Toutes",
+  "upsell.plus.offre.villes.include": "Seulement ces villes",
+  "upsell.plus.offre.villes.exclude": "Toutes sauf ces villes",
+  "upsell.plus.offre.villes.liste": "Identifiants de ville, un par ligne",
+  "upsell.plus.offre.paiera.avec_code": "Avec code : kit {kit} + offre {offre} = {total} hors livraison",
+  "upsell.plus.offre.paiera.sans_code": "Sans code : kit {kit} + offre {offre} = {total} hors livraison",
+  "upsell.plus.offre.paiera.inconnu": "Prix du kit non lu : le total ne peut pas être calculé.",
+  "upsell.plus.offre.economie": "{avec} avec code, {sans} sans",
+  "upsell.plus.offre.controle.seuil.franchi": "Le total franchit une centaine de plus que le kit seul ({total}).",
+  "upsell.plus.offre.stock.unites": "{n} unités",
+  "upsell.plus.offre.stock.inconnu": "Stock non lu.",
+  "upsell.plus.offre.confirmer.conditions": "Cette offre est servie par {experience}. Le changement s'applique aux prochaines visiteuses et sera noté au journal.",
+  "upsell.plus.offre.erreur.crm": "Le libellé CRM ne peut pas être le titre du produit principal : le 2e kit disparaîtrait de la carte Trello.",
+  "upsell.plus.offre.erreur.cle_figee": "La clé est figée depuis l'activation : elle part dans la note du CRM.",
+  "upsell.plus.offre.enregistree": "Offre enregistrée.",
+  // ── réglages (UPS-049) ──
+  "upsell.plus.reglages.bloc.service": "Mise en service",
+  "upsell.plus.reglages.bloc.defauts": "Valeurs par défaut",
+  "upsell.plus.reglages.oui": "Oui",
+  "upsell.plus.reglages.non": "Non",
+  "upsell.plus.reglages.remettre": "Remettre en service",
+  "upsell.plus.reglages.coupe.detail": "Les expériences restent dans leur état ; elles ne reçoivent plus de fiches.",
+  "upsell.plus.reglages.confirmer.gardefou": "Le nouveau seuil s'applique à l'expérience en cours dès la prochaine heure. Le changement sera noté dans son journal.",
+  "upsell.plus.reglages.temoin.unite": "%",
+  "upsell.plus.reglages.gardefou.unite": "point",
+  "upsell.plus.reglages.lecture_seule": "Votre rôle permet de lire les réglages, pas de les modifier.",
+  "upsell.plus.reglages.enregistre": "Réglages enregistrés.",
+  // ── présentations et éditeur (UPS-050) ──
+  "upsell.plus.editeur.nom": "Nom de la présentation",
+  "upsell.plus.editeur.facultatif": "(facultatif)",
+  "upsell.plus.editeur.bras": "bras {bras}",
+  "upsell.plus.editeur.gabarit.conserves": "Le gabarit {gabarit} n'affiche pas : {blocs}. Ces textes sont conservés, non affichés.",
+  "upsell.plus.editeur.variable.taux_prise.non_mesure": "Le taux de prise n'est pas proposé : il faut 20 % mesurés sur 30 jours et 200 commandes.",
+  "upsell.plus.editeur.darija.relu_par": "relecture déclarée dans l'atelier",
+  "upsell.plus.editeur.image.requise": "Ce gabarit demande une image : choisissez-la dans la médiathèque.",
+  "upsell.plus.editeur.image.introuvable": "Image introuvable",
+  "upsell.plus.editeur.image.retirer": "Retirer l'image",
+  "upsell.plus.editeur.image.mesure": "{l} × {h} px · {k} Ko",
+  "upsell.plus.editeur.image.pas_carree": "Image de {l} × {h} px : elle n'est pas carrée.",
+  "upsell.plus.editeur.image.trop_petite": "Côté de {n} px ; {min} au moins.",
+  "upsell.plus.editeur.image.trop_lourde": "Poids de {k} Ko ; {max} au plus.",
+  "upsell.plus.editeur.image.dimensions_inconnues": "Dimensions inconnues de la médiathèque.",
+  "upsell.plus.editeur.image.poids_inconnu": "Poids inconnu de la médiathèque.",
+  "upsell.plus.editeur.style.liste_fermee": "Liste fermée : aucune couleur libre, pas de grenat (réservé au bouton de commande).",
+  "upsell.plus.editeur.apercu.etat": "État de la case",
+  "upsell.plus.editeur.apercu.code": "Code promo",
+  "upsell.plus.editeur.apercu.prenom_connu": "Prénom connu",
+  "upsell.plus.editeur.apercu.prenom_inconnu": "Prénom inconnu",
+  "upsell.plus.editeur.apercu.manquant": "Carte non affichée sur le site : il manque en {langue} : {blocs}.",
+  "upsell.plus.editeur.apercu.hauteur_inconnue": "Hauteur repliée : mesure en cours",
+  "upsell.plus.editeur.apercu.serveur.identique": "Le serveur rend le même résultat.",
+  "upsell.plus.editeur.apercu.serveur.different": "Le serveur ne rend pas le même résultat : ses contrôles sont affichés. À signaler.",
+  "upsell.plus.editeur.apercu.serveur.indisponible": "Aperçu du serveur indisponible. L'aperçu affiché est celui du navigateur.",
+  "upsell.plus.editeur.conf.mesures": "Mesures",
+  "upsell.plus.editeur.conf.serveur": "Contrôles renvoyés par le serveur.",
+  "upsell.plus.editeur.regle.A3-hauteur.mesure": "Hauteur repliée de {n} px ; {max} au plus.",
+  "upsell.plus.editeur.conflit.voir": "Voir l'autre version",
+  "upsell.plus.editeur.conflit.garder": "Garder la mienne",
+  "upsell.plus.editeur.variante.nom": "Nom de la variante",
+  "upsell.plus.editeur.variante.nom_defaut": "{nom} — variante",
+  "upsell.plus.editeur.variante.modifie": "modifié",
+  "upsell.plus.editeur.variante.original": "Original :",
+  "upsell.plus.editeur.versions.source": "source",
+  "upsell.plus.presentations.emplacement": "Étape 2",
+  "upsell.plus.presentations.langue_incomplete": "incomplet",
+  "upsell.plus.presentations.filtre.toutes": "Toutes",
+  "upsell.plus.presentations.filtre.tous": "Tous",
+  "upsell.plus.presentations.vide.filtre": "Aucune présentation ne correspond.",
+  "upsell.plus.presentations.confirmer.archiver": "Archiver {nom} v{n} ? Elle ne pourra plus être choisie comme bras.",
+  "upsell.plus.presentations.confirmer.supprimer": "Supprimer le brouillon {nom} ? Cette action est définitive.",
+} as const;
+
+export type UpsellExtraTextKey = keyof typeof UPSELL_ADMIN_EXTRA_TEXTS;
+
+/** Le texte d'un libellé ajouté au lot 3, variables remplacées (même règle que `upsellText`). */
+export function upsellExtraText(key: UpsellExtraTextKey, values: UpsellTextValues = {}): string {
+  const template: string = UPSELL_ADMIN_EXTRA_TEXTS[key];
+  return template.replace(PLACEHOLDER, (whole, name: string) => {
+    const value = values[name];
+    return value === undefined ? whole : String(value);
+  });
+}
