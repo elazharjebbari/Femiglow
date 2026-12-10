@@ -12,14 +12,18 @@ import { AdminShell } from '@/components/admin/AdminShell';
 import { UpsellTabs } from '@/components/admin/upsell/UpsellTabs';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import type { RbacAction } from '@/lib/admin-config/types';
-import { requireUpsell } from '@/lib/upsell/admin/guard';
+import { canUpsell, requireUpsell } from '@/lib/upsell/admin/guard';
 import { upsellExperimentsRepo } from '@/lib/upsell/db/repos/experiments';
 
 export const dynamic = 'force-dynamic';
 
 const ROUTE = '/admin/upsell';
 
-async function can(action: RbacAction): Promise<boolean> {
+/**
+ * Garde d'entrée de la page : `requireUpsell` journalise le refus. Ce que la
+ * page affiche ou grise se lit par `canUpsell`, sans journal (CO-33).
+ */
+async function mayEnter(action: RbacAction): Promise<boolean> {
   try {
     await requireUpsell(action, ROUTE);
     return true;
@@ -40,8 +44,8 @@ async function everLaunched(): Promise<boolean> {
 
 export default async function AdminUpsellLayout({ children }: { children: ReactNode }) {
   const session = await requireAdmin(ROUTE);
-  if (!(await can('read'))) redirect('/admin');
-  const [canWrite, launched] = await Promise.all([can('write'), everLaunched()]);
+  if (!(await mayEnter('read'))) redirect('/admin');
+  const [canWrite, launched] = await Promise.all([canUpsell('write'), everLaunched()]);
 
   return (
     <AdminShell adminEmail={session.email} active="upsell">

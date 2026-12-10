@@ -10,6 +10,7 @@ import { Suspense } from 'react';
 import { CheckoutDashboard } from '@/components/admin/analytics/checkout';
 import { parseFiltersFromSearchParams } from '@/lib/analytics/filters';
 import { getCheckoutData } from '@/lib/analytics/queries/checkout';
+import { canUpsell } from '@/lib/upsell/admin/guard';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -33,7 +34,11 @@ async function CheckoutContent({
   filters: ReturnType<typeof parseFiltersFromSearchParams>;
 }) {
   const data = await getCheckoutData(filters);
-  return <CheckoutDashboard initialFilters={filters} initialData={data} />;
+  // CO-36 — sans bloc d'upsell (service coupé, aucune donnée), la page ne lit rien de plus.
+  if (!data.upsell) return <CheckoutDashboard initialFilters={filters} initialData={data} />;
+  // CO-33 — le lien vers l'atelier dépend du droit upsell:read, lu sans journal.
+  const canReadUpsell = await canUpsell('read').catch(() => false);
+  return <CheckoutDashboard initialFilters={filters} initialData={data} canReadUpsell={canReadUpsell} />;
 }
 
 function CheckoutSkeleton() {

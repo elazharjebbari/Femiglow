@@ -9,13 +9,17 @@ import { redirect } from 'next/navigation';
 import { ExperimentsList } from '@/components/admin/upsell/ExperimentsList';
 import type { RbacAction } from '@/lib/admin-config/types';
 import { requireAdmin } from '@/lib/auth/require-admin';
-import { requireUpsell } from '@/lib/upsell/admin/guard';
+import { canUpsell, requireUpsell } from '@/lib/upsell/admin/guard';
 
 export const dynamic = 'force-dynamic';
 
 const ROUTE = '/admin/upsell/experiments';
 
-async function can(action: RbacAction): Promise<boolean> {
+/**
+ * Garde d'entrée de la page : `requireUpsell` journalise le refus. Ce que la
+ * page affiche ou grise se lit par `canUpsell`, sans journal (CO-33).
+ */
+async function mayEnter(action: RbacAction): Promise<boolean> {
   try {
     await requireUpsell(action, ROUTE);
     return true;
@@ -26,6 +30,6 @@ async function can(action: RbacAction): Promise<boolean> {
 
 export default async function AdminUpsellExperimentsPage() {
   await requireAdmin(ROUTE);
-  if (!(await can('read'))) redirect('/admin');
-  return <ExperimentsList canWrite={await can('write')} />;
+  if (!(await mayEnter('read'))) redirect('/admin');
+  return <ExperimentsList canWrite={await canUpsell('write')} />;
 }

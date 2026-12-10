@@ -11,7 +11,7 @@ import { redirect } from 'next/navigation';
 import { Overview, type UpsellOverviewPeriod } from '@/components/admin/upsell/Overview';
 import type { RbacAction } from '@/lib/admin-config/types';
 import { requireAdmin } from '@/lib/auth/require-admin';
-import { requireUpsell } from '@/lib/upsell/admin/guard';
+import { canUpsell, requireUpsell } from '@/lib/upsell/admin/guard';
 import { upsellOffersRepo } from '@/lib/upsell/db/repos/offers';
 import type { UpsellStockState } from '@/lib/upsell/eligibility';
 import { readUpsellStock } from '@/lib/upsell/serve';
@@ -29,7 +29,11 @@ function readPeriod(raw: string | string[] | undefined): UpsellOverviewPeriod {
   return value === '7' || value === '14' || value === '30' || value === 'all' ? value : '14';
 }
 
-async function can(action: RbacAction): Promise<boolean> {
+/**
+ * Garde d'entrée de la page : `requireUpsell` journalise le refus. Ce que la
+ * page affiche ou grise se lit par `canUpsell`, sans journal (CO-33).
+ */
+async function mayEnter(action: RbacAction): Promise<boolean> {
   try {
     await requireUpsell(action, ROUTE);
     return true;
@@ -50,8 +54,8 @@ async function readActiveOffersStock(): Promise<Record<string, UpsellStockState 
 
 export default async function AdminUpsellPage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
   await requireAdmin(ROUTE);
-  if (!(await can('read'))) redirect('/admin');
-  const [canWrite, canPublish, stock] = await Promise.all([can('write'), can('publish'), readActiveOffersStock()]);
+  if (!(await mayEnter('read'))) redirect('/admin');
+  const [canWrite, canPublish, stock] = await Promise.all([canUpsell('write'), canUpsell('publish'), readActiveOffersStock()]);
 
   return <Overview period={readPeriod(searchParams?.period)} canWrite={canWrite} canPublish={canPublish} stock={stock} />;
 }

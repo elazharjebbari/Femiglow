@@ -14,7 +14,7 @@ import { SetupWizard, type UpsellSetupStep } from '@/components/admin/upsell/Set
 import type { RbacAction } from '@/lib/admin-config/types';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import { products, productVariants } from '@/lib/db/schema';
-import { requireUpsell } from '@/lib/upsell/admin/guard';
+import { canUpsell, requireUpsell } from '@/lib/upsell/admin/guard';
 import { requireUpsellDb } from '@/lib/upsell/db/repos/settings';
 import { readUpsellStock } from '@/lib/upsell/serve';
 
@@ -22,7 +22,11 @@ export const dynamic = 'force-dynamic';
 
 const ROUTE = '/admin/upsell/setup';
 
-async function can(action: RbacAction): Promise<boolean> {
+/**
+ * Garde d'entrée de la page : `requireUpsell` journalise le refus. Ce que la
+ * page affiche ou grise se lit par `canUpsell`, sans journal (CO-33).
+ */
+async function mayEnter(action: RbacAction): Promise<boolean> {
   try {
     await requireUpsell(action, ROUTE);
     return true;
@@ -77,9 +81,9 @@ function readStep(value: string | string[] | undefined): UpsellSetupStep {
 
 export default async function AdminUpsellSetupPage({ searchParams }: { searchParams?: Query }) {
   await requireAdmin(ROUTE);
-  if (!(await can('read'))) redirect('/admin');
-  if (!(await can('write'))) redirect('/admin/upsell');
-  const [canPublish, variants] = await Promise.all([can('publish'), readVariants()]);
+  if (!(await mayEnter('read'))) redirect('/admin');
+  if (!(await mayEnter('write'))) redirect('/admin/upsell');
+  const [canPublish, variants] = await Promise.all([canUpsell('publish'), readVariants()]);
 
   return (
     <SetupWizard

@@ -16,7 +16,7 @@ import { upsellExtraText, upsellText } from '@/components/admin/upsell/texts';
 import type { RbacAction } from '@/lib/admin-config/types';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import { products, productVariants } from '@/lib/db/schema';
-import { requireUpsell } from '@/lib/upsell/admin/guard';
+import { canUpsell, requireUpsell } from '@/lib/upsell/admin/guard';
 import { upsellOffersRepo } from '@/lib/upsell/db/repos/offers';
 import { requireUpsellDb } from '@/lib/upsell/db/repos/settings';
 import { readUpsellStock } from '@/lib/upsell/serve';
@@ -27,7 +27,11 @@ const ROUTE = '/admin/upsell/offers/[id]';
 /** Segment d'URL de la création. */
 const NEW_SEGMENT = 'new';
 
-async function can(action: RbacAction): Promise<boolean> {
+/**
+ * Garde d'entrée de la page : `requireUpsell` journalise le refus. Ce que la
+ * page affiche ou grise se lit par `canUpsell`, sans journal (CO-33).
+ */
+async function mayEnter(action: RbacAction): Promise<boolean> {
   try {
     await requireUpsell(action, ROUTE);
     return true;
@@ -78,12 +82,12 @@ async function readOfferName(id: string): Promise<string | null> {
 
 export default async function AdminUpsellOfferPage({ params }: { params: { id: string } }) {
   await requireAdmin('/admin/upsell/offers');
-  if (!(await can('read'))) redirect('/admin');
+  if (!(await mayEnter('read'))) redirect('/admin');
   const creating = params.id === NEW_SEGMENT;
   const [canWrite, canPublish, canDelete, variants, name] = await Promise.all([
-    can('write'),
-    can('publish'),
-    can('delete'),
+    canUpsell('write'),
+    canUpsell('publish'),
+    canUpsell('delete'),
     readVariants(),
     creating ? Promise.resolve(null) : readOfferName(params.id),
   ]);
