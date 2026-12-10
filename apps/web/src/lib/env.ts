@@ -88,6 +88,14 @@ const envSchema = z.object({
   // cf. docs/checkout-leads-background-2026-06-01/.
   CHECKOUT_OPTIMISTIC_WIZARD_ENABLED: z.enum(['true', 'false']).default('false'),
   NEXT_PUBLIC_CHECKOUT_OPTIMISTIC_WIZARD_ENABLED: z.enum(['true', 'false']).default('false'),
+  // Upsell « 2e kit » — coupe-circuit serveur (docs/upsell-duo, D16). "off"
+  // coupe tout sans passer par l'admin ni par la base ; absent ou "on" : servi
+  // si l'interrupteur de l'admin (upsell_settings.enabled) l'autorise aussi.
+  // Texte libre : une valeur inconnue ne doit pas empêcher le serveur de
+  // démarrer ; elle est lue par `lib/upsell/config.ts` (inconnue = on, avec
+  // journal). Volontairement SANS miroir NEXT_PUBLIC : le navigateur apprend
+  // l'état par ce que la page lui passe.
+  CHECKOUT_UPSELL: z.string().optional(),
   // Fenêtre de dédup du parcours lead→achat (heures). Au-delà, un purchase
   // n'est plus considéré comme « le même parcours » qu'un lead antérieur.
   META_LEAD_PURCHASE_DEDUP_WINDOW_HOURS: z.coerce.number().int().positive().default(24),
@@ -218,6 +226,7 @@ export const env = envSchema.parse({
   CHECKOUT_OPTIMISTIC_WIZARD_ENABLED: process.env.CHECKOUT_OPTIMISTIC_WIZARD_ENABLED,
   NEXT_PUBLIC_CHECKOUT_OPTIMISTIC_WIZARD_ENABLED:
     process.env.NEXT_PUBLIC_CHECKOUT_OPTIMISTIC_WIZARD_ENABLED,
+  CHECKOUT_UPSELL: process.env.CHECKOUT_UPSELL,
   META_LEAD_PURCHASE_DEDUP_WINDOW_HOURS:
     process.env.META_LEAD_PURCHASE_DEDUP_WINDOW_HOURS,
   OUTBOUND_WEBHOOK_URL: process.env.OUTBOUND_WEBHOOK_URL,
