@@ -22,7 +22,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { customVector } from '@/lib/db/types/vector';
-import type { UpsellLeadState } from '@/lib/upsell/contracts';
+import type { UpsellLeadState, UpsellLineKind } from '@/lib/upsell/contracts';
 
 // ---------------------------------------------------------------------------
 // chat_instruction_version (référencé par chat_session)
@@ -600,7 +600,17 @@ export const chatLead = pgTable(
 
     // Snapshot panier au moment de la capture
     cartSnapshot: jsonb('cart_snapshot').$type<{
-      items: Array<{ sku: string; name: string; quantity: number; unitPriceCents: number }>;
+      items: Array<{
+        sku: string;
+        name: string;
+        quantity: number;
+        unitPriceCents: number;
+        /**
+         * Nature de la ligne (CO-31, D14) : `'upsell'` pour le 2e kit coché à
+         * l'étape 2. Absent = ligne principale (paniers d'avant l'upsell).
+         */
+        kind?: UpsellLineKind;
+      }>;
       /** Total AVANT remise (contrat historique). */
       totalCents: number;
       /**
