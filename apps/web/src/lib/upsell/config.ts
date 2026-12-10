@@ -43,19 +43,25 @@ export type UpsellEnvSwitch = 'on' | 'off';
 
 export interface UpsellEnvReading {
   value: UpsellEnvSwitch;
-  /** Faux quand la variable porte autre chose que `on`, `off` ou rien. */
+  /** Faux quand la variable porte autre chose qu'une valeur connue, `on` ou rien. */
   recognized: boolean;
 }
 
+/** Valeurs qui coupent (décision CO-03), comparées sans casse ni espaces. */
+export const UPSELL_ENV_OFF_VALUES = ['off', 'false', '0', 'no'] as const;
+
+const OFF_VALUES: ReadonlySet<string> = new Set(UPSELL_ENV_OFF_VALUES);
+
 /**
- * Lecture pure de la variable. `off` (casse et espaces ignorés) coupe ;
- * absente, vide ou `on` : ouvert ; toute autre valeur : ouvert, non reconnue.
+ * Lecture pure de la variable. `off`, `false`, `0` ou `no` (casse et espaces
+ * ignorés) coupent ; absente, vide ou `on` : ouvert ; toute autre valeur :
+ * ouvert, non reconnue (journal `upsell.config.unknown_value`).
  */
 export function readUpsellEnvSwitch(raw: unknown): UpsellEnvReading {
   if (raw === undefined || raw === null) return { value: 'on', recognized: true };
   if (typeof raw !== 'string') return { value: 'on', recognized: false };
   const normalized = raw.trim().toLowerCase();
-  if (normalized === 'off') return { value: 'off', recognized: true };
+  if (OFF_VALUES.has(normalized)) return { value: 'off', recognized: true };
   if (normalized === '' || normalized === 'on') return { value: 'on', recognized: true };
   return { value: 'on', recognized: false };
 }

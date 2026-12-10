@@ -2,6 +2,7 @@
 /**
  * Coupe-circuit serveur CHECKOUT_UPSELL (UPS-005) : off coupe tout, absent = on,
  * valeur inconnue = on avec journal ; jamais de lecture de la base.
+ * Décision CO-03 : `off`, `false`, `0` et `no` coupent, sans égard à la casse.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -55,7 +56,16 @@ describe('isUpsellEnvOn — variable du serveur', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it.each(['false', '0', 'non', 'offf'])('valeur inconnue %j : ouvert, avec journal', async (value) => {
+  // CO-03 : celui qui écrit « false », « 0 » ou « no » veut couper.
+  it.each(['false', '0', 'no', 'FALSE', 'False', 'No', 'NO', ' false ', '0\n', '\tno '])(
+    '%j coupe, sans journal [CO-03]',
+    async (value) => {
+      expect((await loadWith(value)).isUpsellEnvOn()).toBe(false);
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['non', 'offf', 'true', '1', 'yes', 'oui', '00', 'faux', 'n', 'null', 'disabled'])('valeur inconnue %j : ouvert, avec journal', async (value) => {
     const config = await loadWith(value);
     expect(config.isUpsellEnvOn()).toBe(true);
     expect(warn).toHaveBeenCalledTimes(1);
@@ -100,6 +110,17 @@ describe('readUpsellEnvSwitch — lecture pure', () => {
     expect(readUpsellEnvSwitch('on')).toEqual({ value: 'on', recognized: true });
     expect(readUpsellEnvSwitch('true')).toEqual({ value: 'on', recognized: false });
     expect(readUpsellEnvSwitch(0)).toEqual({ value: 'on', recognized: false });
+  });
+
+  it('les quatre valeurs qui coupent sont reconnues [CO-03]', async () => {
+    const { readUpsellEnvSwitch, UPSELL_ENV_OFF_VALUES } = await loadWith(undefined);
+    expect([...UPSELL_ENV_OFF_VALUES]).toEqual(['off', 'false', '0', 'no']);
+    for (const value of UPSELL_ENV_OFF_VALUES) {
+      expect(readUpsellEnvSwitch(value)).toEqual({ value: 'off', recognized: true });
+      expect(readUpsellEnvSwitch(value.toUpperCase())).toEqual({ value: 'off', recognized: true });
+    }
+    // Une valeur qui n'est pas une chaîne ne coupe pas : la variable du serveur en est toujours une.
+    expect(readUpsellEnvSwitch(false)).toEqual({ value: 'on', recognized: false });
   });
 });
 
