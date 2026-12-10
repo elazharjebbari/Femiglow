@@ -12,6 +12,8 @@
  */
 import { z } from 'zod';
 
+import { upsellOrderRefSchema } from '@/lib/upsell/contracts';
+
 import {
   cartItemSnapshotSchema,
   formContextSchema,
@@ -30,6 +32,13 @@ export const createOrderInputSchema = z.object({
   shippingMode: shippingModeSchema.default('standard'),
   /** Code de crédit fidélité (Phase 3), optionnel. */
   couponCode: z.string().trim().min(3).max(40).nullable().optional(),
+  /**
+   * Upsell « 2e kit » (docs/upsell-duo), facultatif : bras de la fiche tel que
+   * le navigateur l'a reçu du serveur. Le bras écrit sur la fiche fait autorité
+   * (AR01). Absent pour toute commande sans upsell : rien ne change pour elle.
+   * Les lignes d'upsell, elles, sont dans `items[]` avec `kind: 'upsell'`.
+   */
+  upsell: upsellOrderRefSchema.optional(),
 });
 export type CreateOrderInput = z.infer<typeof createOrderInputSchema>;
 
@@ -38,6 +47,10 @@ export const createOrderResponseSchema = z.object({
   status: z.enum(['created', 'pending_confirmation']),
   totalCents: z.number().int().nonnegative(),
   currency: z.string().length(3),
+  /** Upsell : montant des lignes d'upsell de la commande renvoyée (0 sans 2e kit). */
+  upsellCents: z.number().int().nonnegative().optional(),
+  /** Upsell : unités de la commande renvoyée (somme des quantités). */
+  itemsCount: z.number().int().positive().optional(),
   /** Code de fidélité mémorable émis pour cette commande (Phase 3). */
   loyalty: z
     .object({

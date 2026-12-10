@@ -134,6 +134,15 @@ export const cartItemSnapshotSchema = z.object({
    * pour le client, qui ne peut pas le forger.
    */
   priceQuote: z.string().min(10).max(1000).optional(),
+  /**
+   * Nature de la ligne (upsell « 2e kit », docs/upsell-duo) : `main` ou
+   * `upsell`. Absent = `main` — les paniers d'aujourd'hui ne le portent pas et
+   * leur objet analysé ne change pas. Déclaré ici parce que cet objet n'est
+   * pas strict : sans cela Zod retirerait le champ en silence et le serveur ne
+   * distinguerait plus la ligne d'upsell. Même liste que `UPSELL_LINE_KINDS`
+   * (`lib/upsell/contracts.ts`), vérifié par `order.upsell.test.ts`.
+   */
+  kind: z.enum(['main', 'upsell']).optional(),
 });
 export type CartItemSnapshot = z.infer<typeof cartItemSnapshotSchema>;
 
