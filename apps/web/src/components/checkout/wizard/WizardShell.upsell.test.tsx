@@ -376,6 +376,24 @@ describe('WizardShell — récapitulatif composé (AR15)', () => {
     expect(recap()).toHaveTextContent('318 MAD');
   });
 
+  it('un crédit plus grand que le kit ne paie jamais le 2e kit (AR06) : même total que la barre et le serveur', async () => {
+    seedAddress(SELECTED);
+    useWizardStore.setState({ couponCode: 'FG-SAUGE-7212', creditCents: 25000, couponKind: 'credit' });
+    render(shell({ upsell: SERVED }));
+    await screen.findByTestId('wizard-step-address');
+    // Kit ramené à 0, 2e kit à 99 (pas de code promo), 20 de livraison.
+    expect(recapTotal()).toHaveTextContent('119 MAD');
+    expect(recap()).toHaveTextContent('2 × Pack FemiGlow');
+  });
+
+  it('le même crédit sans 2e kit : plafonné au total du panier, comme avant', async () => {
+    seedAddress(null);
+    useWizardStore.setState({ couponCode: 'FG-SAUGE-7212', creditCents: 25000, couponKind: 'credit' });
+    render(shell({ upsell: SERVED }));
+    await screen.findByTestId('wizard-step-address');
+    expect(recapTotal()).toHaveTextContent('20 MAD');
+  });
+
   it('case non cochée, ou bras témoin : récapitulatif d’un kit, arbre d’aujourd’hui', async () => {
     seedAddress({ ...SELECTED, selected: false });
     const first = render(shell({ upsell: SERVED }));

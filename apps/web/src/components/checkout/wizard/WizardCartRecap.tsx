@@ -111,7 +111,18 @@ export function WizardCartRecap({
   // libellé localisé (درهم sur /ar). Les chiffres restent latins (marque).
   const currencyDisplay = currencyLabel ?? cart.currency;
   // Phase 3 — crédit fidélité plafonné au total (jamais négatif).
-  const credit = Math.max(0, Math.min(appliedCreditCents, cart.totalCents));
+  // Upsell « 2e kit » (AR06) : avec une ligne d'upsell, le plafond est le total
+  // des lignes PRINCIPALES — un code ne paie jamais le 2e kit. Sans ligne
+  // d'upsell : le total du panier, comme avant.
+  const creditCapCents = cart.items.some((it) => it.kind === 'upsell')
+    ? Math.min(
+        cart.totalCents,
+        cart.items
+          .filter((it) => it.kind !== 'upsell')
+          .reduce((acc, it) => acc + it.unitPriceCents * it.quantity, 0),
+      )
+    : cart.totalCents;
+  const credit = Math.max(0, Math.min(appliedCreditCents, creditCapCents));
   const shippingFee = typeof shippingCents === 'number' ? Math.max(0, shippingCents) : 0;
   const totalAfterCredit = cart.totalCents - credit + shippingFee;
   const shippingText =
