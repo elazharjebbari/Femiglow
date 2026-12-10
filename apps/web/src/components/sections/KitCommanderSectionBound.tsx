@@ -73,11 +73,13 @@ const UPSELL_PLACEMENT = 'step2_inline';
  * (`CHECKOUT_UPSELL`, puis `upsell_settings.enabled`) est lu là-bas, en
  * premier. Les prix viennent de l'offre en base, jamais d'ici.
  */
-async function loadKitUpsell(cart: CartSnapshot, upsellQuery: string | null): Promise<UpsellServed | null> {
+async function loadKitUpsell(cart: CartSnapshot, upsellQuery: string | null, locale: Locale): Promise<UpsellServed | null> {
   try {
     const { loadServedUpsell } = await import('@/lib/upsell/serve');
     return await loadServedUpsell(UPSELL_PLACEMENT, {
       forcedArmKey: upsellQuery,
+      // CO-35 — langue de la page : le texte alternatif de l'image suit la langue servie.
+      locale,
       cartItems: cart.items.map((item) => ({ sku: item.sku, quantity: item.quantity })),
       currency: cart.currency,
     });
@@ -174,7 +176,7 @@ export async function KitCommanderSectionBound({
 
   // Upsell « 2e kit » : lancé ici, attendu plus bas — il tourne pendant les
   // lectures qui suivent. `loadKitUpsell` ne rejette jamais.
-  const upsellPromise = loadKitUpsell(initialCart, upsellQuery ?? null);
+  const upsellPromise = loadKitUpsell(initialCart, upsellQuery ?? null, locale ?? DEFAULT_LOCALE);
 
   // Le slug est utile au debug — on ne l'expose pas dans le client pour ne
   // pas grossir le payload, mais on garde la trace serveur via le tag de

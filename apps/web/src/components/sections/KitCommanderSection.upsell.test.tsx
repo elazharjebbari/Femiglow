@@ -339,10 +339,22 @@ describe('KitCommanderSectionBound — loadServedUpsell', () => {
     const cart = element.props.initialCart;
     expect(loadServedUpsell).toHaveBeenCalledWith('step2_inline', {
       forcedArmKey: null,
+      // CO-35 — la langue de la page accompagne désormais l'appel (défaut : fr).
+      locale: 'fr',
       cartItems: cart.items.map((item) => ({ sku: item.sku, quantity: item.quantity })),
       currency: cart.currency,
     });
     expect(element.props.upsell).toBe(SERVED);
+  });
+
+  it('CO-35 — la langue de la page est passée au serveur : une page arabe demande le texte alternatif arabe', async () => {
+    loadServedUpsell.mockResolvedValue(SERVED);
+    await renderBound({ locale: 'ar' });
+    expect(loadServedUpsell.mock.calls[0]?.[1]).toMatchObject({ locale: 'ar' });
+    await renderBound({ locale: 'en' });
+    expect(loadServedUpsell.mock.calls[1]?.[1]).toMatchObject({ locale: 'en' });
+    await renderBound();
+    expect(loadServedUpsell.mock.calls[2]?.[1]).toMatchObject({ locale: 'fr' });
   });
 
   it('la valeur de ?upsell= reçue de la page est passée telle quelle (le serveur la juge)', async () => {
