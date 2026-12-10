@@ -3,6 +3,8 @@
  *
  * Deux interrupteurs (D16) ; l'upsell n'est servi que si LES DEUX l'autorisent :
  *   1. la variable serveur `CHECKOUT_UPSELL` — lue ici, sans aucune requête ;
+ *      fermée par défaut (CO-41) : sans `CHECKOUT_UPSELL=on` dans
+ *      l'environnement du serveur, rien de l'upsell ne lit la base ;
  *   2. `upsell_settings.enabled` — lu en base par le dépôt des réglages.
  * Ordre de lecture côté serveur : la variable d'abord, la base ensuite.
  *
@@ -43,27 +45,36 @@ export type UpsellEnvSwitch = 'on' | 'off';
 
 export interface UpsellEnvReading {
   value: UpsellEnvSwitch;
-  /** Faux quand la variable porte autre chose qu'une valeur connue, `on` ou rien. */
+  /** Faux quand la variable porte une valeur qui n'est ni une ouverture, ni une coupure, ni rien. */
   recognized: boolean;
 }
 
-/** Valeurs qui coupent (décision CO-03), comparées sans casse ni espaces. */
+/**
+ * Valeurs qui AUTORISENT le service (décision CO-41, revue B2), comparées sans
+ * casse ni espaces. Toute autre valeur, et l'absence de valeur, coupent.
+ */
+export const UPSELL_ENV_ON_VALUES = ['on', 'true', '1', 'yes'] as const;
+
+/** Valeurs de coupure connues : elles coupent comme le reste, mais sans journal. */
 export const UPSELL_ENV_OFF_VALUES = ['off', 'false', '0', 'no'] as const;
 
+const ON_VALUES: ReadonlySet<string> = new Set(UPSELL_ENV_ON_VALUES);
 const OFF_VALUES: ReadonlySet<string> = new Set(UPSELL_ENV_OFF_VALUES);
 
 /**
- * Lecture pure de la variable. `off`, `false`, `0` ou `no` (casse et espaces
- * ignorés) coupent ; absente, vide ou `on` : ouvert ; toute autre valeur :
- * ouvert, non reconnue (journal `upsell.config.unknown_value`).
+ * Lecture pure de la variable — coupe-circuit FERMÉ PAR DÉFAUT (CO-41, qui
+ * remplace CO-03). Le service n'est autorisé que pour `on`, `true`, `1` ou
+ * `yes` (casse et espaces ignorés). Absente, vide, `off`/`false`/`0`/`no` :
+ * coupé. Toute autre valeur : coupé aussi, non reconnue (journal
+ * `upsell.config.unknown_value`).
  */
 export function readUpsellEnvSwitch(raw: unknown): UpsellEnvReading {
-  if (raw === undefined || raw === null) return { value: 'on', recognized: true };
-  if (typeof raw !== 'string') return { value: 'on', recognized: false };
+  if (raw === undefined || raw === null) return { value: 'off', recognized: true };
+  if (typeof raw !== 'string') return { value: 'off', recognized: false };
   const normalized = raw.trim().toLowerCase();
-  if (OFF_VALUES.has(normalized)) return { value: 'off', recognized: true };
-  if (normalized === '' || normalized === 'on') return { value: 'on', recognized: true };
-  return { value: 'on', recognized: false };
+  if (ON_VALUES.has(normalized)) return { value: 'on', recognized: true };
+  if (normalized === '' || OFF_VALUES.has(normalized)) return { value: 'off', recognized: true };
+  return { value: 'off', recognized: false };
 }
 
 const reported = new Set<string>();
@@ -79,13 +90,14 @@ function reportUnknownValue(raw: unknown): void {
       event: UPSELL_LOG.configUnknownValue,
       variable: UPSELL_ENV_VAR,
       length: typeof raw === 'string' ? raw.length : null,
-      readAs: 'on',
+      readAs: 'off',
     }),
   );
 }
 
 /**
- * Vrai si la variable serveur autorise l'upsell. Ne lit jamais la base.
+ * Vrai si la variable serveur autorise l'upsell : seulement quand elle vaut
+ * `on`, `true`, `1` ou `yes`. Absente ou inconnue : faux. Ne lit jamais la base.
  * `raw` ne sert qu'aux tests ; par défaut, la valeur déclarée dans `lib/env.ts`.
  */
 export function isUpsellEnvOn(raw: unknown = env.CHECKOUT_UPSELL): boolean {

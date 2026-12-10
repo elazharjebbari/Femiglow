@@ -88,13 +88,15 @@ const envSchema = z.object({
   // cf. docs/checkout-leads-background-2026-06-01/.
   CHECKOUT_OPTIMISTIC_WIZARD_ENABLED: z.enum(['true', 'false']).default('false'),
   NEXT_PUBLIC_CHECKOUT_OPTIMISTIC_WIZARD_ENABLED: z.enum(['true', 'false']).default('false'),
-  // Upsell « 2e kit » — coupe-circuit serveur (docs/upsell-duo, D16). "off"
-  // coupe tout sans passer par l'admin ni par la base ; absent ou "on" : servi
-  // si l'interrupteur de l'admin (upsell_settings.enabled) l'autorise aussi.
-  // Texte libre : une valeur inconnue ne doit pas empêcher le serveur de
-  // démarrer ; elle est lue par `lib/upsell/config.ts` (inconnue = on, avec
-  // journal). Volontairement SANS miroir NEXT_PUBLIC : le navigateur apprend
-  // l'état par ce que la page lui passe.
+  // Upsell « 2e kit » — coupe-circuit serveur (docs/upsell-duo, D16, CO-41),
+  // FERMÉ PAR DÉFAUT : le service n'est autorisé que si la variable vaut
+  // "on", "true", "1" ou "yes" ; absente, vide ou inconnue = coupé, sans
+  // aucune lecture en base. Autorisé, il n'est servi que si l'interrupteur de
+  // l'admin (upsell_settings.enabled) l'autorise aussi. Texte libre : une
+  // valeur inconnue ne doit pas empêcher le serveur de démarrer ; elle est lue
+  // par `lib/upsell/config.ts` (inconnue = coupé, avec journal).
+  // Volontairement SANS miroir NEXT_PUBLIC : le navigateur apprend l'état par
+  // ce que la page lui passe.
   CHECKOUT_UPSELL: z.string().optional(),
   // Fenêtre de dédup du parcours lead→achat (heures). Au-delà, un purchase
   // n'est plus considéré comme « le même parcours » qu'un lead antérieur.

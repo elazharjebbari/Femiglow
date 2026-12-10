@@ -5,6 +5,7 @@
  * `garder_statiques` est extraite puis exécutée dans un dossier temporaire.
  *
  * [revue B1] À la bascule, les fichiers statiques de l'ancienne version restent servis.
+ * [revue B2] Le script dit si `CHECKOUT_UPSELL` est posée, sans jamais la poser ni afficher de contenu.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -100,5 +101,53 @@ describe('[revue B1] bascule — les fichiers statiques de la version quittée r
   it('annuler et le retour automatique gardent aussi les fichiers statiques de la version retirée', () => {
     const copies = distant().match(/garder_statiques \.next \.next-prev/g) ?? [];
     expect(copies).toHaveLength(2);
+  });
+});
+
+describe('[revue B2] variable CHECKOUT_UPSELL — dite posée ou non, jamais posée, jamais affichée', () => {
+  /** Lance `variable_upsell` dans un faux dossier de serveur ; `systemctl` ne rend aucun processus. */
+  function lancer(fichiers: Record<string, string>): string {
+    const root = mkdtempSync(join(tmpdir(), 'deployer-upsell-'));
+    dirs.push(root);
+    mkdirSync(join(root, 'apps/web'), { recursive: true });
+    for (const [name, content] of Object.entries(fichiers)) fichier(join(root, 'apps/web', name), content);
+    const script = `set -euo pipefail\nlog() { echo "$*"; }\nsystemctl() { echo 0; }\n${fonction('variable_upsell')}\nvariable_upsell`;
+    return execFileSync('bash', ['-c', script], { cwd: root, encoding: 'utf8' });
+  }
+
+  it('variable absente : « non », et le rappel que le serveur tient alors l’upsell coupé', () => {
+    const out = lancer({ '.env': 'DATABASE_URL=postgres://utilisateur:motdepasse@hote/base\nAUTRE=valeur-secrete\n' });
+    expect(out).toContain("fichier d'environnement de l'application = non");
+    expect(out).toContain("non trouvée : sans elle, l'upsell est coupé par le serveur");
+    expect(out).toContain('le propriétaire ajoute CHECKOUT_UPSELL=on');
+    expect(out).not.toMatch(/motdepasse|valeur-secrete|postgres:|DATABASE_URL|AUTRE/);
+  });
+
+  it('variable posée dans un fichier : « oui », sans sa valeur ni aucune autre ligne', () => {
+    const out = lancer({
+      '.env': 'DATABASE_URL=postgres://utilisateur:motdepasse@hote/base\n',
+      '.env.production': '# note\nCHECKOUT_UPSELL=valeur-a-ne-pas-montrer\nJETON=abc123\n',
+    });
+    expect(out).toContain("fichier d'environnement de l'application = oui");
+    expect(out).not.toContain('non trouvée');
+    expect(out).not.toMatch(/valeur-a-ne-pas-montrer|motdepasse|JETON|abc123|note/);
+  });
+
+  it('une variable au nom voisin ou en commentaire ne compte pas', () => {
+    const out = lancer({ '.env': '# CHECKOUT_UPSELL=on\nNEXT_CHECKOUT_UPSELL=on\nCHECKOUT_UPSELL_AUTRE=on\n' });
+    expect(out).toContain("fichier d'environnement de l'application = non");
+  });
+
+  it('verifier appelle le contrôle ; aucune ligne du script n’écrit la variable', () => {
+    const script = distant();
+    const verifier = script.slice(script.indexOf('if [ "$MODE" = verifier ]; then'), script.indexOf('if [ "$MODE" = preparer ]; then'));
+    expect(verifier).toContain('\n  variable_upsell\n');
+    // Écritures possibles d'une variable : redirection, sed -i, tee, systemctl set-environment/edit.
+    const lignes = source.split('\n').filter((line) => line.includes('CHECKOUT_UPSELL') && !line.trimStart().startsWith('#'));
+    expect(lignes.length).toBeGreaterThan(0);
+    for (const line of lignes) {
+      expect(line).not.toMatch(/>>|[^2]>\s*[\w./$"]|sed -i|\btee\b|set-environment|systemctl edit/);
+    }
+    expect(source).not.toMatch(/set-environment|systemctl edit/);
   });
 });

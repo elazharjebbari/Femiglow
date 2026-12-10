@@ -739,7 +739,7 @@ export const UPSELL_LOG = {
   mediaFailed: 'upsell.media_failed',
   // Service
   hiddenStock: 'upsell.hidden_stock',
-  /** `CHECKOUT_UPSELL` porte une valeur autre que `on` ou `off` : lue comme `on`. */
+  /** `CHECKOUT_UPSELL` porte une valeur inconnue : lue comme « coupé » (CO-41 ; avant : lue comme `on`). */
   configUnknownValue: 'upsell.config.unknown_value',
   // État de la fiche
   stateSaved: 'upsell.state.saved',

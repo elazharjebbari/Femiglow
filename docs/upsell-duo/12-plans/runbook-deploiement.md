@@ -48,6 +48,7 @@ bash bin/deployer-upsell.sh verifier
 | Dépendances modifiées : aucune (`pnpm-lock.yaml`, tout `package.json`, `pnpm-workspace.yaml`, `.npmrc`) | « REFUS » : le serveur n'installe rien |
 | Migrations en attente pour la branche : `0089_upsell_init`, seule (aperçu en lecture seule, même règle d'empreinte que le lanceur du projet) | « REFUS » |
 | Taille de la base et place pour la sauvegarde | « ATTENTION » : faire de la place, `migrer` refuserait |
+| « variable CHECKOUT_UPSELL posée : environnement du service en cours = non ; fichier d'environnement de l'application = non » (présence seulement : ni la valeur ni aucune autre ligne ne sort) | « oui » avant le palier P1 : le coupe-circuit du serveur n'est plus fermé, seul l'interrupteur de l'admin tient le service coupé. À constater par le propriétaire ; le script ne retire rien |
 | « étape suivante : … » puis « VERIFICATION TERMINEE : rien n'a été modifié » | — |
 
 `verifier` se relance à tout moment : après `preparer` il annonce « étape suivante : migrer », après `migrer` « compiler sur le Mac, puis installer », avec l'état de l'interrupteur.
@@ -120,7 +121,7 @@ bash bin/deployer-upsell.sh installer
 |---|---|---|---|
 | 5.1 | Le formulaire est celui d'avant | `/kit` et `/ar/kit` sur un téléphone : aucune carte, total inchangé | `bash bin/deployer-upsell.sh annuler` ⛔ |
 | 5.2 | Une commande de test passe et arrive dans Trello | Numéro du propriétaire ; l'annuler ensuite | idem |
-| 5.3 | L'atelier s'ouvre, tout est vide, interrupteur sur « coupé » | `/admin/upsell` | Lire les journaux |
+| 5.3 | L'atelier s'ouvre, tout est vide, interrupteur sur « coupé » ; les réglages disent que le serveur coupe le service (variable `CHECKOUT_UPSELL` absente : attendu jusqu'au palier P1) | `/admin/upsell`, `/admin/upsell/settings` | Lire les journaux |
 | 5.4 | Droits : la matrice enregistrée connaît la ressource `upsell` | `/admin/settings`, éditeur des droits : enregistrer une fois | Seul le `superadmin` entre dans l'atelier, les autres reçoivent 403 (prévu par UPS-011) |
 | 5.5 | Le lendemain : commandes du jour dans la norme, aucun journal `upsell.*` | `bash bin/deployer-accuse.sh mesurer` (lecture seule) ⛔ | Chercher avant d'ouvrir le palier P1 |
 
@@ -160,11 +161,11 @@ La sauvegarde de l'étape 2.1 ne se restaure **pas** pour annuler l'upsell : ell
 ## 8. Ce que le script ne fait pas
 
 - Il n'allume pas le service : `upsell_settings.enabled` reste à `false` jusqu'au palier P1, depuis l'admin.
-- Il ne pose aucune variable : `CHECKOUT_UPSELL` vaut « en marche » par défaut ; c'est l'interrupteur de l'admin qui tient le service coupé.
+- Il ne pose ni ne retire aucune variable. Le coupe-circuit du serveur est **fermé par défaut** (revue B2, CO-41) : sans `CHECKOUT_UPSELL=on` (ou `true`, `1`, `yes`) dans l'environnement du service, l'upsell est coupé et ne lit rien en base, quel que soit l'interrupteur de l'admin. Après ce déploiement le service est donc coupé deux fois. L'ouverture, au palier P1, demande d'ajouter `CHECKOUT_UPSELL=on` à l'environnement du serveur puis de redémarrer le service : **c'est une action du propriétaire** (`mise-en-ligne.md` §1 bis). `verifier` et la fin d'`installer` disent seulement si la variable est posée.
 - Il ne compile pas sur le serveur.
 - Il ne tue aucun processus par son nom : seul celui qui écoute sur 8019 est arrêté, et seulement s'il l'a lancé (port déjà occupé : refus).
 - Il n'installe aucune dépendance : un changement de `package.json` ou de `pnpm-lock.yaml` le fait refuser.
-- Il ne lit pas le `.env` du serveur : seul `node --env-file=.env` le charge pour le script de migration. Les adresses qui apparaîtraient dans une erreur sont masquées avant affichage.
+- Il n'affiche rien du `.env` du serveur : `node --env-file=.env` le charge pour le script de migration, et le contrôle de la variable `CHECKOUT_UPSELL` y compte les lignes qui commencent par ce nom, sans en sortir aucune (ni dans les autres fichiers `.env*` de l'application, ni dans l'environnement du processus du service). Les adresses qui apparaîtraient dans une erreur sont masquées avant affichage.
 - Il ne se lance pas sans terminal : un agent ou une tâche planifiée est refusé avant toute connexion.
 
 Codes de retour : 1 mode inconnu · 2 refus sur le Mac · 3 refus sur le serveur · 4 essai en échec, aucune bascule · 5 échec après bascule, retour arrière fait · 6 état inattendu ou migration en échec, à constater · 7 un autre passage est en cours · 8 la branche vocale est passée avant.
@@ -173,6 +174,7 @@ Codes de retour : 1 mode inconnu · 2 refus sur le Mac · 3 refus sur le serveur
 
 - `bin/deployer-upsell.sh` est écrit (UPS-056) et **n'a jamais tourné** : ni contre le serveur, ni en local. Contrôlé par `bash -n` (partie Mac et partie serveur), par relecture contre `deployer-stock.sh` et `deployer-accuse.sh`, et par l'essai de quelques fragments isolés. `shellcheck` n'est pas installé sur le Mac. Le premier `verifier` est donc aussi le premier essai réel du script : le lire ligne à ligne.
 - La reprise des fichiers statiques (revue B1) utilise `rsync -a --ignore-existing` sur le serveur ; la fonction a été essayée sur le Mac dans un dossier temporaire (`apps/web/scripts/__tests__/deployer-upsell.test.ts`), pas sur le serveur. Les fichiers statiques s'accumulent d'une installation à l'autre (quelques Mo par version) : rien ne les purge. Déployer reste à faire à l'heure creuse.
+- Le contrôle de la variable (`variable_upsell`) lit `/proc/<processus du service>/environ` et les fichiers `.env*` de `apps/web` ; essayé sur le Mac avec de faux fichiers seulement. Si le service prend ses variables ailleurs (autre fichier d'environnement de systemd lu après le démarrage du processus, par exemple), le contrôle le verra dans l'environnement du processus, pas dans un fichier.
 - Présents sur le serveur, supposés d'après les deux modèles ou non vus du tout : `rsync`, `flock`, `sha256sum`, `pg_restore`, `ss`, `df --output`, bash 4.4 ou plus, `node` dans le chemin de root, l'utilisateur `nodeapp`, le service `femiglow`.
 - Le code de la redirection de `/admin/upsell` sans session (302, 303, 307 ou 308 acceptés) n'a pas été observé.
 - Une migration de la voix déjà jouée en base alors que ni la source servie ni la branche ne portent son fichier ne serait pas vue par le garde-fou de renumérotation.

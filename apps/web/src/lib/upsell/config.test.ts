@@ -1,8 +1,9 @@
 // @vitest-environment node
 /**
- * Coupe-circuit serveur CHECKOUT_UPSELL (UPS-005) : off coupe tout, absent = on,
- * valeur inconnue = on avec journal ; jamais de lecture de la base.
- * Décision CO-03 : `off`, `false`, `0` et `no` coupent, sans égard à la casse.
+ * Coupe-circuit serveur CHECKOUT_UPSELL (UPS-005), FERMÉ PAR DÉFAUT depuis la
+ * décision CO-41 (revue B2, remplace CO-03) : le service n'est autorisé que
+ * pour `on`, `true`, `1` ou `yes`, sans égard à la casse ; absente, vide ou
+ * inconnue = coupé (inconnue : journal) ; jamais de lecture de la base.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -36,38 +37,37 @@ afterEach(() => {
   vi.doUnmock('@/lib/db/client');
 });
 
-describe('isUpsellEnvOn — variable du serveur', () => {
-  it('off coupe', async () => {
-    expect((await loadWith('off')).isUpsellEnvOn()).toBe(false);
+describe('isUpsellEnvOn — variable du serveur, fermée par défaut [revue B2, CO-41]', () => {
+  it('absente : COUPÉ, sans journal', async () => {
+    expect((await loadWith(undefined)).isUpsellEnvOn()).toBe(false);
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it.each(['OFF', ' off ', 'Off\n'])('%j coupe aussi (casse et espaces ignorés)', async (value) => {
+  it.each(['', ' ', '\n'])('vide %j : coupé, sans journal', async (value) => {
     expect((await loadWith(value)).isUpsellEnvOn()).toBe(false);
-  });
-
-  it('absente : ouvert (défaut on)', async () => {
-    expect((await loadWith(undefined)).isUpsellEnvOn()).toBe(true);
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it.each(['on', 'ON', ''])('%j : ouvert, sans journal', async (value) => {
-    expect((await loadWith(value)).isUpsellEnvOn()).toBe(true);
-    expect(warn).not.toHaveBeenCalled();
-  });
+  it.each(['on', 'true', '1', 'yes', 'ON', 'True', 'YES', ' on ', 'on\n', '\tyes '])(
+    '%j autorise (casse et espaces ignorés), sans journal',
+    async (value) => {
+      expect((await loadWith(value)).isUpsellEnvOn()).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
 
-  // CO-03 : celui qui écrit « false », « 0 » ou « no » veut couper.
-  it.each(['false', '0', 'no', 'FALSE', 'False', 'No', 'NO', ' false ', '0\n', '\tno '])(
-    '%j coupe, sans journal [CO-03]',
+  it.each(['off', 'OFF', ' off ', 'Off\n', 'false', '0', 'no', 'FALSE', 'No', ' false ', '0\n', '\tno '])(
+    '%j coupe, sans journal',
     async (value) => {
       expect((await loadWith(value)).isUpsellEnvOn()).toBe(false);
       expect(warn).not.toHaveBeenCalled();
     },
   );
 
-  it.each(['non', 'offf', 'true', '1', 'yes', 'oui', '00', 'faux', 'n', 'null', 'disabled'])('valeur inconnue %j : ouvert, avec journal', async (value) => {
+  // Scénario 2 de la revue : une faute de frappe en voulant couper (ou ouvrir) ne laisse jamais ouvert.
+  it.each(['non', 'offf', 'disabled', 'oui', 'onn', 'enabled', '00', '11', 'faux', 'n', 'y', 'null'])('valeur inconnue %j : COUPÉ, avec journal', async (value) => {
     const config = await loadWith(value);
-    expect(config.isUpsellEnvOn()).toBe(true);
+    expect(config.isUpsellEnvOn()).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
     const line = JSON.parse(String(warn.mock.calls[0]?.[0])) as Record<string, unknown>;
     expect(line).toEqual({
@@ -75,7 +75,7 @@ describe('isUpsellEnvOn — variable du serveur', () => {
       event: UPSELL_LOG.configUnknownValue,
       variable: 'CHECKOUT_UPSELL',
       length: value.length,
-      readAs: 'on',
+      readAs: 'off',
     });
     // La valeur n'est pas écrite dans le journal, et il ne part qu'une fois.
     expect(String(warn.mock.calls[0]?.[0])).not.toContain(`"${value}"`);
@@ -91,12 +91,12 @@ describe('isUpsellEnvOn — variable du serveur', () => {
     expect(env.CHECKOUT_UPSELL).toBe('n-importe-quoi');
   });
 
-  it('off rend faux sans lire la base', async () => {
+  it.each([undefined, 'off', 'offf'])('%j rend faux sans lire la base', async (value) => {
     const db = vi.fn(() => {
       throw new Error('la base ne doit pas être lue');
     });
     vi.doMock('@/lib/db/client', () => ({ db }));
-    const config = await loadWith('off');
+    const config = await loadWith(value);
     expect(config.isUpsellEnvOn()).toBe(false);
     expect(db).not.toHaveBeenCalled();
   });
@@ -105,22 +105,30 @@ describe('isUpsellEnvOn — variable du serveur', () => {
 describe('readUpsellEnvSwitch — lecture pure', () => {
   it('rend la valeur et dit si elle est reconnue', async () => {
     const { readUpsellEnvSwitch } = await loadWith(undefined);
-    expect(readUpsellEnvSwitch(undefined)).toEqual({ value: 'on', recognized: true });
+    expect(readUpsellEnvSwitch(undefined)).toEqual({ value: 'off', recognized: true });
+    expect(readUpsellEnvSwitch(null)).toEqual({ value: 'off', recognized: true });
+    expect(readUpsellEnvSwitch('')).toEqual({ value: 'off', recognized: true });
     expect(readUpsellEnvSwitch('off')).toEqual({ value: 'off', recognized: true });
     expect(readUpsellEnvSwitch('on')).toEqual({ value: 'on', recognized: true });
-    expect(readUpsellEnvSwitch('true')).toEqual({ value: 'on', recognized: false });
-    expect(readUpsellEnvSwitch(0)).toEqual({ value: 'on', recognized: false });
+    expect(readUpsellEnvSwitch('true')).toEqual({ value: 'on', recognized: true });
+    expect(readUpsellEnvSwitch('disabled')).toEqual({ value: 'off', recognized: false });
+    // Une valeur qui n'est pas une chaîne n'ouvre jamais : la variable du serveur en est toujours une.
+    expect(readUpsellEnvSwitch(1)).toEqual({ value: 'off', recognized: false });
+    expect(readUpsellEnvSwitch(true)).toEqual({ value: 'off', recognized: false });
   });
 
-  it('les quatre valeurs qui coupent sont reconnues [CO-03]', async () => {
-    const { readUpsellEnvSwitch, UPSELL_ENV_OFF_VALUES } = await loadWith(undefined);
+  it('seules quatre valeurs autorisent ; les quatre coupures connues restent reconnues [CO-41]', async () => {
+    const { readUpsellEnvSwitch, UPSELL_ENV_ON_VALUES, UPSELL_ENV_OFF_VALUES } = await loadWith(undefined);
+    expect([...UPSELL_ENV_ON_VALUES]).toEqual(['on', 'true', '1', 'yes']);
     expect([...UPSELL_ENV_OFF_VALUES]).toEqual(['off', 'false', '0', 'no']);
+    for (const value of UPSELL_ENV_ON_VALUES) {
+      expect(readUpsellEnvSwitch(value)).toEqual({ value: 'on', recognized: true });
+      expect(readUpsellEnvSwitch(value.toUpperCase())).toEqual({ value: 'on', recognized: true });
+    }
     for (const value of UPSELL_ENV_OFF_VALUES) {
       expect(readUpsellEnvSwitch(value)).toEqual({ value: 'off', recognized: true });
       expect(readUpsellEnvSwitch(value.toUpperCase())).toEqual({ value: 'off', recognized: true });
     }
-    // Une valeur qui n'est pas une chaîne ne coupe pas : la variable du serveur en est toujours une.
-    expect(readUpsellEnvSwitch(false)).toEqual({ value: 'on', recognized: false });
   });
 });
 

@@ -72,3 +72,11 @@ Passe de finition avant le lot 4 :
 | CO-38 | `use-upsell.ts` ré-exporte `use-composed-cart.ts` au lieu d'en garder une copie ; `renderBlock` est extrait de `UpsellSlot.tsx` dans un module partagé, importé par `UpsellSlot` et par `PhonePreview`. | Finition écrans |
 | CO-39 | « Le kit » d'une offre de départ : la variante du produit `le-kit` lue en base (celle que `/kit` vend), jamais un SKU en dur. | Finition écrans |
 | CO-40 | Éléments non faits et NON attendus avant le premier test : saisie semi-automatique des variables, comparaison de versions, courbe du bandit, découpe par période, durée estimée. Ils sont listés dans le compte rendu final. | — |
+
+## Après la revue indépendante (10/12/2026)
+
+Rapport : `12-plans/revue-independante.md` ; suites données constat par constat en fin de ce rapport.
+
+| N° | Décision |
+|---|---|
+| CO-41 | **Coupe-circuit fermé par défaut — remplace CO-03** (revue B2). Le serveur n'autorise l'upsell QUE si `CHECKOUT_UPSELL` vaut `on`, `true`, `1` ou `yes` (insensible à la casse, espaces ignorés). Variable absente, vide ou inconnue = COUPÉ ; une valeur inconnue laisse le journal `upsell.config.unknown_value` (`readAs: off`). Conséquence garantie par test (`src/lib/upsell/env-absent.pglite.integration.test.ts`) : variable absente, aucune requête sur une table `upsell_*` au rendu de `/kit`, à la commande, au tirage, à la coche ni dans la tâche planifiée. L'ouverture demande d'ajouter `CHECKOUT_UPSELL=on` à l'environnement du serveur puis de redémarrer le service : action du propriétaire (`12-plans/mise-en-ligne.md` §1 bis) ; `bin/deployer-upsell.sh` ne pose pas la variable, `verifier` dit seulement si elle est posée. La ligne `coupe_circuit_serveur` et la décision D16 du référentiel (« défaut : on ») sont remplacées sur ce point. |

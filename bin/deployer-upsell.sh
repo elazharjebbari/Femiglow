@@ -17,8 +17,10 @@
 #
 # Ordre : verifier → preparer → migrer → (bin/compiler-mac.sh) → installer.
 #
-# Ce que le script ne fait jamais : allumer le service (upsell_settings.enabled reste à false,
-# l'ouverture se fait depuis l'admin, palier P1), poser une variable, installer une dépendance,
+# Ce que le script ne fait jamais : allumer le service (upsell_settings.enabled reste à false ; la
+# variable CHECKOUT_UPSELL, sans laquelle le serveur tient l'upsell coupé, n'est ni posée ni retirée :
+# « verifier » dit seulement si elle est posée ; l'ouverture est un geste du propriétaire, palier P1),
+# installer une dépendance,
 # compiler sur le serveur, jouer une migration inverse, afficher un secret.
 #
 # Chaque sous-commande ouvre une session sur le serveur de production : elle demande une
@@ -177,6 +179,30 @@ en_attente() { # référence-git
 }
 table_upsell() { lecture "SELECT to_regclass('public.upsell_settings') IS NOT NULL"; }
 interrupteur() { lecture "SELECT enabled FROM upsell_settings WHERE id = 'default'"; }
+# [revue B2, CO-41] Le coupe-circuit du serveur est fermé par défaut : sans CHECKOUT_UPSELL=on
+# (ou true, 1, yes) dans l'environnement du service, l'upsell ne lit rien et ne sert rien.
+# Ici on dit seulement si la variable est POSÉE : ni sa valeur, ni aucune autre ligne des
+# fichiers regardés ne sort. Le script ne la pose jamais : c'est un geste du propriétaire.
+variable_upsell() {
+  local pid service=non fichier=non f n
+  pid=$(systemctl show -p MainPID --value femiglow 2>/dev/null || true)
+  if [[ "$pid" =~ ^[1-9][0-9]*$ ]] && [ -r "/proc/$pid/environ" ]; then
+    n=$(tr '\0' '\n' < "/proc/$pid/environ" | grep -c '^CHECKOUT_UPSELL=' || true)
+    [ "${n:-0}" = 0 ] || service=oui
+  else
+    service=illisible
+  fi
+  for f in apps/web/.env apps/web/.env.production apps/web/.env.local apps/web/.env.production.local; do
+    [ -f "$f" ] || continue
+    n=$(grep -cE '^[[:space:]]*(export[[:space:]]+)?CHECKOUT_UPSELL=' "$f" || true)
+    [ "${n:-0}" = 0 ] || fichier=oui
+  done
+  log "variable CHECKOUT_UPSELL posée : environnement du service en cours = $service ; fichier d'environnement de l'application = $fichier (présence seulement, valeur non lue)"
+  if [ "$service" != oui ] && [ "$fichier" = non ]; then
+    log "  non trouvée : sans elle, l'upsell est coupé par le serveur, quel que soit l'interrupteur de l'admin (attendu jusqu'au palier P1)"
+  fi
+  log "  ouverture (palier P1) : le propriétaire ajoute CHECKOUT_UPSELL=on à l'environnement du serveur puis redémarre le service ; ce script ne pose ni ne retire la variable"
+}
 code_http() { # adresse [délai] — 000 si aucune réponse
   local code
   code=$(curl -s -o /dev/null -m "${2:-10}" -w '%{http_code}' "$1") || true
@@ -255,6 +281,7 @@ if [ "$MODE" = verifier ]; then
       refus "migrations en attente inattendues : $(tr '\n' ' ' <<<"${ATTENTE:-aucune, et la table upsell_settings manque}")"
     fi
   fi
+  variable_upsell
   log "VERIFICATION TERMINEE : rien n'a été modifié"; exit 0
 fi
 
@@ -466,7 +493,8 @@ for _ in $(seq 1 30); do
     if grep -qF 'data-testid="delivery-estimate"' <<<"$HTML" && ! grep -qF 'data-testid="wizard-upsell"' <<<"$HTML"; then
       log "OK : $(cat .next/BUILD_ID) en ligne, précédent gardé dans .next-prev"
       ENABLED=$(interrupteur || echo "?")
-      log "upsell_settings.enabled = $ENABLED (attendu : f) ; le script n'allume rien : ouverture depuis l'admin, palier P1"
+      log "upsell_settings.enabled = $ENABLED (attendu : f) ; le script n'allume rien : ouverture au palier P1 (variable CHECKOUT_UPSELL=on posée par le propriétaire, puis interrupteur de l'admin)"
+      variable_upsell
       log "retour arrière : bash bin/deployer-upsell.sh annuler"
       [ "$ENABLED" = f ] || { log "ETAT INATTENDU : l'interrupteur n'est pas sur « coupé », à constater par le propriétaire."; exit 6; }
       log "FIN"; exit 0

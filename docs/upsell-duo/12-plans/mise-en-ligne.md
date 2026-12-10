@@ -8,11 +8,24 @@ Toutes les actions de ce fichier sont faites par le propriétaire, ou par un age
 
 | Palier | État | Qui voit la carte | Durée | Tâche |
 |---|---|---|---|---|
-| P0 | Déployé, **service coupé** : `upsell_settings.enabled = false` | Personne. Formulaire identique à aujourd'hui | 24 h au moins | UPS-061 |
-| P1 | **Interne** : service en marche, expérience du premier test créée et laissée **en brouillon** | Seulement qui ouvre `/kit?upsell=<clé de bras>` | Le temps de la recette (un à deux jours) | UPS-062 |
+| P0 | Déployé, **service coupé deux fois** : variable `CHECKOUT_UPSELL` absente de l'environnement du serveur (coupe-circuit fermé par défaut, CO-41 : l'upsell ne lit alors rien en base) et `upsell_settings.enabled = false` | Personne. Formulaire identique à aujourd'hui | 24 h au moins | UPS-061 |
+| P1 | **Interne** : le propriétaire a ajouté `CHECKOUT_UPSELL=on` à l'environnement du serveur et redémarré le service (§1 bis), puis ouvert l'interrupteur de l'admin ; expérience du premier test créée et laissée **en brouillon** | Seulement qui ouvre `/kit?upsell=<clé de bras>` | Le temps de la recette (un à deux jours) | UPS-062 |
 | P2 | **Premier test** : parts fixes, témoin, `auto_switch` à faux, décision à la main (Q9, AR23) | Les fiches tirées dans un bras A, B ou C ; le témoin ne voit rien | 7 jours pleins au moins, 42 au plus | UPS-063 |
 | P3 | **Décision à 7 jours** : gagnant déclaré à la main, test prolongé, ou arrêt | Après bascule : le gagnant, moins la part témoin gardée (10 %) | — | UPS-064 |
 | P4 | **Bilan livraison à 14 jours** après la décision : K07 et K08 relevés dans Trello | Inchangé | — | UPS-065 |
+
+### 1 bis. Ouvrir le coupe-circuit du serveur (revue B2, décision CO-41)
+
+Le serveur n'autorise l'upsell **que** si `CHECKOUT_UPSELL` vaut `on`, `true`, `1` ou `yes` (casse indifférente). Variable absente, vide ou mal écrite : coupé, sans aucune lecture en base pour l'upsell (rendu de `/kit`, commande, renvoi de l'étape 1, tâche planifiée). Une valeur inconnue laisse en plus le journal `upsell.config.unknown_value`.
+
+Ouvrir est une **action du propriétaire, sur le serveur** ; ni un agent, ni `bin/deployer-upsell.sh` ne la font :
+
+1. ajouter la ligne `CHECKOUT_UPSELL=on` à l'environnement du service (là où sont déjà les autres variables de `src/lib/env.ts`) ;
+2. redémarrer le service `femiglow` (la variable est lue une fois, au démarrage) ;
+3. constater : `bash bin/deployer-upsell.sh verifier` écrit « variable CHECKOUT_UPSELL posée : … = oui » (présence seulement, la valeur n'est pas affichée), et `/admin/upsell/settings` écrit « Variable du serveur (CHECKOUT_UPSELL) : service autorisé » ;
+4. alors seulement, ouvrir l'interrupteur de l'admin.
+
+Tant que la variable n'est pas posée, l'interrupteur de l'admin n'a aucun effet : un compte d'admin ne peut pas ouvrir le service à lui seul.
 
 ### Décision ML-1, prise ici : la recette interne se fait sur un brouillon
 
@@ -29,7 +42,7 @@ Si cette règle est refusée : la recette interne se fait sur un serveur local s
 | Palier | À constater avant |
 |---|---|
 | P0 | UPS-059 vert ; UPS-060 fait ; sauvegarde de la base ; une seule migration en attente |
-| P1 | 24 h de P0 sans anomalie : nombre de commandes du jour dans la norme, aucun journal `upsell.*` (le service est coupé, il ne doit rien écrire) ; matrice des droits enregistrée complétée de la ressource `upsell` (`05-back-office/roles.md` §7) |
+| P1 | `CHECKOUT_UPSELL=on` posée par le propriétaire et service redémarré (§1 bis) ; 24 h de P0 sans anomalie : nombre de commandes du jour dans la norme, aucun journal `upsell.*` (le service est coupé, il ne doit rien écrire) ; matrice des droits enregistrée complétée de la ressource `upsell` (`05-back-office/roles.md` §7) |
 | P2 | Recette `11-qualite-tests/recette.md` passée sans ligne bloquante ; essai Baiti et Trello réussi (Q5) ; arabe relu (Q8) ; étiquette « 2e kit retiré » créée (Q7) ; trafic lu (Q3) et reporté dans `09-experimentation/premier-test.yaml` ; état du « lead compté comme achat » relevé (Q4, Q14) ; équipe d'appel prévenue (`10-crm-abandon/confirmation-telephonique.md`) |
 | P3 | 7 jours pleins **et** 400 fiches mûres par bras ; contrôle de répartition sans alerte ; garde-fou lu |
 | P4 | 14 jours depuis la décision ; commandes du test livrées ou retournées dans Trello |
@@ -69,7 +82,7 @@ Du plus léger au plus lourd (`06-donnees/retour-arriere.md`). La base n'est jam
 |---|---|---|---|---|
 | 1 | `/admin/upsell/settings` : interrupteur sur « coupé » | Plus aucune carte. Formulaire identique à aujourd'hui | Immédiat | Compte avec `upsell:publish` |
 | 1 bis | Mettre l'expérience en pause, ou un seul bras | La carte de ce bras disparaît ; les autres continuent | Immédiat | idem |
-| 2 | Variable serveur `CHECKOUT_UPSELL=off`, puis redémarrage du service | Même effet que 1, sans l'admin ni la base | Un redémarrage | Propriétaire, sur le serveur |
+| 2 | Retirer la ligne `CHECKOUT_UPSELL=on` de l'environnement du serveur (ou écrire `CHECKOUT_UPSELL=off` ; toute valeur autre que `on`, `true`, `1`, `yes` coupe, une faute de frappe aussi), puis redémarrage du service | Même effet que 1, sans l'admin ni la base : plus aucune lecture en base pour l'upsell | Un redémarrage | Propriétaire, sur le serveur |
 | 3 | `bash bin/deployer-upsell.sh annuler` : remet `.next-prev` | L'ancien code tourne sur la nouvelle base | Quelques minutes | Propriétaire |
 
 Après un niveau 3, une cliente dont l'onglet est resté ouvert avec la case cochée reçoit un refus `price_mismatch` ; son navigateur retire le 2e kit et renvoie la commande une fois. Elle commande un kit. Détail : `06-donnees/retour-arriere.md` §3.
@@ -88,5 +101,6 @@ Les commandes déjà passées avec un 2e kit restent telles quelles, à tous les
 
 - Le trafic réel de l'étape 2 (Q3) : la durée du palier P2 en dépend. Sous 100 fiches par jour, deux bras au lieu de trois (`09-experimentation/README.md`).
 - Ce que Baiti fait d'une commande à 2 kits (Q5) : c'est l'objet de l'essai de P1.
-- Le niveau 2 du retour arrière suppose que le service relit ses variables au redémarrage, comme les autres variables de `src/lib/env.ts`. Non essayé.
+- L'ouverture (§1 bis) et le niveau 2 du retour arrière supposent que le service relit ses variables au redémarrage, comme les autres variables de `src/lib/env.ts`. Non essayé. L'endroit où le service `femiglow` prend ses variables (unité systemd, fichier d'environnement) n'a pas été lu : c'est le propriétaire qui le sait.
+- Le libellé des réglages de l'atelier dit « La variable du serveur (CHECKOUT_UPSELL) est sur off » quand le serveur coupe ; depuis CO-41 c'est aussi le cas quand la variable est simplement absente. Libellé à reformuler (« n'autorise pas le service »), non modifié ici.
 - La décision ML-1 n'est pas dans le référentiel : à valider.
