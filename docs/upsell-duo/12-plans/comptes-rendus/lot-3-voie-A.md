@@ -1,11 +1,11 @@
 # Compte rendu — lot 3, voie A — l'étape 2 (coquille, carte, remerciement, page /kit)
 
-Date : 2026-12-10. Arbre : `/Users/ahmedelazharjebbari/PycharmProjects/Femiglow-upsell` (partagé). Branche : `feat/upsell-duo`. Premier et dernier commit : `aa160f28` → `389b7d9c`.
+Date : 2026-12-10. Arbre : `/Users/ahmedelazharjebbari/PycharmProjects/Femiglow-upsell` (partagé). Branche : `feat/upsell-duo`. Premier et dernier commit : `aa160f28` → `0a710893` (cinq compléments demandés par le chef d'orchestre : §9, qui remplace ce que les §4, §5 et §8 disent des mêmes points).
 
 ## 1. Résultat en trois lignes
 
 La carte du 2e kit est branchée dans le tunnel de `/kit` : la page charge l'expérience servie, la coquille la fournit au formulaire, la carte s'ouvre à la ville sous le bloc adresse, le total suit dans le récapitulatif, la barre et le bouton du formulaire, le remerciement gagne une ligne seulement s'il y a un 2e kit (ou s'il a été refusé). Service coupé ou hors expérience : coquille, étape 2 et remerciement rendent l'arbre d'avant la tâche, nœud pour nœud, sans appel de plus.
-Rien n'a tourné dans un navigateur : la hauteur à 360 × 640 (A3) n'est pas mesurée. Le brouillon de recette (`/kit?upsell=<clé>`, palier P1) ne marche pas encore : la page ne passe pas le paramètre au composant serveur (§5, §8).
+Rien n'a tourné dans un navigateur : la hauteur à 360 × 640 (A3) n'est pas mesurée. Le brouillon de recette (`/kit?upsell=<clé>`, palier P1) est branché depuis le complément 1 (§9).
 
 ## 2. Tâches
 
@@ -72,3 +72,30 @@ Aucun.
 2. CO-27 : faut-il garder `upsellCents` et `itemsCount` dans la session de `client.ts` (voie de `use-wizard-mutations`) pour que le remerciement ne dise jamais « 2 kits » sur un doublon à un kit ?
 3. Prix barré du total avec code et 2e kit : 278 (aujourd'hui) ou 318 (dossier) ?
 4. La feuille `upsell.css` entre dans le paquet de `/kit` même service coupé. Acceptable, ou faut-il sortir `formatUpsellAmount` de `UpsellPrice.tsx` ?
+
+## 9. Compléments après les réponses du chef d'orchestre
+
+| # | Complément | Commit | Ce qui a été fait |
+|---|---|---|---|
+| 1 | `?upsell=<clé>` sur un brouillon | `5df06a2e` | Constat : les deux `kit/page.tsx` lisaient déjà `searchParams` (`resolveUrlCouponSeed`, `?layout`) et `cookies()` : rendues à la demande avant ce travail. Les 5 fichiers passent donc `searchParams.upsell` (une seule valeur, sinon rien) jusqu'à `upsellQuery`. Rien d'autre n'y change |
+| 4 | Non servi = aucune trace | `5e0ffe6f` | `UpsellSlot` chargé par `next/dynamic` (`ssr: false`), monté seulement si la page sert l'upsell ; un chargement en échec rend « pas de carte » et un journal. Test du graphe d'imports statiques : ni `UpsellSlot`, ni gabarit, ni `use-upsell.ts`, ni `upsell.css` depuis `AddressStepV2`, `ThankYouStep`, `WizardShell`, `KitCommanderSection` |
+| 3 | Prix barré 318 | `d30a31cd` | `checkoutReferenceCents` reçoit `withoutCodeTotalCents` (facultatif) ; barre de l'étape 2 et récapitulatif barrent 199 + 99 + frais. Sans 2e kit : inchangé (tests existants verts) |
+| 5 | Remise du récapitulatif | `9518ba50` | `WizardCartRecap` plafonne la remise aux lignes principales dès qu'une ligne d'upsell est comptée ; sinon, comme avant |
+| 2 | CO-27 | `0a710893` | La session garde `order { upsellCents, itemsCount }` ; le remerciement n'affiche la ligne que si le serveur a compté un 2e kit ; un doublon à un kit, case cochée, affiche un kit, récapitulatif compris (`composeLiveCart` ne compose plus) |
+
+Tests relancés un fichier à la fois après `0a710893` : **500 réussis, 0 échoué** sur 25 fichiers (les trois `test_cible`, plus `shipping-fee`, `WizardCartRecap.shipping` et `.credit`, `use-wizard-mutations` ×3, `use-applied-coupon`, `wizard-client.idempotency`, `use-upsell`, `UpsellSlot`, `page.contract`). eslint sur les fichiers touchés : 0 erreur, 1 avertissement antérieur (`use-wizard-mutations.ts`, dépendances `leadDraft`). `tsc` restreint : aucune erreur.
+
+Écarts et fichiers hors liste de ces compléments :
+
+| Sujet | Détail |
+|---|---|
+| Fichier créé hors liste | `src/components/checkout/upsell/use-composed-cart.ts`. Nécessaire au complément 4 : `use-upsell.ts` importe `UpsellPrice.tsx`, donc `upsell.css` ; tant que la coquille et l'étape 2 y prenaient `useComposedCart`, la feuille restait dans le graphe. Le nouveau fichier porte le même hook (même règle `composeLiveCart`), sans la carte. `use-upsell.ts` n'est pas modifié et garde sa copie de `useComposedCart`, désormais sans appelant hors de ses tests : à remplacer par un ré-export |
+| Fichier modifié hors liste | `src/lib/checkout/state/use-wizard-mutations.ts` : un appel, `recordUpsellOrderResult`, après la réponse de la commande et seulement si la page sert l'upsell. Sans lui, la session ne reçoit jamais la réponse. 4 cas ajoutés à `use-wizard-mutations.upsell.test.tsx` |
+| Chemin | `client.ts` est dans `src/lib/upsell/`, pas dans `src/components/checkout/upsell/` |
+| `WizardCartRecap.tsx` | En plus du plafond : prop facultative `withoutCodeTotalCents`, pour que le récapitulatif et la barre barrent le même prix |
+| Remerciement après rechargement | La session est en mémoire : page rechargée sur le remerciement, la ligne « 2 kits » n'est plus affichée (le récapitulatif, lui, reste à « 2 × ») |
+| Tirage | La carte étant chargée à la demande, la demande de tirage part après le chargement de son module, pas au montage de l'étape 2 |
+
+Noms ajoutés : `UpsellOrderOutcome`, `recordUpsellOrderResult`, champ `order` de la session ; `withoutCodeTotalCents` ; option `promoCodeApplied` de `useComposedCart` ; `upsellQuery` dans `KitPageLayoutProps`.
+
+Non vérifié, en plus du §4 : le découpage réel des paquets par Next (le test porte sur le graphe d'imports, pas sur une compilation) ; l'échec de chargement du module de la carte (code écrit, non simulé).
