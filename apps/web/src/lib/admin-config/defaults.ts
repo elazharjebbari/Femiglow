@@ -36,12 +36,14 @@ export const navDefault: NavConfig = {
     { key: 'webhooks', label: 'Webhooks', href: '/admin/webhooks', icon: 'webhook', position: 7 },
     { key: 'audit', label: 'Audit', href: '/admin/audit', icon: 'list', position: 8 },
     { key: 'coupons', label: 'Coupons', href: '/admin/coupons', icon: 'tag', position: 9 },
+    // L'atelier de l'upsell : après « Coupons » (05-back-office/navigation.md §1).
+    { key: 'upsell', label: 'Upsell', href: '/admin/upsell', icon: 'layers', position: 10 },
     {
       key: 'settings',
       label: 'Réglages',
       href: '/admin/settings',
       icon: 'gear',
-      position: 10,
+      position: 11,
       requiresRole: 'admin',
     },
   ],
