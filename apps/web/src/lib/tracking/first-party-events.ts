@@ -1,4 +1,5 @@
 import { ADDRESS_STEP_EVENTS } from '@/lib/tracking/address-step-events';
+import { UPSELL_EVENTS } from '@/lib/upsell/tracking-events';
 
 /**
  * Événements strictement first-party : ingérés par `/api/track` et stockés
@@ -17,11 +18,16 @@ import { ADDRESS_STEP_EVENTS } from '@/lib/tracking/address-step-events';
  * pixel client ne le voit) ; côté serveur, le dispatch providers l'ignore.
  *
  * `address_*` : diagnostic de l'étape 2 du wizard, sans valeur publicitaire.
+ *
+ * `upsell_*` (docs/upsell-duo, D12) : vue, coche, décoche et détail de
+ * l'encadré « 2e kit ». Internes : jamais relayés à Meta, Google ou TikTok.
+ * Seul `purchase` porte la valeur augmentée.
  */
 export const FIRST_PARTY_ONLY_EVENTS: ReadonlySet<string> = new Set([
   'web_vitals',
   'kit_checkout_exposure',
   ...Object.values(ADDRESS_STEP_EVENTS),
+  ...Object.values(UPSELL_EVENTS),
 ]);
 
 export function isFirstPartyOnlyEvent(eventName: string): boolean {

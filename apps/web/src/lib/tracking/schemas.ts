@@ -12,6 +12,12 @@ import {
   HERO_MEDIA_VARIANT_MAX_LENGTH,
   HERO_MEDIA_VARIANT_PATTERN,
 } from '@/lib/kit/hero-media';
+import {
+  UPSELL_EVENT_LIMITS,
+  UPSELL_EVENT_LOCALES,
+  UPSELL_ID_PATTERNS,
+  UPSELL_PLACEMENTS,
+} from '@/lib/upsell/tracking-events';
 
 /**
  * Images du hero /kit par audience (cf. lib/kit/hero-media.ts) : valeurs de
@@ -55,7 +61,33 @@ const purchaseParams = ecommerceParams.extend({
   shipping: z.number().nonnegative().optional(),
   // jpid de parcours (présent si un lead a précédé) — dédup CAPI avec le lead.
   meta_purchase_eid: z.string().optional(),
+  // Upsell « 2e kit » (docs/upsell-duo) : présents seulement si la fiche est
+  // dans une expérience. Ils passeraient déjà grâce au `passthrough` ; les
+  // déclarer sert à contrôler leur type. `upsell_value` est en MAD.
+  upsell_selected: z.boolean().optional(),
+  upsell_value: z.number().finite().nonnegative().max(UPSELL_EVENT_LIMITS.maxPriceMad).optional(),
+  upsell_arm: z.string().regex(UPSELL_ID_PATTERNS.arm).optional(),
 });
+
+// Upsell « 2e kit » (docs/upsell-duo/08-suivi-analytique). Schémas stricts :
+// identifiants et nombres seulement, aucun texte saisi, aucun texte de
+// présentation. First-party uniquement (cf. first-party-events). `upsell_price`
+// est en MAD, pas en centimes.
+const upsellCommonShape = {
+  upsell_experiment: z.string().regex(UPSELL_ID_PATTERNS.experiment),
+  upsell_arm: z.string().regex(UPSELL_ID_PATTERNS.arm),
+  upsell_offer: z.string().regex(UPSELL_ID_PATTERNS.offer),
+  upsell_presentation: z.string().regex(UPSELL_ID_PATTERNS.presentation),
+  upsell_placement: z.enum(UPSELL_PLACEMENTS),
+  upsell_price: z.number().finite().nonnegative().max(UPSELL_EVENT_LIMITS.maxPriceMad),
+  locale: z.enum(UPSELL_EVENT_LOCALES),
+};
+const upsellMs = z.number().int().nonnegative().max(UPSELL_EVENT_LIMITS.maxMs);
+const upsellToggleCount = z
+  .number()
+  .int()
+  .min(UPSELL_EVENT_LIMITS.minToggleCount)
+  .max(UPSELL_EVENT_LIMITS.maxToggleCount);
 
 const generateLeadParams = z
   .object({
@@ -586,6 +618,15 @@ export const eventSchemas: Record<string, z.ZodTypeAny> = {
     })
     .strict(),
   address_note_opened: z.object({ step2_variant: step2VariantSchema }).strict(),
+  // Upsell « 2e kit » — événements internes de l'encadré (D12 : jamais relayés).
+  upsell_view: z.object({ ...upsellCommonShape, ms_since_step_view: upsellMs.optional() }).strict(),
+  upsell_select: z
+    .object({ ...upsellCommonShape, toggle_count: upsellToggleCount, ms_since_view: upsellMs.optional() })
+    .strict(),
+  upsell_unselect: z
+    .object({ ...upsellCommonShape, toggle_count: upsellToggleCount, ms_since_select: upsellMs.optional() })
+    .strict(),
+  upsell_details_open: z.object(upsellCommonShape).strict(),
 };
 
 export type KnownEventName = keyof typeof eventSchemas;
@@ -680,6 +721,11 @@ const eventCategoryByName: Record<string, TrackingEventCategory> = {
   address_cta_visible: 'engagement',
   address_step_abandon: 'engagement',
   address_note_opened: 'engagement',
+  // Upsell « 2e kit » — événements internes de l'encadré.
+  upsell_view: 'engagement',
+  upsell_select: 'engagement',
+  upsell_unselect: 'engagement',
+  upsell_details_open: 'engagement',
 };
 
 export function getEventCategory(name: string): TrackingEventCategory {

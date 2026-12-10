@@ -453,6 +453,16 @@ export interface PurchaseInput {
    */
   meta_purchase_eid?: string;
   step2_variant?: Step2Variant;
+  /**
+   * Upsell « 2e kit » (docs/upsell-duo) : absents si la fiche n'est dans
+   * aucune expérience (upsell coupé) — le `dataLayer` est alors celui
+   * d'aujourd'hui. `upsell_selected` : faux pour le témoin ou une case non
+   * cochée. `upsell_value` : montant des lignes d'upsell en MAD (réponse du
+   * serveur, pas du navigateur). `upsell_arm` : bras de la fiche (`uar_…`).
+   */
+  upsell_selected?: boolean;
+  upsell_value?: number;
+  upsell_arm?: string;
 }
 
 export interface PurchaseEvent extends WizardContext {
@@ -467,6 +477,9 @@ export interface PurchaseEvent extends WizardContext {
   payment_type?: PaymentType;
   meta_purchase_eid?: string;
   step2_variant?: Step2Variant;
+  upsell_selected?: boolean;
+  upsell_value?: number;
+  upsell_arm?: string;
 }
 
 export function buildPurchaseEvent(input: PurchaseInput): PurchaseEvent {
@@ -481,6 +494,11 @@ export function buildPurchaseEvent(input: PurchaseInput): PurchaseEvent {
     payment_type: input.payment_type,
     meta_purchase_eid: input.meta_purchase_eid,
     step2_variant: input.step2_variant,
+    // Clés absentes (pas `undefined`) quand l'upsell est coupé : `withWizardContext`
+    // les retire. `upsell_selected: false` est une valeur, elle est gardée.
+    upsell_selected: input.upsell_selected,
+    upsell_value: input.upsell_value,
+    upsell_arm: input.upsell_arm || undefined,
   }) as PurchaseEvent;
 }
 
