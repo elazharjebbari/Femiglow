@@ -151,3 +151,76 @@ describe('checkoutReferenceCents', () => {
     ).toBeNull();
   });
 });
+
+// Upsell « 2e kit » (UPS-027, AR06) : la remise est plafonnée aux lignes principales.
+describe('creditBaseCents — plafond de la remise aux lignes principales', () => {
+  const appels = [
+    { cartTotalCents: 19900, creditCents: 0, shippingCents: 3500 },
+    { cartTotalCents: 19900, creditCents: 10000, shippingCents: 3500 },
+    { cartTotalCents: 9900, creditCents: 50000, shippingCents: 3500 },
+    { cartTotalCents: 19900, creditCents: 9000, shippingCents: 0 },
+    { cartTotalCents: 0, creditCents: 5000, shippingCents: 4500 },
+  ];
+
+  it.each(appels)('absent : même résultat qu’avec le total du panier pour base (%o)', (appel) => {
+    const explicite = { ...appel, creditBaseCents: appel.cartTotalCents };
+    expect(checkoutTotalCents(appel)).toBe(checkoutTotalCents(explicite));
+    // Panier vide : sans le paramètre, le prix barré garde son comportement d'avant
+    // (il ne regarde que `creditCents`) ; avec, une remise nulle ne barre rien.
+    if (appel.cartTotalCents > 0) {
+      expect(checkoutReferenceCents(appel)).toBe(checkoutReferenceCents(explicite));
+    }
+    // Formule d'avant l'upsell, recopiée : le résultat d'aujourd'hui ne bouge pas.
+    const credit = Math.max(0, Math.min(appel.creditCents, appel.cartTotalCents));
+    expect(checkoutTotalCents(appel)).toBe(appel.cartTotalCents - credit + appel.shippingCents);
+  });
+
+  it('cas P09 : crédit 250 MAD, kit 199 + 2e kit 99 → plafonné au kit, 134 MAD à payer', () => {
+    const appel = { cartTotalCents: 29800, creditCents: 25000, shippingCents: 3500 };
+    expect(checkoutTotalCents({ ...appel, creditBaseCents: 19900 })).toBe(13400);
+    // Sans le paramètre, le plafond d'aujourd'hui (toutes les lignes) donnerait 48 + 35.
+    expect(checkoutTotalCents(appel)).toBe(4800 + 3500);
+  });
+
+  it('GLOW99 et 2e kit à 59 MAD : 99 + 59 + frais', () => {
+    expect(
+      checkoutTotalCents({
+        cartTotalCents: 19900 + 5900,
+        creditCents: 10000,
+        shippingCents: 3500,
+        creditBaseCents: 19900,
+      }),
+    ).toBe(15800 + 3500);
+  });
+
+  it('base supérieure au panier ou négative : bornée, jamais de total négatif', () => {
+    expect(
+      checkoutTotalCents({ cartTotalCents: 9900, creditCents: 50000, shippingCents: 3500, creditBaseCents: 99999 }),
+    ).toBe(3500);
+    expect(
+      checkoutTotalCents({ cartTotalCents: 9900, creditCents: 5000, shippingCents: 3500, creditBaseCents: -1 }),
+    ).toBe(9900 + 3500);
+  });
+
+  it('prix barré : l’écart égale la remise réellement appliquée', () => {
+    const appel = { cartTotalCents: 29800, creditCents: 25000, shippingCents: 3500, creditBaseCents: 19900 };
+    const reference = checkoutReferenceCents(appel);
+    expect(reference).toBe(29800 + 3500);
+    expect(reference! - checkoutTotalCents(appel)).toBe(19900);
+  });
+
+  it('prix barré : une remise ramenée à zéro par le plafond ne barre rien', () => {
+    expect(
+      checkoutReferenceCents({ cartTotalCents: 9900, creditCents: 5000, shippingCents: 3500, creditBaseCents: 0 }),
+    ).toBeNull();
+    expect(
+      checkoutReferenceCents({
+        cartTotalCents: 9900,
+        compareAtTotalCents: 19900,
+        creditCents: 5000,
+        shippingCents: 3500,
+        creditBaseCents: 0,
+      }),
+    ).toBe(19900 + 3500);
+  });
+});
