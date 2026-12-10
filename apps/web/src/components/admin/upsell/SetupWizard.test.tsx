@@ -823,7 +823,7 @@ describe('SetupWizard — lancement (étape 5)', () => {
     expect(screen.getByTestId('assistant-controle-unique')).toHaveTextContent('Autre test');
     tick();
     expect(screen.getByTestId('assistant-lancer')).toBeDisabled();
-    expect(screen.getByTestId('assistant-raison')).toHaveTextContent('Coupe-circuit du serveur actif');
+    expect(screen.getByTestId('assistant-raison')).toHaveTextContent('Service autorisé par la variable du serveur (CHECKOUT_UPSELL)');
   });
 
   it('expérience déjà lancée : l\'écran de fin se lit sur son état, sans mémoire de l\'assistant', async () => {

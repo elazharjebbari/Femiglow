@@ -129,8 +129,18 @@ describe('SettingsForm — interrupteur général', () => {
     serve(result({}, 'off'));
     show();
     await toggle();
-    expect(screen.getByTestId('reglages-serveur-off')).toHaveTextContent('Le coupe-circuit du serveur est sur off. L\'interrupteur ci-dessous n\'a pas d\'effet tant que la variable n\'est pas remise.');
-    expect(screen.getByTestId('reglages-serveur')).toHaveTextContent('Coupe-circuit du serveur (CHECKOUT_UPSELL) : coupé (off)');
+    expect(screen.getByTestId('reglages-serveur-off')).toHaveTextContent('La variable du serveur (CHECKOUT_UPSELL) est sur off : le service est coupé. L\'interrupteur ci-dessous n\'a pas d\'effet tant que la variable n\'est pas remise.');
+    expect(screen.getByTestId('reglages-serveur')).toHaveTextContent('Variable du serveur (CHECKOUT_UPSELL) : service coupé par le serveur (off)');
+  });
+
+  it('variable du serveur permise : le libellé dit que le service est autorisé, sans le mot « actif »', async () => {
+    serve(result({}, 'on'));
+    show();
+    await toggle();
+    expect(screen.queryByTestId('reglages-serveur-off')).toBeNull();
+    const line = screen.getByTestId('reglages-serveur');
+    expect(line).toHaveTextContent('Variable du serveur (CHECKOUT_UPSELL) : service autorisé');
+    expect(line.textContent).not.toMatch(/actif|coupe-circuit/i);
   });
 });
 

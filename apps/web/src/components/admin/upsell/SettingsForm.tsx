@@ -215,7 +215,7 @@ export function SettingsForm({ canPublish }: SettingsFormProps) {
           {upsellText('upsell.reglages.service.aide')} {upsellExtraText('upsell.plus.reglages.coupe.detail')}
         </p>
         <p className="text-sm text-stone-600" data-testid="reglages-serveur">
-          {upsellText('upsell.reglages.serveur')} (CHECKOUT_UPSELL) : {upsellText(serverOff ? 'upsell.reglages.serveur.off' : 'upsell.reglages.serveur.actif')}
+          {upsellText('upsell.reglages.serveur')} (CHECKOUT_UPSELL) : {upsellText(serverOff ? 'upsell.reglages.serveur.coupe' : 'upsell.reglages.serveur.autorise')}
         </p>
 
         {pending?.kind === 'switch' ? (
