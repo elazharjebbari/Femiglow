@@ -40,6 +40,12 @@ export const CHECKOUT_RATE_LIMITS = {
   email_optin: 20,
   coupon_redeem: 30,
   stock_notify: 10,
+  /**
+   * Upsell « 2e kit » : PATCH …/upsell (tirage du bras à l'entrée de l'étape 2,
+   * puis exposition, coche et décoche). Appel secondaire, large comme le
+   * brouillon d'adresse : une cliente qui hésite coche et décoche plusieurs fois.
+   */
+  upsell_state: 120,
 } as const;
 
 export type CheckoutRateScope = keyof typeof CHECKOUT_RATE_LIMITS;

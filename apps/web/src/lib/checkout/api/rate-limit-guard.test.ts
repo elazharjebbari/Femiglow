@@ -68,6 +68,30 @@ describe('limite de débit du tunnel', () => {
     expect(last?.status).toBe(429);
   });
 
+  it(`upsell (PATCH …/upsell) : portée upsell_state, ${CHECKOUT_RATE_LIMITS.upsell_state} appels puis 429, sans toucher aux autres portées`, async () => {
+    const now = 1_000_000;
+    expect(CHECKOUT_RATE_LIMITS.upsell_state).toBe(120);
+    for (let i = 0; i < CHECKOUT_RATE_LIMITS.upsell_state; i += 1) {
+      expect(await checkoutRateLimit(req('41.5.5.5'), 'upsell_state', now)).toBeNull();
+    }
+    expect((await checkoutRateLimit(req('41.5.5.5'), 'upsell_state', now))?.status).toBe(429);
+    expect(await checkoutRateLimit(req('41.5.5.5'), 'address_draft', now)).toBeNull();
+    expect(await checkoutRateLimit(req('41.5.5.5'), 'order_create', now)).toBeNull();
+  });
+
+  it('les plafonds d\'avant l\'upsell n\'ont pas bougé', () => {
+    expect(CHECKOUT_RATE_LIMITS).toMatchObject({
+      lead_create: 30,
+      address_update: 60,
+      address_draft: 200,
+      payment_select: 60,
+      order_create: 20,
+      email_optin: 20,
+      coupon_redeem: 30,
+      stock_notify: 10,
+    });
+  });
+
   it('CHECKOUT_RATE_LIMIT_OFF=1 coupe la limite', async () => {
     process.env.CHECKOUT_RATE_LIMIT_OFF = '1';
     try {
