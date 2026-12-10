@@ -8,7 +8,7 @@
  */
 import { redirect } from 'next/navigation';
 
-import { Overview, parseUpsellOverviewPeriod } from '@/components/admin/upsell/Overview';
+import { Overview, type UpsellOverviewPeriod } from '@/components/admin/upsell/Overview';
 import type { RbacAction } from '@/lib/admin-config/types';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import { requireUpsell } from '@/lib/upsell/admin/guard';
@@ -19,6 +19,15 @@ import { readUpsellStock } from '@/lib/upsell/serve';
 export const dynamic = 'force-dynamic';
 
 const ROUTE = '/admin/upsell';
+
+/**
+ * Période lue dans l'URL ; valeur inconnue : 14 jours. Écrite ici : une
+ * fonction d'un module client ne s'appelle pas depuis un composant serveur.
+ */
+function readPeriod(raw: string | string[] | undefined): UpsellOverviewPeriod {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return value === '7' || value === '14' || value === '30' || value === 'all' ? value : '14';
+}
 
 async function can(action: RbacAction): Promise<boolean> {
   try {
@@ -44,5 +53,5 @@ export default async function AdminUpsellPage({ searchParams }: { searchParams?:
   if (!(await can('read'))) redirect('/admin');
   const [canWrite, canPublish, stock] = await Promise.all([can('write'), can('publish'), readActiveOffersStock()]);
 
-  return <Overview period={parseUpsellOverviewPeriod(searchParams?.period)} canWrite={canWrite} canPublish={canPublish} stock={stock} />;
+  return <Overview period={readPeriod(searchParams?.period)} canWrite={canWrite} canPublish={canPublish} stock={stock} />;
 }
