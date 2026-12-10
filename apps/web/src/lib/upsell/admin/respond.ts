@@ -39,7 +39,9 @@ import {
   UPSELL_OFFER_TYPES,
   UPSELL_PLACEMENTS,
   UPSELL_PRICE_CASES,
+  UPSELL_STRATEGIES,
   UPSELL_TEMPLATES,
+  upsellArmKeySchema,
   upsellContentSchema,
   upsellEligibilitySchema,
   upsellKeySchema,
@@ -51,6 +53,7 @@ import {
 } from '@/lib/upsell/contracts';
 import { upsellDecisionLogRepo } from '@/lib/upsell/db/repos/decision-log';
 import { servedArmCondition } from '@/lib/upsell/db/repos/offers';
+import { upsellPresentationsRepo } from '@/lib/upsell/db/repos/presentations';
 import { upsellArm, upsellExperiment, upsellPresentation } from '@/lib/upsell/db/schema';
 import {
   isUniqueViolation,
@@ -432,3 +435,167 @@ export const upsellPreviewSchema = z
   .refine((input) => input.presentationId !== undefined || input.template !== undefined, {
     message: 'presentationId ou template requis.',
   });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Expériences
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Liste fermée des actions de pilotage (`POST …/experiments/[id]/{action}`). */
+export const UPSELL_EXPERIMENT_ROUTE_ACTIONS = ['start', 'pause', 'resume', 'stop', 'declare-winner', 'rollback'] as const;
+export type UpsellExperimentRouteAction = (typeof UPSELL_EXPERIMENT_ROUTE_ACTIONS)[number];
+
+export function isUpsellExperimentRouteAction(value: string): value is UpsellExperimentRouteAction {
+  return (UPSELL_EXPERIMENT_ROUTE_ACTIONS as readonly string[]).includes(value);
+}
+
+const EXPERIMENT_KEY_ALIASES: Readonly<Record<string, string>> = {
+  auto_switch: 'autoSwitch',
+  holdout_pct: 'holdoutPct',
+  min_days: 'minDays',
+  min_per_arm: 'minPerArm',
+  strategy_config: 'strategyConfig',
+};
+const ARM_KEY_ALIASES: Readonly<Record<string, string>> = {
+  is_control: 'isControl',
+  base_weight_bp: 'baseWeightBp',
+  presentation_id: 'presentationId',
+};
+
+function renameKeys(value: unknown, aliases: Readonly<Record<string, string>>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const alias = aliases[key];
+    // Les deux écritures d'un même champ dans un même corps : laissées telles quelles, le schéma strict refuse.
+    out[alias !== undefined && !(alias in value) ? alias : key] = entry;
+  }
+  return out;
+}
+
+/**
+ * Accepte le corps d'une expérience écrit comme `09-experimentation/premier-test.yaml`
+ * (`auto_switch`, `holdout_pct`, `arms[].is_control`, `arms[].base_weight_bp`…) :
+ * les clés connues sont ramenées à l'écriture du code. Rien d'autre n'est touché.
+ */
+export function normalizeExperimentBody(raw: unknown): unknown {
+  const body = renameKeys(raw, EXPERIMENT_KEY_ALIASES);
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return body;
+  const arms = (body as { arms?: unknown }).arms;
+  return Array.isArray(arms) ? { ...body, arms: arms.map((arm) => renameKeys(arm, ARM_KEY_ALIASES)) } : body;
+}
+
+const armInputSchema = z
+  .object({
+    key: upsellArmKeySchema,
+    label: z.string().trim().min(1).max(120),
+    isControl: z.boolean(),
+    /** Identifiant `upr_…`, ou nul pour le témoin. */
+    presentationId: upsellObjectId.nullable().optional(),
+    /** Écriture de premier-test.yaml : la présentation désignée par son identifiant ou par son nom ; nul pour le témoin. */
+    presentation: z.string().trim().min(1).max(80).nullable().optional(),
+    baseWeightBp: z.number().int().min(0).max(10000),
+  })
+  .strict()
+  .refine((arm) => !(arm.presentationId != null && arm.presentation != null), { message: 'presentationId ou presentation, pas les deux.' });
+export type UpsellArmInput = z.infer<typeof armInputSchema>;
+
+const experimentShape = {
+  key: upsellKeySchema,
+  name: z.string().trim().min(1).max(120),
+  placement: z.enum(UPSELL_PLACEMENTS),
+  strategy: z.enum(UPSELL_STRATEGIES),
+  strategyConfig: z.record(z.unknown()),
+  holdoutPct: z.number().int().min(5).max(50),
+  autoSwitch: z.boolean(),
+  /** 7 jours pleins au moins (AR02). */
+  minDays: z.number().int().min(7).max(365),
+  /** 400 fiches mûres au moins par bras (AR02). */
+  minPerArm: z.number().int().min(400).max(1_000_000),
+  /** Le témoin et 1 à 5 bras d'encadré. */
+  arms: z.array(armInputSchema).max(6),
+};
+
+export const upsellExperimentCreateSchema = z
+  .object({
+    key: experimentShape.key,
+    name: experimentShape.name,
+    placement: experimentShape.placement.optional(),
+    strategy: experimentShape.strategy.optional(),
+    strategyConfig: experimentShape.strategyConfig.optional(),
+    holdoutPct: experimentShape.holdoutPct.optional(),
+    autoSwitch: experimentShape.autoSwitch.optional(),
+    minDays: experimentShape.minDays.optional(),
+    minPerArm: experimentShape.minPerArm.optional(),
+    arms: experimentShape.arms,
+  })
+  .strict();
+
+const armStatusSchema = z
+  .object({ armId: upsellObjectId, status: z.enum(['active', 'paused']), reason: z.string().trim().min(1).max(500).optional() })
+  .strict();
+
+const deliveryCheckSchema = z
+  .object({
+    deliveredTwoKitsPct: z.number().min(0).max(100),
+    deliveredOneKitPct: z.number().min(0).max(100),
+    removedAtCall: z.number().int().min(0),
+    verdict: z.enum(['confirm', 'rollback']),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+
+/**
+ * Brouillon : tout champ de l'expérience (droit `write`). Expérience lancée :
+ * `armStatus` (pause ou reprise d'un bras) ou `deliveryCheck` (clôture du rappel
+ * livraison), seuls dans le corps (droit `publish`).
+ */
+export const upsellExperimentPatchSchema = z
+  .object({ ...experimentShape, armStatus: armStatusSchema, deliveryCheck: deliveryCheckSchema, expectedUpdatedAt })
+  .partial()
+  .strict()
+  .superRefine((patch, ctx) => {
+    const keys = Object.keys(patch).filter((key) => key !== 'expectedUpdatedAt');
+    if (keys.length === 0) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Aucun champ à modifier.' });
+    const steering = keys.filter((key) => key === 'armStatus' || key === 'deliveryCheck');
+    if (steering.length > 0 && keys.length > 1) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [steering[0] ?? 'armStatus'], message: 'Un geste de pilotage s\'envoie seul.' });
+    }
+  });
+
+export const upsellExperimentActionSchema = z
+  .object({
+    expectedUpdatedAt: expectedUpdatedAt.optional(),
+    /** `declare-winner` : le bras retenu. */
+    armId: upsellObjectId.optional(),
+    reason: z.string().trim().min(1).max(500).optional(),
+    /** `declare-winner` avant les seuils : décision « en connaissance de cause ». */
+    beforeThresholds: z.boolean().optional(),
+  })
+  .strict();
+
+/**
+ * Remplace `presentation` (identifiant ou nom) par `presentationId`. Un nom
+ * désigne la présentation publiée de version la plus haute qui le porte, à
+ * défaut la version la plus haute. Rend les références introuvables.
+ */
+export async function resolveArmPresentations(
+  arms: readonly UpsellArmInput[],
+): Promise<{ arms: Array<{ key: string; label: string; isControl: boolean; presentationId: string | null; baseWeightBp: number }>; unknown: string[] }> {
+  const references = arms.flatMap((arm) => (arm.presentation != null ? [arm.presentation] : []));
+  const all = references.length > 0 ? await upsellPresentationsRepo.list() : [];
+  const unknown: string[] = [];
+  const resolved = arms.map((arm) => {
+    let presentationId = arm.presentationId ?? null;
+    if (arm.presentation != null) {
+      const reference = arm.presentation;
+      const candidates = all
+        .filter((row) => row.id === reference || row.name === reference)
+        .sort((a, b) => Number(b.status === 'published') - Number(a.status === 'published') || b.version - a.version);
+      const [match] = candidates;
+      if (match) presentationId = match.id;
+      else unknown.push(reference);
+    }
+    return { key: arm.key, label: arm.label, isControl: arm.isControl, presentationId, baseWeightBp: arm.baseWeightBp };
+  });
+  return { arms: resolved, unknown };
+}
