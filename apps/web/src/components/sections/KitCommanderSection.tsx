@@ -44,6 +44,7 @@ import { DEFAULT_WIZARD_FEATURES } from '@/lib/checkout/copy/wizard-copy';
 import { WizardScrollContainerProvider } from '@/components/checkout/wizard/wizard-scroll-container';
 import type { CartSnapshot } from '@/lib/checkout/schemas/common';
 import { useWizardStore, type WizardFormContext } from '@/lib/checkout/state/wizard-store';
+import type { UpsellServed } from '@/lib/upsell/contracts';
 import {
   COMMANDER_ANCHOR_ID,
   openCommander,
@@ -116,6 +117,42 @@ export interface KitCommanderSectionProps {
   checkoutConfig?: KitCheckoutConfig;
   /** Libellés localisés du panneau de commande (défaut FR). */
   sheetStrings?: KitCommanderSheetStrings;
+  /**
+   * Upsell « 2e kit » (docs/upsell-duo, UPS-047) — ce que la page a chargé
+   * côté serveur (`loadServedUpsell`). Absent ou `null` : service coupé ou rien
+   * à servir, le formulaire est strictement celui d'avant l'upsell.
+   */
+  upsell?: UpsellServed | null;
+}
+
+/**
+ * Recette de l'upsell (AR21) : `?upsell=off` masque la carte, `?upsell=<clé de
+ * bras>` force un bras. Mêmes valeurs que `UPSELL_FORCE_QUERY_PARAM` et
+ * `UPSELL_FORCE_OFF_VALUE` (`lib/upsell/config.ts`, module du serveur : il lit
+ * les variables d'environnement et n'est pas importé dans le navigateur).
+ */
+export const UPSELL_QUERY_PARAM = 'upsell';
+export const UPSELL_QUERY_OFF = 'off';
+
+/**
+ * Ce que le formulaire reçoit, une fois `?upsell=` lu dans le navigateur.
+ * Service coupé (`served` nul) : toujours `null`, le paramètre est ignoré.
+ *  - `off` : rien, le formulaire d'aujourd'hui ;
+ *  - clé d'un bras servi : ce bras est demandé au tirage (`forcedArmKey`). Le
+ *    serveur reste juge : il le reconnaît, marque la fiche « forcée » et
+ *    l'écarte des statistiques ;
+ *  - autre valeur, ou clé déjà reconnue par le serveur au chargement : inchangé.
+ */
+export function resolveUpsellForVisit(
+  served: UpsellServed | null | undefined,
+  rawParam: string | null | undefined,
+): UpsellServed | null {
+  if (!served) return null;
+  const value = (rawParam ?? '').trim().toLowerCase();
+  if (value === '') return served;
+  if (value === UPSELL_QUERY_OFF) return null;
+  if (served.forcedArmKey !== null) return served;
+  return served.arms.some((arm) => arm.key === value) ? { ...served, forcedArmKey: value } : served;
 }
 
 export interface KitCommanderSheetStrings {
@@ -235,6 +272,7 @@ export function KitCommanderSection({
   welcomeCoupon,
   checkoutConfig = DEFAULT_KIT_CHECKOUT_CONFIG,
   sheetStrings = DEFAULT_KIT_COMMANDER_SHEET_STRINGS,
+  upsell,
 }: KitCommanderSectionProps) {
   const mode = useCommanderLauncherStore((s) => s.mode);
   const isSheetOpen = useCommanderLauncherStore((s) => s.isSheetOpen);
@@ -272,6 +310,18 @@ export function KitCommanderSection({
       visitorId: step2AckNeedsVisitor(step2AckSharePct, override) ? getAnonymousId() : null,
     });
   }, [step2AckSharePct]);
+
+  // Upsell « 2e kit » — recette par l'URL (AR21). Comme les variantes
+  // ci-dessus : rien de ceci n'alimente le rendu serveur (le formulaire attend
+  // l'hydratation). Sans upsell servi, l'URL n'est même pas lue.
+  const servedUpsell = useMemo(() => {
+    if (!upsell) return null;
+    if (typeof window === 'undefined') return upsell;
+    return resolveUpsellForVisit(
+      upsell,
+      new URLSearchParams(window.location.search).get(UPSELL_QUERY_PARAM),
+    );
+  }, [upsell]);
 
   const formContext = useMemo<WizardFormContext>(
     () => ({
@@ -375,6 +425,8 @@ export function KitCommanderSection({
             }
       }
       paymentMethods={['cod']}
+      // Upsell : la prop n'est posée que si la page sert quelque chose.
+      {...(servedUpsell ? { upsell: servedUpsell } : {})}
     />
   );
 
