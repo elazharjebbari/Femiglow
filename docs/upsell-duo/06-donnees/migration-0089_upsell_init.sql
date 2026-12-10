@@ -6,6 +6,14 @@
 --
 -- Règles tenues par ce fichier :
 --  - rejouable : IF NOT EXISTS partout, contraintes ajoutées sous garde ;
+--  - AUCUNE clé étrangère entre une table existante et une table upsell_*,
+--    dans aucun sens (revue indépendante, constat I1) : orders.upsell_arm_id,
+--    order_items.upsell_offer_id, upsell_presentation.media_id,
+--    upsell_assignment.chat_lead_id et .order_id, les colonnes created_by et
+--    updated_by sont de simples colonnes, l'intégrité est contrôlée par le
+--    code. Un TRUNCATE … CASCADE (outil de réinitialisation) sur une table de
+--    l'upsell ne peut donc pas vider orders par ricochet, ni l'inverse. Les
+--    clés étrangères qui restent relient les tables upsell_* entre elles ;
 --  - aucune colonne existante modifiée ni supprimée ;
 --  - colonnes ajoutées à orders, order_items, chat_lead : nulles ou avec
 --    défaut constant (ajout sans réécriture de table), ignorées par l'ancien code ;
@@ -24,9 +32,7 @@ CREATE TABLE IF NOT EXISTS "upsell_settings" (
   "updated_by" text,
   CONSTRAINT "upsell_settings_singleton_check" CHECK ("id" = 'default'),
   CONSTRAINT "upsell_settings_holdout_check" CHECK ("holdout_default_pct" BETWEEN 5 AND 50),
-  CONSTRAINT "upsell_settings_guardrail_check" CHECK ("guardrail_drop_bp" BETWEEN 0 AND 10000),
-  CONSTRAINT "upsell_settings_updated_by_fk"
-    FOREIGN KEY ("updated_by") REFERENCES "admin_users"("id") ON DELETE SET NULL
+  CONSTRAINT "upsell_settings_guardrail_check" CHECK ("guardrail_drop_bp" BETWEEN 0 AND 10000)
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "upsell_offer" (
@@ -48,9 +54,7 @@ CREATE TABLE IF NOT EXISTS "upsell_offer" (
   CONSTRAINT "upsell_offer_lines_check" CHECK (jsonb_typeof("lines") = 'array'),
   CONSTRAINT "upsell_offer_eligibility_check" CHECK (jsonb_typeof("eligibility") = 'object'),
   CONSTRAINT "upsell_offer_crm_label_check" CHECK (char_length(btrim("crm_label")) BETWEEN 1 AND 60),
-  CONSTRAINT "upsell_offer_max_per_order_check" CHECK ("max_per_order" BETWEEN 1 AND 5),
-  CONSTRAINT "upsell_offer_created_by_fk"
-    FOREIGN KEY ("created_by") REFERENCES "admin_users"("id") ON DELETE SET NULL
+  CONSTRAINT "upsell_offer_max_per_order_check" CHECK ("max_per_order" BETWEEN 1 AND 5)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "upsell_offer_key_uniq" ON "upsell_offer" ("key");
@@ -83,12 +87,8 @@ CREATE TABLE IF NOT EXISTS "upsell_presentation" (
   CONSTRAINT "upsell_presentation_style_check" CHECK (jsonb_typeof("style") = 'object'),
   CONSTRAINT "upsell_presentation_offer_fk"
     FOREIGN KEY ("offer_id") REFERENCES "upsell_offer"("id") ON DELETE RESTRICT,
-  CONSTRAINT "upsell_presentation_media_fk"
-    FOREIGN KEY ("media_id") REFERENCES "media"("id") ON DELETE SET NULL,
   CONSTRAINT "upsell_presentation_source_fk"
-    FOREIGN KEY ("source_presentation_id") REFERENCES "upsell_presentation"("id") ON DELETE SET NULL,
-  CONSTRAINT "upsell_presentation_created_by_fk"
-    FOREIGN KEY ("created_by") REFERENCES "admin_users"("id") ON DELETE SET NULL
+    FOREIGN KEY ("source_presentation_id") REFERENCES "upsell_presentation"("id") ON DELETE SET NULL
 );
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "upsell_presentation_offer_idx" ON "upsell_presentation" ("offer_id", "status");
@@ -127,9 +127,7 @@ CREATE TABLE IF NOT EXISTS "upsell_experiment" (
   CONSTRAINT "upsell_experiment_min_days_check" CHECK ("min_days" >= 1),
   CONSTRAINT "upsell_experiment_min_per_arm_check" CHECK ("min_per_arm" >= 1),
   CONSTRAINT "upsell_experiment_dates_check"
-    CHECK ("ended_at" IS NULL OR "started_at" IS NULL OR "ended_at" >= "started_at"),
-  CONSTRAINT "upsell_experiment_created_by_fk"
-    FOREIGN KEY ("created_by") REFERENCES "admin_users"("id") ON DELETE SET NULL
+    CHECK ("ended_at" IS NULL OR "started_at" IS NULL OR "ended_at" >= "started_at")
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "upsell_experiment_key_uniq" ON "upsell_experiment" ("key");
@@ -215,11 +213,7 @@ CREATE TABLE IF NOT EXISTS "upsell_assignment" (
   CONSTRAINT "upsell_assignment_experiment_fk"
     FOREIGN KEY ("experiment_id") REFERENCES "upsell_experiment"("id") ON DELETE RESTRICT,
   CONSTRAINT "upsell_assignment_arm_fk"
-    FOREIGN KEY ("arm_id") REFERENCES "upsell_arm"("id") ON DELETE RESTRICT,
-  CONSTRAINT "upsell_assignment_chat_lead_fk"
-    FOREIGN KEY ("chat_lead_id") REFERENCES "chat_lead"("id") ON DELETE CASCADE,
-  CONSTRAINT "upsell_assignment_order_fk"
-    FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE SET NULL
+    FOREIGN KEY ("arm_id") REFERENCES "upsell_arm"("id") ON DELETE RESTRICT
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "upsell_assignment_lead_experiment_uniq"
@@ -286,28 +280,10 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conname = 'order_items_upsell_offer_fk' AND conrelid = to_regclass('order_items')
-  ) THEN
-    ALTER TABLE "order_items"
-      ADD CONSTRAINT "order_items_upsell_offer_fk"
-      FOREIGN KEY ("upsell_offer_id") REFERENCES "upsell_offer"("id") ON DELETE SET NULL;
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
     WHERE conname = 'orders_upsell_cents_check' AND conrelid = to_regclass('orders')
   ) THEN
     ALTER TABLE "orders"
       ADD CONSTRAINT "orders_upsell_cents_check" CHECK ("upsell_cents" >= 0);
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname = 'orders_upsell_arm_fk' AND conrelid = to_regclass('orders')
-  ) THEN
-    ALTER TABLE "orders"
-      ADD CONSTRAINT "orders_upsell_arm_fk"
-      FOREIGN KEY ("upsell_arm_id") REFERENCES "upsell_arm"("id") ON DELETE SET NULL;
   END IF;
 
   IF NOT EXISTS (
@@ -335,3 +311,24 @@ CREATE INDEX IF NOT EXISTS "chat_lead_upsell_selected_idx" ON "chat_lead" ("crea
 INSERT INTO "upsell_settings" ("id", "enabled", "holdout_default_pct", "guardrail_drop_bp")
 VALUES ('default', false, 10, 150)
 ON CONFLICT ("id") DO NOTHING;
+--> statement-breakpoint
+-- Revue I1 — bases de test où une forme antérieure de ce fichier a déjà été
+-- jouée : les clés étrangères entre tables existantes et tables upsell_* sont
+-- retirées. Sans effet ailleurs (la production ne les a jamais eues).
+ALTER TABLE "orders" DROP CONSTRAINT IF EXISTS "orders_upsell_arm_fk";
+--> statement-breakpoint
+ALTER TABLE "order_items" DROP CONSTRAINT IF EXISTS "order_items_upsell_offer_fk";
+--> statement-breakpoint
+ALTER TABLE "upsell_presentation" DROP CONSTRAINT IF EXISTS "upsell_presentation_media_fk";
+--> statement-breakpoint
+ALTER TABLE "upsell_presentation" DROP CONSTRAINT IF EXISTS "upsell_presentation_created_by_fk";
+--> statement-breakpoint
+ALTER TABLE "upsell_assignment" DROP CONSTRAINT IF EXISTS "upsell_assignment_chat_lead_fk";
+--> statement-breakpoint
+ALTER TABLE "upsell_assignment" DROP CONSTRAINT IF EXISTS "upsell_assignment_order_fk";
+--> statement-breakpoint
+ALTER TABLE "upsell_settings" DROP CONSTRAINT IF EXISTS "upsell_settings_updated_by_fk";
+--> statement-breakpoint
+ALTER TABLE "upsell_offer" DROP CONSTRAINT IF EXISTS "upsell_offer_created_by_fk";
+--> statement-breakpoint
+ALTER TABLE "upsell_experiment" DROP CONSTRAINT IF EXISTS "upsell_experiment_created_by_fk";

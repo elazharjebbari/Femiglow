@@ -116,10 +116,14 @@ describe('migration de l\'upsell — passes', () => {
       if (/^CREATE (UNIQUE )?INDEX/u.test(statement) || /^CREATE TABLE/u.test(statement)) {
         expect(statement).toMatch(/IF NOT EXISTS/u);
       }
-      if (/^ALTER TABLE/u.test(statement)) {
-        expect(statement).toMatch(/ADD COLUMN IF NOT EXISTS/u);
+      // Seul retrait admis : une clé étrangère entre tables existantes et tables de l'upsell (revue I1).
+      const sqlOnly = statement.replace(/^--.*$/gmu, '').trim();
+      const dropsCrossKey = /^ALTER TABLE "[a-z_]+" DROP CONSTRAINT IF EXISTS "[a-z_]+_fk";$/u.test(sqlOnly);
+      if (/^ALTER TABLE/u.test(sqlOnly) && !dropsCrossKey) {
+        expect(sqlOnly).toMatch(/ADD COLUMN IF NOT EXISTS/u);
       }
-      expect(statement).not.toMatch(/\bDROP\b|\bCONCURRENTLY\b|ALTER COLUMN|RENAME/u);
+      if (!dropsCrossKey) expect(sqlOnly).not.toMatch(/\bDROP\b/u);
+      expect(sqlOnly).not.toMatch(/\bCONCURRENTLY\b|ALTER COLUMN|RENAME|\bTRUNCATE\b|^DELETE\b/u);
     }
   });
 
@@ -238,15 +242,16 @@ describe('migration de l\'upsell — l\'ancien code écrit toujours', () => {
     const [order] = await bench.db.select().from(orders).where(eq(orders.id, 'o_duo'));
     expect(order).toMatchObject({ upsellCents: 5900, upsellArmId: 'uar_brasa000000000000001' });
 
-    // Offre supprimée de force : la ligne reste, son lien passe à nul (SET NULL).
+    // Offre et bras supprimés de force : la commande et sa ligne ne bougent pas. Ce sont de
+    // simples colonnes (revue I1) : l'identifiant reste, les lectures tolèrent un nom introuvable.
     await bench.client.exec(`DELETE FROM upsell_arm; DELETE FROM upsell_presentation; DELETE FROM upsell_offer;`);
     expect(await one(`SELECT line_kind, upsell_offer_id, name FROM order_items WHERE id = 'oi_2'`)).toEqual({
       line_kind: 'upsell',
-      upsell_offer_id: null,
+      upsell_offer_id: 'uof_test0000000000000001',
       name: 'Kit duo',
     });
     expect(await one(`SELECT upsell_arm_id, upsell_cents FROM orders WHERE id = 'o_duo'`)).toEqual({
-      upsell_arm_id: null,
+      upsell_arm_id: 'uar_brasa000000000000001',
       upsell_cents: 5900,
     });
   });
@@ -292,9 +297,10 @@ describe('migration de l\'upsell — écritures interdites refusées', () => {
     );
     await refuse(`UPDATE order_items SET line_kind = 'bonus' WHERE id = 'oi_1'`);
     await refuse(`UPDATE order_items SET compare_at_unit_price_cents = 0 WHERE id = 'oi_1'`);
-    await refuse(`UPDATE order_items SET upsell_offer_id = 'uof_inconnue' WHERE id = 'oi_1'`);
     await refuse(`UPDATE orders SET upsell_cents = -1 WHERE id = 'o_1'`);
-    await refuse(`UPDATE orders SET upsell_arm_id = 'uar_inconnu' WHERE id = 'o_1'`);
+    // Simples colonnes, sans clé étrangère (revue I1) : la base ne juge pas l'identifiant, le code si.
+    await accepte(`UPDATE order_items SET upsell_offer_id = 'uof_inconnue' WHERE id = 'oi_1'`);
+    await accepte(`UPDATE orders SET upsell_arm_id = 'uar_inconnu' WHERE id = 'o_1'`);
     await refuse(`UPDATE chat_lead SET upsell_state = '[]'::jsonb`);
     await accepte(`UPDATE order_items SET line_kind = 'upsell', upsell_offer_id = 'uof_test0000000000000001' WHERE id = 'oi_1'`);
   });
@@ -380,11 +386,18 @@ describe('migration de l\'upsell — écritures interdites refusées', () => {
     await bench.client.exec(`INSERT INTO orders (id, total_cents, currency) VALUES ('o_2', 19300, 'MAD')`);
     await accepte(`UPDATE upsell_assignment SET order_id = 'o_2', order_net_cents = 15800, upsell_cents = 5900`);
 
-    // Un bras ou une expérience qui a des fiches ne se supprime pas ; la fiche emporte sa ligne.
+    // Un bras ou une expérience qui a des fiches ne se supprime pas (clés internes à l'upsell).
     await refuse(`DELETE FROM upsell_arm WHERE id = 'uar_brasa000000000000001'`);
     await refuse(`DELETE FROM upsell_experiment`);
+    // Fiche ou commande supprimée : la ligne de mesure reste telle quelle (aucune clé vers
+    // chat_lead ni orders, revue I1 ; plus de SET NULL qui heurtait la contrainte de paire, M5).
+    await bench.client.exec(`DELETE FROM orders WHERE id = 'o_2'`);
     await bench.client.exec(`DELETE FROM chat_lead WHERE id = 'cl_test00000000000000001'`);
-    expect(await one(`SELECT count(*)::int AS n FROM upsell_assignment`)).toEqual({ n: 0 });
+    expect(await one(`SELECT order_id, order_net_cents, chat_lead_id FROM upsell_assignment`)).toEqual({
+      order_id: 'o_2',
+      order_net_cents: 15800,
+      chat_lead_id: 'cl_test00000000000000001',
+    });
   });
 
   it('une offre visée par une présentation, une présentation visée par un bras ne se suppriment pas', async () => {
@@ -424,5 +437,164 @@ describe('migration de l\'upsell — écritures interdites refusées', () => {
     expect(presentation?.style).toEqual({ fond: 'sable', bordure: 'aucune', accent: 'encre' });
     expect(experiment?.strategyConfig).toEqual({ decision: { prob_best_min: 0.97 } });
     expect(experiment).toMatchObject({ strategy: 'fixed', holdoutPct: 10, autoSwitch: false, minDays: 7, minPerArm: 400 });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [revue I1] Aucune clé étrangère entre les tables existantes et les tables upsell_*
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Clés étrangères de la base : table qui porte la clé → table visée. */
+async function foreignKeys(): Promise<Array<{ name: string; from: string; to: string }>> {
+  const result = await bench.client.query<{ name: string; from: string; to: string }>(
+    `SELECT c.conname AS name, f.relname AS "from", t.relname AS "to"
+       FROM pg_constraint c
+       JOIN pg_class f ON f.oid = c.conrelid
+       JOIN pg_class t ON t.oid = c.confrelid
+      WHERE c.contype = 'f'
+      ORDER BY c.conname`,
+  );
+  return result.rows;
+}
+
+const isUpsellTable = (name: string): boolean => name.startsWith('upsell_');
+
+/** Les neuf clés de la forme antérieure du fichier, telles qu'une base de test a pu les recevoir. */
+const OLD_CROSS_KEYS: ReadonlyArray<readonly [table: string, name: string, definition: string]> = [
+  ['orders', 'orders_upsell_arm_fk', `FOREIGN KEY ("upsell_arm_id") REFERENCES "upsell_arm"("id") ON DELETE SET NULL`],
+  ['order_items', 'order_items_upsell_offer_fk', `FOREIGN KEY ("upsell_offer_id") REFERENCES "upsell_offer"("id") ON DELETE SET NULL`],
+  ['upsell_presentation', 'upsell_presentation_media_fk', `FOREIGN KEY ("media_id") REFERENCES "media"("id") ON DELETE SET NULL`],
+  ['upsell_presentation', 'upsell_presentation_created_by_fk', `FOREIGN KEY ("created_by") REFERENCES "admin_users"("id") ON DELETE SET NULL`],
+  ['upsell_assignment', 'upsell_assignment_chat_lead_fk', `FOREIGN KEY ("chat_lead_id") REFERENCES "chat_lead"("id") ON DELETE CASCADE`],
+  ['upsell_assignment', 'upsell_assignment_order_fk', `FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE SET NULL`],
+  ['upsell_settings', 'upsell_settings_updated_by_fk', `FOREIGN KEY ("updated_by") REFERENCES "admin_users"("id") ON DELETE SET NULL`],
+  ['upsell_offer', 'upsell_offer_created_by_fk', `FOREIGN KEY ("created_by") REFERENCES "admin_users"("id") ON DELETE SET NULL`],
+  ['upsell_experiment', 'upsell_experiment_created_by_fk', `FOREIGN KEY ("created_by") REFERENCES "admin_users"("id") ON DELETE SET NULL`],
+];
+
+const TRUNCATE_ALL = `TRUNCATE upsell_decision_log, upsell_assignment, upsell_arm, upsell_experiment, upsell_presentation, upsell_offer, order_items, orders, chat_lead, media`;
+
+/** Une commande à 2 kits complète, une fiche affectée, une présentation avec image. */
+async function seedSoldOrder() {
+  await bench.client.exec(TRUNCATE_ALL);
+  await seed();
+  await bench.client.exec(`
+    INSERT INTO media (id) VALUES ('me_test');
+    UPDATE upsell_presentation SET media_id = 'me_test';
+    INSERT INTO orders (id, chat_lead_id, total_cents, currency, upsell_cents, upsell_arm_id)
+      VALUES ('o_duo', 'cl_test00000000000000001', 19300, 'MAD', 5900, 'uar_brasa000000000000001');
+    INSERT INTO order_items (id, order_id, sku, name, quantity, unit_price_cents, line_kind, upsell_offer_id)
+      VALUES ('oi_1', 'o_duo', 'FEMI-KIT-100', 'Pack FemiGlow', 1, 9900, 'main', NULL),
+             ('oi_2', 'o_duo', 'FEMI-KIT-100', 'Kit duo', 1, 5900, 'upsell', 'uof_test0000000000000001');
+    INSERT INTO upsell_assignment (id, experiment_id, arm_id, chat_lead_id, locale, order_id, order_net_cents, upsell_cents)
+      VALUES ('uas_1', 'uex_test0000000000000001', 'uar_brasa000000000000001', 'cl_test00000000000000001', 'fr', 'o_duo', 15800, 5900);
+  `);
+}
+
+const countOf = async (table: string): Promise<number> => (await one<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`))?.n ?? -1;
+
+describe('[revue I1] aucune clé étrangère entre tables existantes et tables de l\'upsell', () => {
+  it('après la migration : chaque clé étrangère relie deux tables upsell_*', async () => {
+    const keys = await foreignKeys();
+    expect(keys.map((key) => key.name)).toEqual([
+      'upsell_arm_experiment_fk',
+      'upsell_arm_presentation_fk',
+      'upsell_assignment_arm_fk',
+      'upsell_assignment_experiment_fk',
+      'upsell_decision_log_experiment_fk',
+      'upsell_experiment_winner_arm_fk',
+      'upsell_presentation_offer_fk',
+      'upsell_presentation_source_fk',
+    ]);
+    for (const key of keys) {
+      expect(isUpsellTable(key.from), `${key.name} : ${key.from}`).toBe(true);
+      expect(isUpsellTable(key.to), `${key.name} → ${key.to}`).toBe(true);
+    }
+  });
+
+  it('le schéma Drizzle ne déclare aucune clé vers une table existante, ni depuis une table existante', () => {
+    for (const table of UPSELL_TABLES) {
+      for (const key of getTableConfig(table).foreignKeys) {
+        const target = getTableConfig(key.reference().foreignTable).name;
+        expect(isUpsellTable(target), `${getTableConfig(table).name} → ${target}`).toBe(true);
+      }
+    }
+    for (const table of [orders, orderItems]) {
+      const targets = getTableConfig(table).foreignKeys.map((key) => getTableConfig(key.reference().foreignTable).name);
+      expect(targets.filter(isUpsellTable)).toEqual([]);
+    }
+    const source = readFileSync(resolve(__dirname, 'schema.ts'), 'utf8');
+    expect(source).not.toMatch(/from '@\/lib\/db\/schema'|from '@\/lib\/chat\/db\/schema'/u);
+  });
+
+  it('base de test où l\'ancienne forme a été jouée : la migration rejouée trois fois retire les neuf clés, sans toucher aux données', async () => {
+    await seedSoldOrder();
+    for (const [table, name, definition] of OLD_CROSS_KEYS) {
+      await bench.client.exec(`ALTER TABLE "${table}" ADD CONSTRAINT "${name}" ${definition}`);
+    }
+    const before = await foreignKeys();
+    expect(before.filter((key) => isUpsellTable(key.from) !== isUpsellTable(key.to))).toHaveLength(9);
+
+    for (let pass = 1; pass <= 3; pass += 1) {
+      await expect(bench.applyMigration(), `passe ${pass}`).resolves.toBeUndefined();
+      const keys = await foreignKeys();
+      expect(keys.filter((key) => isUpsellTable(key.from) !== isUpsellTable(key.to)), `passe ${pass}`).toEqual([]);
+      expect(keys).toHaveLength(8);
+    }
+    expect(await countOf('orders')).toBe(1);
+    expect(await countOf('order_items')).toBe(2);
+    expect(await countOf('upsell_assignment')).toBe(1);
+    expect(await one(`SELECT upsell_arm_id FROM orders`)).toEqual({ upsell_arm_id: 'uar_brasa000000000000001' });
+    expect(await one(`SELECT media_id FROM upsell_presentation`)).toEqual({ media_id: 'me_test' });
+  });
+
+  it('TRUNCATE media CASCADE ne touche ni les commandes, ni les fiches, ni l\'upsell', async () => {
+    await seedSoldOrder();
+    await bench.client.exec(`TRUNCATE media RESTART IDENTITY CASCADE`);
+    expect(await countOf('media')).toBe(0);
+    expect(await countOf('orders')).toBe(1);
+    expect(await countOf('order_items')).toBe(2);
+    expect(await countOf('chat_lead')).toBe(1);
+    expect(await countOf('upsell_presentation')).toBe(1);
+    expect(await countOf('upsell_arm')).toBe(2);
+    expect(await countOf('upsell_assignment')).toBe(1);
+  });
+
+  it('TRUNCATE upsell_arm CASCADE ne touche ni orders, ni order_items, ni chat_lead, ni media', async () => {
+    await seedSoldOrder();
+    await bench.client.exec(`TRUNCATE upsell_arm RESTART IDENTITY CASCADE`);
+    expect(await countOf('upsell_arm')).toBe(0);
+    expect(await countOf('orders')).toBe(1);
+    expect(await countOf('order_items')).toBe(2);
+    expect(await countOf('chat_lead')).toBe(1);
+    expect(await countOf('media')).toBe(1);
+    expect(await one(`SELECT upsell_arm_id, upsell_cents, total_cents FROM orders`)).toEqual({
+      upsell_arm_id: 'uar_brasa000000000000001',
+      upsell_cents: 5900,
+      total_cents: 19300,
+    });
+  });
+
+  it('la purge des tables de l\'upsell par l\'outil de réinitialisation (liste du domaine commerce) laisse les commandes', async () => {
+    await seedSoldOrder();
+    const plannerSource = readFileSync(resolve(__dirname, '../../reset/planner.ts'), 'utf8');
+    const listed = ['upsell_assignment', 'upsell_decision_log', 'upsell_arm', 'upsell_experiment', 'upsell_presentation', 'upsell_offer'];
+    for (const table of listed) expect(plannerSource).toContain(`'${table}'`);
+    expect(plannerSource).not.toContain(`'upsell_settings'`);
+    await bench.client.exec(`TRUNCATE ${listed.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`);
+    for (const table of listed) expect(await countOf(table), table).toBe(0);
+    expect(await countOf('orders')).toBe(1);
+    expect(await countOf('order_items')).toBe(2);
+    expect(await countOf('chat_lead')).toBe(1);
+    expect(await countOf('upsell_settings')).toBe(1);
+  });
+
+  it('dans l\'autre sens : TRUNCATE orders, order_items, chat_lead CASCADE ne vide aucune table de l\'upsell', async () => {
+    await seedSoldOrder();
+    await bench.client.exec(`TRUNCATE orders, order_items, chat_lead RESTART IDENTITY CASCADE`);
+    expect(await countOf('orders')).toBe(0);
+    expect(await countOf('upsell_assignment')).toBe(1);
+    expect(await countOf('upsell_arm')).toBe(2);
+    expect(await countOf('upsell_offer')).toBe(1);
   });
 });

@@ -38,7 +38,7 @@ Une seule ligne. La contrainte `CHECK (id = 'default')` interdit d'en créer une
 | `enabled` | Interrupteur de l'admin (D16). `false` à la migration. S'ajoute à la variable serveur `CHECKOUT_UPSELL` : l'upsell est servi seulement si les deux l'autorisent |
 | `holdout_default_pct` | Part témoin proposée à la création d'une expérience (D08). `CHECK` 5 à 50 |
 | `guardrail_drop_bp` | Baisse tolérée du taux de commande, en points de base : 150 = 1,5 point (D09). `CHECK` 0 à 10000 |
-| `updated_by` | Clé vers `admin_users`, `SET NULL` si le compte est supprimé |
+| `updated_by` | Identifiant du compte d'admin. Simple colonne, sans clé étrangère (revue I1, §4) : un compte supprimé laisse son identifiant |
 
 ### 2.2 `upsell_offer`
 
@@ -52,7 +52,7 @@ Une seule ligne. La contrainte `CHECK (id = 'default')` interdit d'en créer une
 | `crm_label` | Nom de la ligne dans la commande et sur la carte Trello : « Kit duo » (D02, D13). 1 à 60 caractères |
 | `max_per_order` | Nombre maximal d'exemplaires de l'offre dans une commande. 1 en version 1. `CHECK` 1 à 5 |
 
-Suppression : interdite dès qu'une présentation la vise (`RESTRICT`). Une offre déjà vendue s'archive ; si elle est tout de même supprimée, `order_items.upsell_offer_id` passe à nul et la ligne reste (`line_kind = 'upsell'`, nom et prix conservés).
+Suppression : interdite dès qu'une présentation la vise (`RESTRICT`). Une offre déjà vendue s'archive : le dépôt des offres refuse de la supprimer (`upsell_offer_in_use`, raison `sold`). `order_items.upsell_offer_id` est une simple colonne (revue I1, §4) : si l'offre disparaît tout de même (purge), la ligne reste telle quelle, avec son identifiant d'offre, son nom et son prix.
 
 Index : `upsell_offer_key_uniq` (unique sur `key`), `upsell_offer_status_idx` (`status`, `updated_at`).
 
@@ -65,7 +65,7 @@ Index : `upsell_offer_key_uniq` (unique sur `key`), `upsell_offer_status_idx` (`
 | `placement` | `step2_inline` en version 1 ; `after_confirm` et `thank_you` déjà admis par la contrainte pour la version 1.1 |
 | `content` | Blocs de texte par langue, avec variables (D18). Forme détaillée dans `05-back-office/` |
 | `style` | Fond, bordure, accent choisis dans la liste fermée de la charte (règle D1-style) |
-| `media_id` | Image de la vignette. Clé vers `media` **[lu : la table s'appelle `media`, pas `media_assets`]**. `SET NULL` : une image supprimée ne casse pas la présentation |
+| `media_id` | Image de la vignette. Identifiant dans `media` **[lu : la table s'appelle `media`, pas `media_assets`]**. Simple colonne, sans clé étrangère (revue I1, §4) : l'image est vérifiée par le code à l'écriture et à la publication ; une image supprimée ensuite n'est simplement pas servie (carte sans vignette) |
 | `status` | `draft`, `published`, `archived` |
 | `version` | Incrémentée à chaque publication. Une présentation publiée ne se modifie plus (F8) : la corriger crée une nouvelle ligne |
 | `source_presentation_id` | Version dont celle-ci est issue (référentiel > `versions_de_presentation`) : modifier une présentation publiée crée une nouvelle ligne, `version + 1`, liée à la précédente. Nul pour une première version. Clé vers `upsell_presentation`, `SET NULL` |
@@ -127,7 +127,7 @@ Contraintes : `order_id` et `order_net_cents` sont nuls ensemble ou remplis ense
 
 Index : **`upsell_assignment_lead_experiment_uniq`** (`chat_lead_id`, `experiment_id`) : une fiche garde son bras (F1), et la première écriture gagne (`ON CONFLICT DO NOTHING`) ; `upsell_assignment_experiment_arm_idx` (`experiment_id`, `arm_id`, `assigned_at`) pour les statistiques ; `upsell_assignment_assigned_at_idx` ; index partiels sur `order_id` et `anonymous_id`.
 
-Suppression : la fiche supprimée emporte la ligne (`CASCADE`) ; la commande supprimée remet `order_id` à nul (`SET NULL`) — dans ce cas `order_net_cents` doit être remis à nul par la même opération, sinon la contrainte de paire refuse. Les purges de test passent par la fiche, ce qui évite le cas.
+Suppression : `chat_lead_id` et `order_id` sont de simples colonnes, sans clé étrangère (revue I1, §4). Une fiche ou une commande supprimée laisse la ligne de mesure telle quelle (aucun code du site ne supprime une fiche ni une commande aujourd'hui) ; les purges de test suppriment la ligne elles-mêmes. Il n'y a plus de `SET NULL` sur `order_id`, qui heurtait la contrainte de paire (revue M5).
 
 ### 2.7 `upsell_decision_log`
 
@@ -191,19 +191,32 @@ Aucune migration : la colonne est déjà un `jsonb` **[lu, `chat/db/schema.ts:60
 
 | De | Vers | À la suppression de la cible |
 |---|---|---|
-| `upsell_settings.updated_by`, `*.created_by` | `admin_users.id` | `SET NULL` |
 | `upsell_presentation.offer_id` | `upsell_offer.id` | `RESTRICT` |
-| `upsell_presentation.media_id` | `media.id` | `SET NULL` |
 | `upsell_arm.experiment_id` | `upsell_experiment.id` | `CASCADE` |
 | `upsell_arm.presentation_id` | `upsell_presentation.id` | `RESTRICT` |
 | `upsell_experiment.winner_arm_id` | `upsell_arm.id` | `SET NULL` |
 | `upsell_assignment.experiment_id` | `upsell_experiment.id` | `RESTRICT` |
 | `upsell_assignment.arm_id` | `upsell_arm.id` | `RESTRICT` |
-| `upsell_assignment.chat_lead_id` | `chat_lead.id` | `CASCADE` |
-| `upsell_assignment.order_id` | `orders.id` | `SET NULL` |
 | `upsell_decision_log.experiment_id` | `upsell_experiment.id` | `CASCADE` |
-| `order_items.upsell_offer_id` | `upsell_offer.id` | `SET NULL` |
-| `orders.upsell_arm_id` | `upsell_arm.id` | `SET NULL` |
+
+Toutes les clés étrangères relient **deux tables `upsell_*`** : huit, pas une de plus.
+
+### 4.1 Aucune clé entre les tables existantes et les tables `upsell_*` (revue indépendante, constat I1)
+
+Décision du 10/12/2026. `TRUNCATE … CASCADE` vide toute table qui référence une table vidée, quelle que soit la règle `ON DELETE`. Avec des clés entre les deux mondes, l'outil de réinitialisation (`src/lib/reset/phases/wipe-db.ts`) vidait `orders` et `order_items` par ricochet en purgeant `upsell_arm`, `upsell_offer` ou `media`. Les colonnes ci-dessous sont donc de **simples colonnes** ; l'intégrité est tenue par le code.
+
+| Colonne | Désigne | Qui tient l'intégrité |
+|---|---|---|
+| `orders.upsell_arm_id` | `upsell_arm.id` | Écrit par la commande d'après l'affectation de la fiche. Un bras supprimé laisse son identifiant ; les écrans des leads l'affichent sans nom |
+| `order_items.upsell_offer_id` | `upsell_offer.id` | Écrit par la commande d'après l'offre lue en base. Une offre vendue ne se supprime pas (dépôt des offres) |
+| `upsell_presentation.media_id` | `media.id` | Routes d'admin : image vérifiée à l'écriture et à la publication. Image absente au rendu : pas de vignette |
+| `upsell_assignment.chat_lead_id` | `chat_lead.id` | Écrit par le tirage, après lecture de la fiche |
+| `upsell_assignment.order_id` | `orders.id` | Écrit par la route de commande, juste après la création de la commande |
+| `upsell_settings.updated_by`, `upsell_offer.created_by`, `upsell_presentation.created_by`, `upsell_experiment.created_by` | `admin_users.id` | Identifiant de la session d'admin |
+
+Prouvé sur PGlite (`src/lib/upsell/db/migration.pglite.integration.test.ts`) et rejoué à la main sur PostgreSQL 18.6 dans un schéma jetable de la base de test : `TRUNCATE media CASCADE`, `TRUNCATE upsell_arm CASCADE` et la purge des six tables de l'upsell laissent `orders`, `order_items` et `chat_lead` intactes ; `TRUNCATE orders, order_items, chat_lead CASCADE` ne vide aucune table de l'upsell.
+
+Pour les bases de test où la forme antérieure de la migration a été jouée, la migration se termine par neuf `ALTER TABLE … DROP CONSTRAINT IF EXISTS …` ; rejouée, elle retire les neuf clés sans toucher aux données.
 
 `orders.chat_lead_id` n'a pas de clé étrangère aujourd'hui **[lu, `db/schema.ts:87`]** : ce n'est pas changé.
 

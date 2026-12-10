@@ -107,9 +107,10 @@ export const orders = pgTable(
     variantKey: text('variant_key', { enum: ['A', 'B', 'control'] }),
     // Upsell « 2e kit » (migration 0089, D21) — somme des lignes d'upsell et
     // bras de la fiche, témoin compris. Facultatives : 0 et nul pour toute
-    // commande sans upsell. Clé étrangère vers `upsell_arm` (SET NULL) posée
-    // par la migration ; pas de `.references()` ici pour ne pas faire dépendre
-    // ce fichier de `src/lib/upsell/db/schema.ts`.
+    // commande sans upsell. `upsell_arm_id` est une simple colonne : AUCUNE clé
+    // étrangère vers `upsell_arm` (revue I1), pour qu'un TRUNCATE … CASCADE
+    // d'une table de l'upsell ne vide jamais `orders`. Un bras supprimé laisse
+    // son identifiant ; les lectures le tolèrent.
     upsellCents: integer('upsell_cents').notNull().default(0),
     upsellArmId: text('upsell_arm_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -140,8 +141,9 @@ export const orderItems = pgTable(
     unitPriceCents: integer('unit_price_cents').notNull(),
     // Upsell « 2e kit » (migration 0089, D02) — nature de la ligne, offre à
     // l'origine d'une ligne d'upsell, prix de référence affiché à la commande.
-    // Une ligne écrite sans ces colonnes est une ligne principale. Clé
-    // étrangère vers `upsell_offer` (SET NULL) posée par la migration.
+    // Une ligne écrite sans ces colonnes est une ligne principale.
+    // `upsell_offer_id` est une simple colonne, sans clé étrangère (revue I1) :
+    // une offre vendue ne se supprime pas (contrôle du dépôt des offres).
     lineKind: text('line_kind', { enum: ['main', 'upsell'] }).notNull().default('main'),
     upsellOfferId: text('upsell_offer_id'),
     compareAtUnitPriceCents: integer('compare_at_unit_price_cents'),

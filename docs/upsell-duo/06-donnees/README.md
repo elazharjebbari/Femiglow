@@ -20,8 +20,8 @@ Noms et décisions : [referentiel.yaml](../00-cadrage/referentiel.yaml) (D02, D0
 |---|---|---|
 | DN1 | 7 tables `upsell_*`, 6 colonnes ajoutées à 3 tables existantes. Rien n'est modifié ni supprimé. | D07, G5 |
 | DN2 | Les 6 colonnes ajoutées sont nulles ou ont un défaut constant. L'ancien code écrit et lit sans les connaître. | Retour arrière sans migration inverse |
-| DN3 | Les clés étrangères posées sur `orders` et `order_items` sont en `ON DELETE SET NULL`. Aucune suppression existante ne peut être bloquée par l'upsell. | Robustesse |
-| DN4 | `upsell_assignment` suit la fiche : supprimer une fiche supprime son affectation (`CASCADE`). Un bras ou une expérience qui a des affectations ne se supprime pas (`RESTRICT`). | La mesure ne garde pas de fiche effacée ; elle ne perd pas un bras par erreur |
+| DN3 | **Remplacée le 10/12/2026 (revue indépendante, I1)** : aucune clé étrangère entre les tables existantes et les tables `upsell_*`, dans aucun sens. `orders.upsell_arm_id` et `order_items.upsell_offer_id` sont de simples colonnes ; l'intégrité est tenue par le code (`schema.md` §4.1). Aucune suppression ni aucun `TRUNCATE … CASCADE` d'un côté ne peut toucher l'autre. |
+| DN4 | **Modifiée (I1)** : `upsell_assignment.chat_lead_id` et `.order_id` sont de simples colonnes ; une fiche supprimée laisse sa ligne de mesure (aucun code du site ne supprime une fiche aujourd'hui). Un bras ou une expérience qui a des affectations ne se supprime pas (`RESTRICT`). | La mesure ne garde pas de fiche effacée ; elle ne perd pas un bras par erreur |
 | DN5 | Les listes fermées (statuts, gabarits, emplacements, stratégies) sont des `text` avec contrainte `CHECK`, pas des types `enum`. | Ajouter une valeur = une ligne de migration, sans `ALTER TYPE` hors transaction |
 | DN6 | Trois règles métier sont tenues par la base, pas seulement par le code : un seul témoin par expérience, une seule expérience en cours par emplacement, une seule affectation par fiche et par expérience. | F1, F2, règle `UNE-SEULE` |
 | DN7 | La ligne `upsell_settings` est insérée avec `enabled = false`. Jouer la migration ne change rien au site. | D16 |

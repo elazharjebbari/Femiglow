@@ -330,9 +330,9 @@ describe('état de l\'upsell sur la fiche', () => {
     expect(await upsellAssignmentsRepo.writeLeadState('cl_inconnu0000000000001', { upsellState: state, now: later(30) })).toBe(false);
   });
 
-  it('la fiche supprimée emporte son affectation', async () => {
+  it('la fiche supprimée laisse sa ligne de mesure : aucune clé vers chat_lead [revue I1]', async () => {
     await upsellAssignmentsRepo.insertIfAbsent(input());
     await bench.client.query(`DELETE FROM chat_lead WHERE id = $1`, [LEAD]);
-    expect(await count()).toBe(0);
+    expect(await count()).toBe(1);
   });
 });

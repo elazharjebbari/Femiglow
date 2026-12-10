@@ -7,6 +7,15 @@
  *
  * Les colonnes ajoutées aux tables existantes (`orders`, `order_items`,
  * `chat_lead`) sont déclarées dans leurs fichiers d'origine.
+ *
+ * Aucune clé étrangère entre une table existante et une table `upsell_*`,
+ * dans aucun sens (revue indépendante, constat I1) : `media_id`,
+ * `chat_lead_id`, `order_id`, `created_by` et `updated_by` sont de simples
+ * colonnes, comme `orders.upsell_arm_id` et `order_items.upsell_offer_id`.
+ * L'intégrité est tenue par le code (image vérifiée à l'écriture et à la
+ * publication, offre vendue non supprimable, bras lu sur l'affectation). Un
+ * `TRUNCATE … CASCADE` d'un côté ne peut donc pas vider l'autre. Ce fichier
+ * n'importe plus aucune table existante.
  */
 import { sql } from 'drizzle-orm';
 import {
@@ -21,8 +30,6 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
-import { chatLead } from '@/lib/chat/db/schema';
-import { adminUsers, media, orders } from '@/lib/db/schema';
 import {
   UPSELL_ARM_STATUSES,
   UPSELL_DECISION_KINDS,
@@ -50,7 +57,7 @@ export const upsellSettings = pgTable('upsell_settings', {
   holdoutDefaultPct: integer('holdout_default_pct').notNull().default(10),
   guardrailDropBp: integer('guardrail_drop_bp').notNull().default(150),
   updatedAt: at('updated_at').notNull().defaultNow(),
-  updatedBy: text('updated_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+  updatedBy: text('updated_by'),
 });
 
 /** « Quoi et combien » : lignes ajoutées, prix, libellé CRM. */
@@ -70,7 +77,7 @@ export const upsellOffer = pgTable(
     maxPerOrder: integer('max_per_order').notNull().default(1),
     createdAt: at('created_at').notNull().defaultNow(),
     updatedAt: at('updated_at').notNull().defaultNow(),
-    createdBy: text('created_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    createdBy: text('created_by'),
   },
   (t) => ({
     keyUniq: uniqueIndex('upsell_offer_key_uniq').on(t.key),
@@ -92,7 +99,7 @@ export const upsellPresentation = pgTable(
     content: jsonb('content').$type<UpsellContent>().notNull().default({}),
     /** `{}` tant que le brouillon n'a pas de style. */
     style: jsonb('style').$type<Partial<UpsellStyle>>().notNull().default({}),
-    mediaId: text('media_id').references(() => media.id, { onDelete: 'set null' }),
+    mediaId: text('media_id'),
     status: text('status', { enum: UPSELL_PRESENTATION_STATUSES }).notNull().default('draft'),
     version: integer('version').notNull().default(1),
     sourcePresentationId: text('source_presentation_id').references((): AnyPgColumn => upsellPresentation.id, {
@@ -101,7 +108,7 @@ export const upsellPresentation = pgTable(
     publishedAt: at('published_at'),
     createdAt: at('created_at').notNull().defaultNow(),
     updatedAt: at('updated_at').notNull().defaultNow(),
-    createdBy: text('created_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    createdBy: text('created_by'),
   },
   (t) => ({
     offerIdx: index('upsell_presentation_offer_idx').on(t.offerId, t.status),
@@ -133,7 +140,7 @@ export const upsellExperiment = pgTable(
     weightsUpdatedAt: at('weights_updated_at'),
     createdAt: at('created_at').notNull().defaultNow(),
     updatedAt: at('updated_at').notNull().defaultNow(),
-    createdBy: text('created_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    createdBy: text('created_by'),
   },
   (t) => ({
     keyUniq: uniqueIndex('upsell_experiment_key_uniq').on(t.key),
@@ -187,9 +194,7 @@ export const upsellAssignment = pgTable(
     armId: text('arm_id')
       .notNull()
       .references(() => upsellArm.id, { onDelete: 'restrict' }),
-    chatLeadId: text('chat_lead_id')
-      .notNull()
-      .references(() => chatLead.id, { onDelete: 'cascade' }),
+    chatLeadId: text('chat_lead_id').notNull(),
     anonymousId: text('anonymous_id'),
     locale: text('locale', { enum: UPSELL_LOCALES }).notNull(),
     device: text('device', { enum: UPSELL_DEVICES }),
@@ -198,8 +203,8 @@ export const upsellAssignment = pgTable(
     selectedAt: at('selected_at'),
     unselectedAt: at('unselected_at'),
     selectedFinal: boolean('selected_final').notNull().default(false),
-    /** `order_id` et `order_net_cents` : nuls ensemble ou remplis ensemble (CHECK). */
-    orderId: text('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    /** `order_id` et `order_net_cents` : nuls ensemble ou remplis ensemble (CHECK). Simple colonne : pas de clé vers `orders` (I1). */
+    orderId: text('order_id'),
     orderNetCents: integer('order_net_cents'),
     upsellCents: integer('upsell_cents').notNull().default(0),
     /** Bras imposé pour la recette (AR21) : exclu de toutes les statistiques. */

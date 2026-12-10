@@ -35,7 +35,7 @@ export const UPSELL_ADDED_COLUMNS: Readonly<Record<string, readonly string[]>> =
   chat_lead: ['upsell_state'],
 };
 
-/** Tables existantes visées par les clés étrangères de la migration, plus le catalogue. */
+/** Tables existantes que la migration modifie ou que l'upsell lit (aucune clé étrangère ne les relie aux tables upsell_* : revue I1), plus le catalogue. */
 export const UPSELL_BASE_TABLES: readonly PgTable[] = [
   adminUsers,
   media,
@@ -86,7 +86,8 @@ export function readUpsellMigrationStatements(): string[] {
 
 /**
  * Crée une table existante dans son état d'avant l'upsell : types des colonnes
- * et clé primaire (nécessaire aux clés étrangères de la migration), rien d'autre.
+ * et clé primaire, rien d'autre. Aucune clé étrangère : la migration n'en pose
+ * aucune vers ces tables (revue I1), et le banc rejoue le vrai fichier.
  */
 export async function createBaseTable(client: PGlite, table: PgTable): Promise<void> {
   const { name, columns } = getTableConfig(table);
