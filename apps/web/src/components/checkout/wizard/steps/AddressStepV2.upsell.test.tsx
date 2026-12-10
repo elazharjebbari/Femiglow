@@ -13,8 +13,8 @@
  *
  * Composants réels (étape, carte, hook, store) ; `fetch` doublé.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode } from 'react';
@@ -716,5 +716,104 @@ describe('périmètre v1', () => {
   it('l’ancienne étape 2 (AddressStep.tsx) ne connaît pas l’upsell', () => {
     const source = readFileSync(resolve(__dirname, 'AddressStep.tsx'), 'utf8');
     expect(source).not.toMatch(/upsell/iu);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. Non servi = aucune trace : la carte n'est pas dans le graphe d'imports
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('graphe d’imports statiques — la carte n’est chargée qu’à la demande', () => {
+  const SRC = resolve(__dirname, '../../../..');
+  const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
+
+  function resolveImport(from: string, specifier: string): string | null {
+    const base = specifier.startsWith('@/')
+      ? resolve(SRC, specifier.slice(2))
+      : specifier.startsWith('.')
+        ? resolve(dirname(from), specifier)
+        : null;
+    if (base === null) return null; // paquet : hors du dépôt
+    for (const extension of EXTENSIONS) {
+      const candidate = base + extension;
+      if (existsSync(candidate) && !/\/$/u.test(candidate) && /\.[a-z]+$/u.test(candidate)) return candidate;
+    }
+    return null;
+  }
+
+  /** Imports STATIQUES d'un fichier (`import type` et `import()` exclus). */
+  function staticImports(file: string): string[] {
+    if (!/\.tsx?$/u.test(file)) return [];
+    const text = readFileSync(file, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//gu, '')
+      .replace(/^\s*\/\/.*$/gmu, '');
+    const found: string[] = [];
+    for (const match of text.matchAll(/\b(?:import|export)\b([^;'"`()]*?)\bfrom\s*['"]([^'"]+)['"]/gu)) {
+      if (/^\s*type\b/u.test(match[1] ?? '')) continue;
+      found.push(match[2]!);
+    }
+    for (const match of text.matchAll(/\bimport\s*['"]([^'"]+)['"]/gu)) found.push(match[1]!);
+    return found;
+  }
+
+  function graph(entry: string): Set<string> {
+    const seen = new Set<string>();
+    const queue = [resolve(SRC, entry)];
+    while (queue.length > 0) {
+      const file = queue.pop()!;
+      if (seen.has(file)) continue;
+      seen.add(file);
+      for (const specifier of staticImports(file)) {
+        const target = resolveImport(file, specifier);
+        if (target !== null && !seen.has(target)) queue.push(target);
+      }
+    }
+    return new Set([...seen].map((file) => relative(SRC, file)));
+  }
+
+  const CARD = 'components/checkout/upsell/';
+  const ALLOWED = new Set([`${CARD}use-composed-cart.ts`]);
+
+  it('le relevé sait voir la feuille de style : la carte elle-même l’importe', () => {
+    const card = graph(`${CARD}UpsellSlot.tsx`);
+    expect(card.has(`${CARD}upsell.css`)).toBe(true);
+    expect(card.has(`${CARD}templates/CarteCase.tsx`)).toBe(true);
+  });
+
+  it.each([
+    'components/checkout/wizard/steps/AddressStepV2.tsx',
+    'components/checkout/wizard/steps/ThankYouStep.tsx',
+    'components/checkout/wizard/WizardShell.tsx',
+    'components/sections/KitCommanderSection.tsx',
+  ])('%s : ni UpsellSlot, ni gabarit, ni upsell.css, ni le hook de la carte', (entry) => {
+    const files = graph(entry);
+    expect(files.size).toBeGreaterThan(10);
+    const card = [...files].filter((file) => file.startsWith(CARD) && !ALLOWED.has(file));
+    expect(card).toEqual([]);
+    expect([...files].filter((file) => file.endsWith('upsell.css'))).toEqual([]);
+  });
+
+  it('l’étape 2 charge la carte par next/dynamic, sans rendu serveur', () => {
+    const source = readFileSync(resolve(__dirname, 'AddressStepV2.tsx'), 'utf8');
+    expect(source).toContain("import('@/components/checkout/upsell/UpsellSlot')");
+    expect(source).toContain('{ ssr: false, loading: () => null }');
+    expect(source).not.toMatch(/^import .*UpsellSlot/mu);
+  });
+
+  it('non servi : le module de la carte n’est pas chargé par le rendu de l’étape', async () => {
+    vi.resetModules();
+    const loaded = vi.fn();
+    vi.doMock('@/components/checkout/upsell/UpsellSlot', () => {
+      loaded();
+      return { UpsellSlot: () => null };
+    });
+    const fresh = await import('./AddressStepV2');
+    const store = await import('@/lib/checkout/state/wizard-store');
+    store.useWizardStore.setState(useWizardStore.getState());
+    render(<fresh.AddressStepV2 />);
+    await fillReady();
+    await screen.findByTestId('wizard-inline-confirm');
+    expect(loaded).not.toHaveBeenCalled();
+    vi.doUnmock('@/components/checkout/upsell/UpsellSlot');
   });
 });

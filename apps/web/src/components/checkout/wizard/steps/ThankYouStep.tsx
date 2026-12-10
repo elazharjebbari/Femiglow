@@ -45,7 +45,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useComposedCart } from '@/components/checkout/upsell/use-upsell';
+import { useComposedCart } from '@/components/checkout/upsell/use-composed-cart';
 import { Button } from '@/components/ui/Button';
 import { Heading } from '@/components/ui/Heading';
 import { useScrollWizardToTop } from '@/components/checkout/wizard/wizard-scroll-container';

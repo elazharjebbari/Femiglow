@@ -21,11 +21,11 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from 'react';
+import dynamic from 'next/dynamic';
 import { flushSync } from 'react-dom';
 import { Controller } from 'react-hook-form';
 
-import { UpsellSlot } from '@/components/checkout/upsell/UpsellSlot';
-import { useComposedCart } from '@/components/checkout/upsell/use-upsell';
+import { useComposedCart } from '@/components/checkout/upsell/use-composed-cart';
 import { TextAreaField, TextField } from '@/components/forms/Field';
 import { Heading } from '@/components/ui/Heading';
 import { Text } from '@/components/ui/Text';
@@ -50,7 +50,8 @@ import { useWizardStore } from '@/lib/checkout/state/wizard-store';
 import { formatLeadPhoneForDisplay } from '@/lib/checkout/helpers/phone-mask';
 import { useShippingConfig } from '@/lib/checkout/use-shipping-config';
 import { arriveAtWizardStep, highlightWizardField } from '@/lib/checkout/wizard-arrival';
-import { UpsellServedContext } from '@/lib/upsell/client';
+import { UpsellServedContext, logUpsellClient } from '@/lib/upsell/client';
+import { UPSELL_LOG } from '@/lib/upsell/contracts';
 import { cn } from '@/lib/utils/cn';
 
 import { ActionBarTotal } from '../ActionBarTotal';
@@ -64,6 +65,24 @@ import { StockIndicator } from '../StockIndicator';
 import { CityAutocomplete } from '../components/CityAutocomplete';
 import { useIsWizardInPanel } from '../wizard-scroll-container';
 import { useAddressForm } from './use-address-form';
+
+/**
+ * Carte du 2e kit (docs/upsell-duo) — chargée À LA DEMANDE, dans le navigateur
+ * seulement, et seulement quand la page sert l'upsell : service coupé ou rien
+ * de servi, ni la carte, ni ses gabarits, ni sa feuille de style ne sont
+ * demandés. Un chargement qui échoue ne casse pas le formulaire : pas de
+ * carte, un journal, et la commande continue (R1).
+ */
+const UpsellSlot = dynamic(
+  () =>
+    import('@/components/checkout/upsell/UpsellSlot')
+      .then((module) => module.UpsellSlot)
+      .catch(() => {
+        logUpsellClient('error', UPSELL_LOG.renderFailed, { step: 'load' });
+        return () => null;
+      }),
+  { ssr: false, loading: () => null },
+);
 
 const SUGGESTIONS_KEYBOARD_CLOSED = 5;
 const SUGGESTIONS_KEYBOARD_OPEN = 3;
@@ -453,7 +472,7 @@ export function AddressStepV2() {
 
         {/* Upsell « 2e kit » : sous le bloc adresse, au-dessus du bouton. La
           carte s'ouvre dès que la ville est connue (règle A4) et se fige
-          pendant l'envoi. Rien n'est monté quand la page ne sert pas l'upsell.
+          pendant l'envoi. Rien n'est monté ni chargé quand la page ne sert pas l'upsell.
           La case n'a pas de `name` et n'entre pas dans react-hook-form. */}
         {upsellServed !== null && (
           <UpsellSlot placement="step2_inline" open={cityKnown} disabled={submitting} />

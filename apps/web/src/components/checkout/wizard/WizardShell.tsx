@@ -40,7 +40,7 @@ import {
   shouldSyncFormContext,
 } from '@/lib/checkout/state/form-context-sync';
 import type { CartSnapshot, StepName } from '@/lib/checkout/schemas/common';
-import { useComposedCart } from '@/components/checkout/upsell/use-upsell';
+import { useComposedCart } from '@/components/checkout/upsell/use-composed-cart';
 import { UpsellServedContext, resolveUpsellTarget } from '@/lib/upsell/client';
 import type { UpsellServed } from '@/lib/upsell/contracts';
 
