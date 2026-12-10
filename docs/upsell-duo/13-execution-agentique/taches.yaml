@@ -1347,7 +1347,7 @@ taches:
   - 'Sans prop upsell : rendu identique à aujourd''hui (comparaison de l''arbre rendu)'
   - Passer de la page au panneau garde la sélection
   test_cible: pnpm exec vitest run src/components/checkout/wizard/WizardShell.upsell.test.tsx src/components/checkout/wizard/WizardCartRecap.test.tsx src/components/checkout/wizard/WizardCartRecap.coupon.test.tsx src/components/checkout/wizard/WizardCartRecap.welcome.test.tsx src/components/sections/KitCommanderSection.sheet.test.tsx
-  etat: a_faire
+  etat: fait
 - id: UPS-046
   titre: 'Étape 2 : insertion de la carte, total partout, remerciement'
   lot: 3
@@ -1375,7 +1375,7 @@ taches:
   - 'Coche : le total change dans la barre d''action, le bouton en ligne et la carte, sans animation de la barre (AR14)'
   - Aucun libellé de bouton modifié ; AddressStep.tsx (ancienne étape 2) non touché
   test_cible: pnpm exec vitest run src/components/checkout/wizard/steps/AddressStepV2.upsell.test.tsx src/components/checkout/wizard/steps/ThankYouStep.upsell.test.tsx src/components/checkout/wizard/steps/AddressStepV2.test.tsx src/components/checkout/wizard/steps/AddressStepV2.ack.test.tsx src/components/checkout/wizard/steps/AddressStepV2.draft.test.tsx src/components/checkout/wizard/steps/ThankYouStep.test.tsx src/components/checkout/wizard/steps/ThankYouStep.loyalty.test.tsx src/components/checkout/wizard/StepActionBar.test.tsx
-  etat: a_faire
+  etat: fait
 - id: UPS-047
   titre: 'Page /kit : chargement de l''expérience servie et forçage de recette'
   lot: 3
@@ -1400,7 +1400,7 @@ taches:
   - 'loadServedUpsell en erreur ou lent : la page se rend comme aujourd''hui'
   - ?upsell=off masque la carte ; ?upsell=<clé> est ignoré quand le service est coupé
   test_cible: pnpm exec vitest run src/components/sections/KitCommanderSection.upsell.test.tsx src/components/sections/KitCommanderSection.sheet.test.tsx src/lib/checkout/kit-checkout-config.test.ts src/lib/checkout/kit-checkout-exposure.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-048
   titre: 'Atelier : entrée de menu, coquille à onglets, vue d''ensemble'
   lot: 3
@@ -1434,7 +1434,7 @@ taches:
   - Aucun chiffre sans son dénominateur ; aucun gagnant affiché avant les seuils
   - Style de la coquille existante (stone), pas la palette de CouponsManager (BO-01)
   test_cible: pnpm exec vitest run src/components/admin/upsell/Overview.test.tsx src/components/admin/AdminShell.nav.test.tsx src/lib/admin-config/nav-config.test.ts src/components/admin/AdminShell.test.tsx src/lib/admin-config/resolve.nav.test.ts src/lib/admin-config/defaults-legal.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-049
   titre: 'Atelier : offres et réglages'
   lot: 3
@@ -1465,7 +1465,7 @@ taches:
   - L'interrupteur général demande une confirmation qui dit ce que voient les clientes
   - Filtres dans l'URL ; états vides et erreurs repris des fiches d'écran
   test_cible: pnpm exec vitest run src/components/admin/upsell/OfferForm.test.tsx src/components/admin/upsell/SettingsForm.test.tsx
-  etat: a_faire
+  etat: fait
 - id: UPS-050
   titre: 'Atelier : présentations et éditeur avec aperçu'
   lot: 3
@@ -1499,7 +1499,7 @@ taches:
   - Aucun réglage ne permet de précocher la case (D01)
   - Aperçu arabe en dir="rtl"
   test_cible: pnpm exec vitest run src/components/admin/upsell/PresentationEditor.test.tsx
-  etat: a_faire
+  etat: fait
 - id: UPS-051
   titre: 'Atelier : expériences, résultats, pilotage, journal'
   lot: 3
@@ -1530,7 +1530,7 @@ taches:
   - 'Avant 7 jours et 400 fiches mûres par bras : chiffres affichés, aucun gagnant (BO-09)'
   - « Annuler la bascule » en un clic, avec confirmation
   test_cible: pnpm exec vitest run src/components/admin/upsell/ExperimentDetail.test.tsx
-  etat: a_faire
+  etat: fait
 - id: UPS-052
   titre: 'Atelier : mise en place guidée en 5 étapes'
   lot: 3
@@ -1557,7 +1557,7 @@ taches:
   - 'Réutilise OfferForm, PresentationEditor et le réglage d''expérience : aucune copie'
   - La dernière étape propose le premier test de premier-test.yaml (parts fixes, témoin)
   test_cible: pnpm exec vitest run src/components/admin/upsell/SetupWizard.test.tsx
-  etat: a_faire
+  etat: fait
 - id: UPS-053
   titre: 'Écrans existants : leads et analytique du formulaire'
   lot: 3
@@ -1589,7 +1589,7 @@ taches:
   - 'CHECKOUT_STAGES n''est pas modifié : les ratios existants ne bougent pas'
   - Les liens vers l'atelier ne s'affichent qu'avec upsell:read
   test_cible: pnpm exec vitest run src/components/admin/analytics/checkout/CheckoutUpsellSteps.test.tsx src/lib/db/queries/leads.test.ts src/lib/analytics/queries/checkout.test.ts src/lib/db/queries/leads.union.test.ts src/lib/analytics/queries/checkout.audit.test.ts src/components/admin/analytics/checkout/CheckoutDashboard.refetch.test.tsx src/components/admin/analytics/checkout/CheckoutFunnelStepper.test.tsx src/components/admin/analytics/checkout/CheckoutKpiGrid.test.tsx src/lib/admin/leads/journey.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-054
   titre: Parcours de bout en bout de la cliente (mobile, RTL, service coupé)
   lot: 4

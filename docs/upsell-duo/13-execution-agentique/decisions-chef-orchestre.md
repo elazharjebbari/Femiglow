@@ -55,3 +55,20 @@ Contrôle : typecheck et lint verts ; 4 140 tests ciblés verts sur l'upsell, le
 | CO-30 | Alertes : une par jour, par code et par bras. Plafond de 120 appels du `PATCH …/upsell` par 10 minutes : accepté. Aucun canal d'alerte hors admin en version 1 : les alertes se lisent dans l'atelier ; question posée au propriétaire. |
 | CO-31 | Le type de `chat_lead.cart_snapshot` gagne le champ facultatif `kind` sur ses lignes (lot 3, voie C). |
 | CO-32 | Le journal `checkout.order.price_mismatch` est déplacé en fin de `contracts.ts` (lot 3, voie C). |
+
+## Après le lot 3 (10/12/2026)
+
+Contrôle : typecheck et lint verts ; 5 759 tests ciblés verts ; 18 échecs dans `src/lib/analytics/insights/{services,exports}.test.ts`, fichiers que ce travail n'a pas touchés (échecs antérieurs connus). Un test du lot 0 devenu faux (« pas d'entrée de menu ») a été mis à jour (`4911f991`).
+
+Passe de finition avant le lot 4 :
+
+| N° | Décision | Qui |
+|---|---|---|
+| CO-33 | Lecture de droits SANS journal pour l'affichage : `canUpsell(action)` dans `guard.ts` ; `requireUpsell` (qui journalise le refus) reste réservé aux routes et aux actions. Les pages et composants qui s'en servaient pour afficher ou griser passent à `canUpsell`. | Finition serveur |
+| CO-34 | `GET /api/admin/upsell/stats` rend aussi, par bras, l'intervalle de l'écart au témoin à 95 % et les diagnostics de `decide` (bras en tête, probabilité, blocages). La lecture commune à `tick.ts` et à la page de détail est extraite dans un module de `src/lib/upsell/experiment/` ; la page ne rejoue plus de tirages. | Finition serveur |
+| CO-35 | La route `publish` refuse une `carte_photo` sans image (422, code `upsell_*` existant de validation). Dans `serve.ts`, le bloc `image_alt` de la présentation l'emporte sur le texte alternatif de la médiathèque. | Finition serveur |
+| CO-36 | Service coupé ET aucune donnée d'upsell en base : la colonne « Panier », le filtre « avec upsell », les tuiles et les deux marches de l'entonnoir ne s'affichent pas. Les écrans des leads et de l'analytique sont alors ceux d'aujourd'hui (règle G1). Dès qu'une commande avec upsell existe ou que le service est en marche, ils s'affichent. | Finition écrans |
+| CO-37 | Vue d'ensemble : bras en tête et alertes A-UPS complètes, d'après CO-34. Assistant : l'étape 4 réutilise le formulaire d'expérience d'UPS-051 ; le premier test proposé est celui de `09-experimentation/premier-test.yaml` (témoin + A, B, C en parts fixes). | Finition écrans |
+| CO-38 | `use-upsell.ts` ré-exporte `use-composed-cart.ts` au lieu d'en garder une copie ; `renderBlock` est extrait de `UpsellSlot.tsx` dans un module partagé, importé par `UpsellSlot` et par `PhonePreview`. | Finition écrans |
+| CO-39 | « Le kit » d'une offre de départ : la variante du produit `le-kit` lue en base (celle que `/kit` vend), jamais un SKU en dur. | Finition écrans |
+| CO-40 | Éléments non faits et NON attendus avant le premier test : saisie semi-automatique des variables, comparaison de versions, courbe du bandit, découpe par période, durée estimée. Ils sont listés dans le compte rendu final. | — |
