@@ -137,6 +137,21 @@ WHERE experiment_id = '<uex_…>' ORDER BY at DESC LIMIT 20;
 | Voir la carte sans base | Les tests de gabarit ; ou l'aperçu de l'éditeur (`/admin/upsell/presentations/[id]`) |
 | Voir le tunnel entier | Serveur local à soi (`13-execution-agentique/contexte-de-travail.md` §4), `/kit?upsell=<clé>` |
 
+### En développement seulement : les deux délais de 1 500 ms sautent pendant une compilation
+
+Constaté au lot 4 (parcours dans un vrai navigateur, `next dev`), deux fois.
+
+| Sujet | Ce qu'il faut savoir |
+|---|---|
+| Les délais | Lecture de l'upsell par la page : `UPSELL_SERVE_TIMEOUT_MS` (`src/lib/upsell/serve.ts`). Tirage du bras : `UPSELL_ASSIGN_TIMEOUT_MS` (`src/lib/upsell/client.ts`, `config.ts`). 1 500 ms chacun (AR01, AR24) |
+| Pourquoi ils sautent | `next dev` compile une route à sa première demande. Cette compilation (plusieurs secondes, davantage si un autre processus compile sur le même poste) est comptée dans le délai |
+| Ce qu'on voit | Aucune carte, fiche hors expérience : le comportement prévu pour un délai dépassé. Journal du serveur `upsell.serve.failed` avec `step=timeout` pour la page ; côté tirage, pas de réponse du `PATCH …/upsell` à temps |
+| Le geste | Réveiller les routes avant de juger : ouvrir `/kit` une fois, laisser partir un premier `PATCH /api/checkout/lead/<id>/upsell`, puis recharger. Les parcours de `e2e/upsell-step2.spec.ts` font ainsi |
+| Ce qu'on ne fait pas | Allonger les délais, même en développement seulement : la valeur de production (1 500 ms) ne change pas, et un délai plus long en local cacherait une vraie lenteur |
+| En production | Les routes sont compilées d'avance : ce cas-là n'existe pas. Un `upsell.serve.failed step=timeout` en production signale une vraie lenteur (base, réseau) et se surveille par ce journal |
+
+Un test de composant qui échoue sur un délai pendant qu'un serveur `next dev` compile sur le même poste (vu sur `AddressStepV2.upsell.test.tsx`) : le relancer seul avant de conclure.
+
 ## 7. Non vérifié
 
 - Tout ce fichier décrit un code qui n'est pas écrit.
