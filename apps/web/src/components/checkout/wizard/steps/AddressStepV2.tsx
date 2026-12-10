@@ -12,6 +12,7 @@
  */
 
 import {
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -23,6 +24,8 @@ import {
 import { flushSync } from 'react-dom';
 import { Controller } from 'react-hook-form';
 
+import { UpsellSlot } from '@/components/checkout/upsell/UpsellSlot';
+import { useComposedCart } from '@/components/checkout/upsell/use-upsell';
 import { TextAreaField, TextField } from '@/components/forms/Field';
 import { Heading } from '@/components/ui/Heading';
 import { Text } from '@/components/ui/Text';
@@ -47,6 +50,7 @@ import { useWizardStore } from '@/lib/checkout/state/wizard-store';
 import { formatLeadPhoneForDisplay } from '@/lib/checkout/helpers/phone-mask';
 import { useShippingConfig } from '@/lib/checkout/use-shipping-config';
 import { arriveAtWizardStep, highlightWizardField } from '@/lib/checkout/wizard-arrival';
+import { UpsellServedContext } from '@/lib/upsell/client';
 import { cn } from '@/lib/utils/cn';
 
 import { ActionBarTotal } from '../ActionBarTotal';
@@ -113,7 +117,13 @@ export function AddressStepV2() {
   const inPanel = useIsWizardInPanel();
 
   const goToStep = useWizardStore((s) => s.goToStep);
-  const cart = useWizardStore((s) => s.cartSnapshot);
+  // Upsell « 2e kit » (docs/upsell-duo, UPS-046). `serverCart` : le panier du
+  // serveur, jamais réécrit. `cart` : le panier de TOUS les totaux de l'étape
+  // (AR15) — le même objet tant qu'aucun 2e kit n'est coché, donc rien ne
+  // change quand le service est coupé.
+  const upsellServed = useContext(UpsellServedContext);
+  const serverCart = useWizardStore((s) => s.cartSnapshot);
+  const cart = useComposedCart();
   const firstName = useWizardStore((s) => s.leadDraft.firstName).trim();
   const draft = useWizardStore((s) => s.addressDraft);
   const appliedCoupon = useAppliedCoupon({ hydrationSafe: false });
@@ -233,6 +243,17 @@ export function AddressStepV2() {
   const shippingCents = shippingCentsFromPrice(addressDraft.cityDeliveryPriceMad, freeShipping);
   const currency = t.cartRecap.currency;
   const formatAmount = (cents: number) => `${(cents / 100).toFixed(0)} ${currency}`;
+  // 2e kit coché : la remise reste plafonnée aux lignes principales (AR06).
+  // Sans ligne d'upsell : `undefined`, le plafond est le total du panier, comme avant.
+  const creditBaseCents = useMemo(
+    () =>
+      cart && cart.items.some((item) => item.kind === 'upsell')
+        ? cart.items
+            .filter((item) => item.kind !== 'upsell')
+            .reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0)
+        : undefined,
+    [cart],
+  );
   const totalCents = useMemo(
     () =>
       cart
@@ -240,9 +261,10 @@ export function AddressStepV2() {
             cartTotalCents: cart.totalCents,
             creditCents: appliedCoupon.creditCents,
             shippingCents,
+            creditBaseCents,
           })
         : null,
-    [cart, appliedCoupon.creditCents, shippingCents],
+    [cart, appliedCoupon.creditCents, shippingCents, creditBaseCents],
   );
 
   const referenceCents = cart
@@ -251,6 +273,7 @@ export function AddressStepV2() {
         compareAtTotalCents: cart.compareAtTotalCents,
         creditCents: appliedCoupon.creditCents,
         shippingCents,
+        creditBaseCents,
       })
     : null;
 
@@ -271,6 +294,27 @@ export function AddressStepV2() {
   // à côté du champ (la barre fixe paraissait détachée du formulaire).
   const showInlineCta =
     revealed && phase !== 'city' && phase !== 'address' && isAddressLineValid(watchedLine1) && totalCents !== null;
+
+  // Annonce du bouton du formulaire : elle garde la part du 2e kit du moment où
+  // le bouton est apparu. Cocher ensuite change le total affiché partout, mais
+  // pas ce texte : c'est la carte qui annonce la coche, une seule fois
+  // (integration-etape2.md §2, écart n° 4). Sans 2e kit : le total, comme avant.
+  const upsellShareCents =
+    totalCents !== null && cart !== null && serverCart !== null && cart !== serverCart
+      ? totalCents -
+        checkoutTotalCents({
+          cartTotalCents: serverCart.totalCents,
+          creditCents: appliedCoupon.creditCents,
+          shippingCents,
+        })
+      : 0;
+  const announcedUpsellShareRef = useRef<number | null>(null);
+  if (!showInlineCta) announcedUpsellShareRef.current = null;
+  else if (announcedUpsellShareRef.current === null) announcedUpsellShareRef.current = upsellShareCents;
+  const announcedTotalCents =
+    totalCents === null
+      ? null
+      : totalCents - upsellShareCents + (announcedUpsellShareRef.current ?? 0);
 
   const ackExpanded = showAck && !ackCollapsed && !revealed && watchedCity.trim() === '';
   useEffect(() => {
@@ -407,11 +451,19 @@ export function AddressStepV2() {
           </div>
         </div>
 
+        {/* Upsell « 2e kit » : sous le bloc adresse, au-dessus du bouton. La
+          carte s'ouvre dès que la ville est connue (règle A4) et se fige
+          pendant l'envoi. Rien n'est monté quand la page ne sert pas l'upsell.
+          La case n'a pas de `name` et n'entre pas dans react-hook-form. */}
+        {upsellServed !== null && (
+          <UpsellSlot placement="step2_inline" open={cityKnown} disabled={submitting} />
+        )}
+
         {/* Le bouton apparaît sans changement de focus : on l'annonce. La
           région existe toujours, seul son texte change. */}
         <span className="sr-only lg:hidden" aria-live="polite">
-          {showInlineCta && totalCents !== null
-            ? `${copy.inlineCtaTitle}. ${copy.inlineCtaSub(formatAmount(totalCents))}`
+          {showInlineCta && announcedTotalCents !== null
+            ? `${copy.inlineCtaTitle}. ${copy.inlineCtaSub(formatAmount(announcedTotalCents))}`
             : ''}
         </span>
         {showInlineCta && totalCents !== null && (

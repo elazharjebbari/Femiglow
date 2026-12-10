@@ -34,8 +34,18 @@
  * - Bouton désactivé tant que email + consent ne sont pas valides.
  */
 
-import { useCallback, useId, useMemo, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useContext,
+  useId,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 
+import { useComposedCart } from '@/components/checkout/upsell/use-upsell';
 import { Button } from '@/components/ui/Button';
 import { Heading } from '@/components/ui/Heading';
 import { useScrollWizardToTop } from '@/components/checkout/wizard/wizard-scroll-container';
@@ -43,9 +53,18 @@ import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/forms/Field';
 import { useWizardTranslation } from '@/lib/checkout/i18n/use-wizard-translation';
 import { emailSchema } from '@/lib/checkout/schemas/common';
+import { checkoutTotalCents } from '@/lib/checkout/shipping-fee';
+import { useAppliedCoupon } from '@/lib/checkout/state/use-applied-coupon';
 import { useOrderEmailConfirmationMutation } from '@/lib/checkout/state/use-wizard-mutations';
 import { useWizardStore } from '@/lib/checkout/state/wizard-store';
 import { LoyaltyCodeCard } from '@/components/checkout/LoyaltyCodeCard';
+import {
+  UpsellServedContext,
+  getServerUpsellSession,
+  getUpsellSession,
+  subscribeUpsellSession,
+  upsellSessionFor,
+} from '@/lib/upsell/client';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Props
@@ -56,6 +75,63 @@ interface ThankYouStepProps {
   title?: string;
   /** Override optionnel du sous-titre (sinon dictionnaire i18n). */
   subtitle?: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Upsell « 2e kit » — la seule ligne de contenu de commande du remerciement
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Marque la place du montant dans le texte du dictionnaire, le temps de l'isoler. */
+const AMOUNT_SLOT = '\u0000';
+
+/**
+ * Ligne du remerciement (AR16, AR10), ou `null` — et c'est le cas de toute
+ * commande sans 2e kit : le remerciement est alors celui d'avant l'upsell.
+ *  - 2e kit commandé : « 2 kits · 158 MAD + livraison ». Les montants sont ceux
+ *    du panier composé au moment de la commande ; la remise reste plafonnée
+ *    aux lignes principales (AR06) ; la devise est celle du formulaire (AR12) ;
+ *  - 2e kit refusé par le serveur à la commande : « 1 kit. Le 2e n'était plus
+ *    disponible. »
+ * Aucune offre, aucun bouton ici : l'emplacement `thank_you` est en version 1.1.
+ */
+function useUpsellThankYouLine(): { kind: 'content' | 'unavailable'; node: ReactNode } | null {
+  const { t } = useWizardTranslation();
+  const served = useContext(UpsellServedContext);
+  const leadId = useWizardStore((s) => s.leadId);
+  const cart = useComposedCart();
+  const { creditCents } = useAppliedCoupon({ hydrationSafe: false });
+  const session = useSyncExternalStore(subscribeUpsellSession, getUpsellSession, getServerUpsellSession);
+
+  if (served === null) return null;
+  if (upsellSessionFor(session, leadId).refusal !== null) {
+    return { kind: 'unavailable', node: t.upsell.thankYouUnavailable };
+  }
+  if (!cart || !cart.items.some((item) => item.kind === 'upsell')) return null;
+
+  const kits = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  const mainSubtotalCents = cart.items
+    .filter((item) => item.kind !== 'upsell')
+    .reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
+  const totalCents = checkoutTotalCents({
+    cartTotalCents: cart.totalCents,
+    creditCents,
+    shippingCents: 0,
+    creditBaseCents: mainSubtotalCents,
+  });
+  const amount = `${(totalCents / 100).toFixed(0)} ${t.cartRecap.currency}`;
+  const [before = '', after = ''] = t.upsell.thankYouContent(kits, AMOUNT_SLOT).split(AMOUNT_SLOT);
+  return {
+    kind: 'content',
+    node: (
+      <Fragment>
+        {before}
+        <bdi dir="ltr" className="tabular-nums">
+          {amount}
+        </bdi>
+        {after}
+      </Fragment>
+    ),
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,6 +147,7 @@ export function ThankYouStep({ title, subtitle }: ThankYouStepProps) {
   const loyalty = useWizardStore((s) => s.loyalty);
   const isArabic = useWizardStore((s) => s.formContext?.language === 'ar');
   const resetWizard = useWizardStore((s) => s.reset);
+  const upsellLine = useUpsellThankYouLine();
 
   const optIn = useOrderEmailConfirmationMutation();
 
@@ -131,6 +208,16 @@ export function ThankYouStep({ title, subtitle }: ThankYouStepProps) {
           {resolvedTitle}
         </Heading>
         <Text tone="secondary">{resolvedSubtitle}</Text>
+        {/* Upsell — dans la zone `role="status"` : lue avec le titre. */}
+        {upsellLine && (
+          <p
+            className="text-sm font-medium leading-[1.6] text-encre"
+            data-testid="wizard-thankyou-upsell"
+            data-upsell-line={upsellLine.kind}
+          >
+            {upsellLine.node}
+          </p>
+        )}
       </header>
 
       {orderId && (
