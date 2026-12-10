@@ -99,9 +99,10 @@ describe('ressource upsell — valeurs par défaut', () => {
     expect(parsed.success && parsed.data).toEqual(rbacDefault);
   });
 
-  it("aucune entrée de menu n'est ajoutée (lot 3)", () => {
-    expect(navDefault.items.some((i) => i.key === 'upsell')).toBe(false);
-    expect(navDefault.items.some((i) => i.href.startsWith('/admin/upsell'))).toBe(false);
+  it("une seule entrée de menu « Upsell », vers l'atelier (ajoutée au lot 3, UPS-048)", () => {
+    const entries = navDefault.items.filter((i) => i.key === 'upsell' || i.href.startsWith('/admin/upsell'));
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ key: 'upsell', href: '/admin/upsell' });
   });
 });
 
