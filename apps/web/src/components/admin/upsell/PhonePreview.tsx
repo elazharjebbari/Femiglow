@@ -259,15 +259,31 @@ const FRAME_DOCUMENT = '<!doctype html><html><head><meta charset="utf-8"></head>
 const STYLE_SELECTOR = 'link[rel="stylesheet"], style';
 const COPIED = 'data-upsell-preview-style';
 
-/** Recopie les feuilles de style de la page dans le cadre, et les garde à jour. */
-function mirrorStyles(source: Document, target: Document): () => void {
+/**
+ * Recopie les feuilles de style de la page dans le cadre, et les garde à jour.
+ *
+ * La mise à jour est incrémentale : une feuille déjà recopiée reste en place,
+ * seules les nouvelles sont ajoutées et celles qui ont quitté la page retirées.
+ * Tout retirer puis tout remettre à chaque changement de l'en-tête laissait la
+ * carte sans style le temps que les feuilles se rechargent — et la hauteur
+ * mesurée pendant ce temps (polices de repli) levait un faux avertissement A3.
+ */
+export function mirrorStyles(source: Document, target: Document): () => void {
+  const copies = new Map<Element, Element>();
   const sync = () => {
-    target.head.querySelectorAll(`[${COPIED}]`).forEach((node) => node.remove());
-    source.head.querySelectorAll(STYLE_SELECTOR).forEach((node) => {
+    const current = new Set<Element>(source.head.querySelectorAll(STYLE_SELECTOR));
+    for (const [node, copy] of copies) {
+      if (current.has(node)) continue;
+      copy.remove();
+      copies.delete(node);
+    }
+    for (const node of current) {
+      if (copies.has(node)) continue;
       const copy = target.importNode(node, true) as Element;
       copy.setAttribute(COPIED, '');
       target.head.appendChild(copy);
-    });
+      copies.set(node, copy);
+    }
   };
   sync();
   target.documentElement.className = source.documentElement.className;
