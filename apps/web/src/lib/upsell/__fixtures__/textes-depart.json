@@ -1,0 +1,821 @@
+{
+  "_lisezmoi": "Textes de départ de l'upsell, copie conforme de docs/upsell-duo/04-experience-cliente/textes.csv (colonnes cle, langue, registre, bloc, source, texte). content-lint.test.ts vérifie qu'ils passent tous les contrôles bloquants et que la copie n'a pas divergé.",
+  "textes": [
+    {
+      "cle": "titre.depart",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "Un 2e kit pour maman ou ma sœur"
+    },
+    {
+      "cle": "titre.depart",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "كيت ثانٍ لوالدتكِ أو لأختكِ"
+    },
+    {
+      "cle": "titre.depart",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "A 2nd kit for my mum or my sister"
+    },
+    {
+      "cle": "titre.darija",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "Un 2e kit pour maman ou ma sœur"
+    },
+    {
+      "cle": "titre.darija",
+      "langue": "ar",
+      "registre": "darija",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "زيدي كيت تاني لماماك ولا ختك"
+    },
+    {
+      "cle": "titre.darija",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "A 2nd kit for my mum or my sister"
+    },
+    {
+      "cle": "titre.ouvert",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "Un 2e kit, pour vous ou pour offrir"
+    },
+    {
+      "cle": "titre.ouvert",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "كيت ثانٍ، لكِ أو لتهديه"
+    },
+    {
+      "cle": "titre.ouvert",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "A 2nd kit, for you or to give"
+    },
+    {
+      "cle": "titre.maman",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "Un 2e kit pour votre maman"
+    },
+    {
+      "cle": "titre.maman",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "كيت ثانٍ لوالدتكِ"
+    },
+    {
+      "cle": "titre.maman",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "A 2nd kit for your mum"
+    },
+    {
+      "cle": "titre.soeur",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "Un 2e kit pour votre sœur"
+    },
+    {
+      "cle": "titre.soeur",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "كيت ثانٍ لأختكِ"
+    },
+    {
+      "cle": "titre.soeur",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "A 2nd kit for your sister"
+    },
+    {
+      "cle": "titre.walida",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "Un 2e kit pour ma mère"
+    },
+    {
+      "cle": "titre.walida",
+      "langue": "ar",
+      "registre": "darija",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "زيدي كيت تاني للواليدة"
+    },
+    {
+      "cle": "titre.walida",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "A 2nd kit for my mother"
+    },
+    {
+      "cle": "titre.prenom",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "{{prenom}}, un 2e kit pour votre maman"
+    },
+    {
+      "cle": "titre.prenom",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "{{prenom}}، كيت ثانٍ لوالدتكِ"
+    },
+    {
+      "cle": "titre.prenom",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "{{prenom}}, a 2nd kit for your mum"
+    },
+    {
+      "cle": "titre.prix_par_kit",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "2 kits, {{prix_par_kit}} le kit"
+    },
+    {
+      "cle": "titre.prix_par_kit",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "كيتان، {{prix_par_kit}} للكيت الواحد"
+    },
+    {
+      "cle": "titre.prix_par_kit",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "2 kits, {{prix_par_kit}} per kit"
+    },
+    {
+      "cle": "titre.premiere_personne",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "J'ajoute un 2e kit pour {{prix}}"
+    },
+    {
+      "cle": "titre.premiere_personne",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "أضيف كيتًا ثانيًا بـ {{prix}}"
+    },
+    {
+      "cle": "titre.premiere_personne",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "I add a 2nd kit for {{prix}}"
+    },
+    {
+      "cle": "titre.un_chacune",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "Un kit pour vous, un kit pour maman"
+    },
+    {
+      "cle": "titre.un_chacune",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "كيت لكِ وكيت لوالدتكِ"
+    },
+    {
+      "cle": "titre.un_chacune",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "One kit for you, one for your mum"
+    },
+    {
+      "cle": "titre.garder_offrir",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "Un 2e kit à garder ou à offrir"
+    },
+    {
+      "cle": "titre.garder_offrir",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "كيت ثانٍ تحتفظين به أو تهدينه"
+    },
+    {
+      "cle": "titre.garder_offrir",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "A 2nd kit to keep or to give"
+    },
+    {
+      "cle": "prix.depart",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "prix",
+      "source": "presentation",
+      "texte": "+{{prix}}"
+    },
+    {
+      "cle": "prix.depart",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "prix",
+      "source": "presentation",
+      "texte": "+{{prix}}"
+    },
+    {
+      "cle": "prix.depart",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "prix",
+      "source": "presentation",
+      "texte": "+{{prix}}"
+    },
+    {
+      "cle": "prix_reference.depart",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "prix_reference",
+      "source": "presentation",
+      "texte": "au lieu de {{prix_reference}}"
+    },
+    {
+      "cle": "prix_reference.depart",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "prix_reference",
+      "source": "presentation",
+      "texte": "بدل {{prix_reference}}"
+    },
+    {
+      "cle": "prix_reference.depart",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "prix_reference",
+      "source": "presentation",
+      "texte": "instead of {{prix_reference}}"
+    },
+    {
+      "cle": "assurance.depart",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "assurance",
+      "source": "presentation",
+      "texte": "Même colis, même livraison."
+    },
+    {
+      "cle": "assurance.depart",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "assurance",
+      "source": "presentation",
+      "texte": "في نفس الطلب، بنفس التوصيل."
+    },
+    {
+      "cle": "assurance.depart",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "assurance",
+      "source": "presentation",
+      "texte": "Same parcel, same delivery."
+    },
+    {
+      "cle": "assurance.paiement",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "assurance",
+      "source": "presentation",
+      "texte": "Même colis. Payé à la livraison."
+    },
+    {
+      "cle": "assurance.paiement",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "assurance",
+      "source": "presentation",
+      "texte": "في نفس الطلب. الدفع عند الاستلام."
+    },
+    {
+      "cle": "assurance.paiement",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "assurance",
+      "source": "presentation",
+      "texte": "Same parcel. Paid on delivery."
+    },
+    {
+      "cle": "assurance.frais",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "assurance",
+      "source": "presentation",
+      "texte": "Même colis, frais de livraison inchangés."
+    },
+    {
+      "cle": "assurance.frais",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "assurance",
+      "source": "presentation",
+      "texte": "في نفس الطلب، ورسوم التوصيل لا تتغيّر."
+    },
+    {
+      "cle": "assurance.frais",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "assurance",
+      "source": "presentation",
+      "texte": "Same parcel, same delivery fee."
+    },
+    {
+      "cle": "titre_coche.depart",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre_coche",
+      "source": "presentation",
+      "texte": "2e kit ajouté · vous économisez {{economie}}"
+    },
+    {
+      "cle": "titre_coche.depart",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre_coche",
+      "source": "presentation",
+      "texte": "أُضيف الكيت الثاني · وفّرتِ {{economie}}"
+    },
+    {
+      "cle": "titre_coche.depart",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre_coche",
+      "source": "presentation",
+      "texte": "2nd kit added · you save {{economie}}"
+    },
+    {
+      "cle": "titre_coche.sobre",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre_coche",
+      "source": "presentation",
+      "texte": "2e kit ajouté à votre commande"
+    },
+    {
+      "cle": "titre_coche.sobre",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre_coche",
+      "source": "presentation",
+      "texte": "أُضيف الكيت الثاني إلى طلبكِ"
+    },
+    {
+      "cle": "titre_coche.sobre",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre_coche",
+      "source": "presentation",
+      "texte": "2nd kit added to your order"
+    },
+    {
+      "cle": "detail_coche.depart",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "detail_coche",
+      "source": "presentation",
+      "texte": "{{nb_kits}} kits · {{total}} + livraison"
+    },
+    {
+      "cle": "detail_coche.depart",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "detail_coche",
+      "source": "presentation",
+      "texte": "كيتان · {{total}} + التوصيل"
+    },
+    {
+      "cle": "detail_coche.depart",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "detail_coche",
+      "source": "presentation",
+      "texte": "{{nb_kits}} kits · {{total}} + delivery"
+    },
+    {
+      "cle": "detail_coche.prix_par_kit",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "detail_coche",
+      "source": "presentation",
+      "texte": "{{nb_kits}} kits · {{prix_par_kit}} le kit + livraison"
+    },
+    {
+      "cle": "detail_coche.prix_par_kit",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "detail_coche",
+      "source": "presentation",
+      "texte": "كيتان · {{prix_par_kit}} للكيت الواحد + التوصيل"
+    },
+    {
+      "cle": "detail_coche.prix_par_kit",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "detail_coche",
+      "source": "presentation",
+      "texte": "{{nb_kits}} kits · {{prix_par_kit}} per kit + delivery"
+    },
+    {
+      "cle": "bascule.legende",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "option_legende",
+      "source": "presentation",
+      "texte": "Nombre de kits"
+    },
+    {
+      "cle": "bascule.legende",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "option_legende",
+      "source": "presentation",
+      "texte": "عدد الكيتات"
+    },
+    {
+      "cle": "bascule.legende",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "option_legende",
+      "source": "presentation",
+      "texte": "Number of kits"
+    },
+    {
+      "cle": "bascule.un_titre",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "option_un",
+      "source": "presentation",
+      "texte": "1 kit"
+    },
+    {
+      "cle": "bascule.un_titre",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "option_un",
+      "source": "presentation",
+      "texte": "كيت واحد"
+    },
+    {
+      "cle": "bascule.un_titre",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "option_un",
+      "source": "presentation",
+      "texte": "1 kit"
+    },
+    {
+      "cle": "bascule.un_detail",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "option_un_detail",
+      "source": "presentation",
+      "texte": "Ma commande"
+    },
+    {
+      "cle": "bascule.un_detail",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "option_un_detail",
+      "source": "presentation",
+      "texte": "طلبي"
+    },
+    {
+      "cle": "bascule.un_detail",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "option_un_detail",
+      "source": "presentation",
+      "texte": "My order"
+    },
+    {
+      "cle": "bascule.duo_titre",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "option_deux",
+      "source": "presentation",
+      "texte": "2 kits"
+    },
+    {
+      "cle": "bascule.duo_titre",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "option_deux",
+      "source": "presentation",
+      "texte": "كيتان"
+    },
+    {
+      "cle": "bascule.duo_titre",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "option_deux",
+      "source": "presentation",
+      "texte": "2 kits"
+    },
+    {
+      "cle": "bascule.duo_detail",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "option_deux_detail",
+      "source": "presentation",
+      "texte": "{{prix_par_kit}} le kit"
+    },
+    {
+      "cle": "bascule.duo_detail",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "option_deux_detail",
+      "source": "presentation",
+      "texte": "{{prix_par_kit}} للكيت الواحد"
+    },
+    {
+      "cle": "bascule.duo_detail",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "option_deux_detail",
+      "source": "presentation",
+      "texte": "{{prix_par_kit}} per kit"
+    },
+    {
+      "cle": "ligne.depart",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "J'ajoute un 2e kit"
+    },
+    {
+      "cle": "ligne.depart",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "أضيف كيتًا ثانيًا"
+    },
+    {
+      "cle": "ligne.depart",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre",
+      "source": "presentation",
+      "texte": "I add a 2nd kit"
+    },
+    {
+      "cle": "ligne_coche.depart",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "titre_coche",
+      "source": "presentation",
+      "texte": "2e kit ajouté · {{total}} + livraison"
+    },
+    {
+      "cle": "ligne_coche.depart",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "titre_coche",
+      "source": "presentation",
+      "texte": "أُضيف الكيت الثاني · {{total}} + التوصيل"
+    },
+    {
+      "cle": "ligne_coche.depart",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "titre_coche",
+      "source": "presentation",
+      "texte": "2nd kit added · {{total}} + delivery"
+    },
+    {
+      "cle": "image_alt.depart",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "image_alt",
+      "source": "presentation",
+      "texte": "Deux kits FemiGlow côte à côte"
+    },
+    {
+      "cle": "image_alt.depart",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "image_alt",
+      "source": "presentation",
+      "texte": "كيتان من FemiGlow جنبًا إلى جنب"
+    },
+    {
+      "cle": "image_alt.depart",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "image_alt",
+      "source": "presentation",
+      "texte": "Two FemiGlow kits side by side"
+    },
+    {
+      "cle": "annonce.ajout",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "annonce",
+      "source": "dictionnaire",
+      "texte": "2e kit ajouté."
+    },
+    {
+      "cle": "annonce.ajout",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "annonce",
+      "source": "dictionnaire",
+      "texte": "أُضيف الكيت الثاني."
+    },
+    {
+      "cle": "annonce.ajout",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "annonce",
+      "source": "dictionnaire",
+      "texte": "2nd kit added."
+    },
+    {
+      "cle": "annonce.retrait",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "annonce",
+      "source": "dictionnaire",
+      "texte": "2e kit retiré."
+    },
+    {
+      "cle": "annonce.retrait",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "annonce",
+      "source": "dictionnaire",
+      "texte": "أُزيل الكيت الثاني."
+    },
+    {
+      "cle": "annonce.retrait",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "annonce",
+      "source": "dictionnaire",
+      "texte": "2nd kit removed."
+    },
+    {
+      "cle": "annonce.prix_change",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "annonce",
+      "source": "dictionnaire",
+      "texte": "Prix du 2e kit mis à jour."
+    },
+    {
+      "cle": "annonce.prix_change",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "annonce",
+      "source": "dictionnaire",
+      "texte": "تم تحديث سعر الكيت الثاني."
+    },
+    {
+      "cle": "annonce.prix_change",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "annonce",
+      "source": "dictionnaire",
+      "texte": "2nd kit price updated."
+    },
+    {
+      "cle": "merci.indisponible",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "merci",
+      "source": "dictionnaire",
+      "texte": "1 kit. Le 2e n'était plus disponible."
+    },
+    {
+      "cle": "merci.indisponible",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "merci",
+      "source": "dictionnaire",
+      "texte": "كيت واحد. الكيت الثاني لم يعد متوفرًا."
+    },
+    {
+      "cle": "merci.indisponible",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "merci",
+      "source": "dictionnaire",
+      "texte": "1 kit. The 2nd was no longer available."
+    },
+    {
+      "cle": "merci.contenu",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "merci",
+      "source": "dictionnaire",
+      "texte": "{{nb_kits}} kits · {{total}} + livraison"
+    },
+    {
+      "cle": "merci.contenu",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "merci",
+      "source": "dictionnaire",
+      "texte": "كيتان · {{total}} + التوصيل"
+    },
+    {
+      "cle": "merci.contenu",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "merci",
+      "source": "dictionnaire",
+      "texte": "{{nb_kits}} kits · {{total}} + delivery"
+    },
+    {
+      "cle": "recap.ligne_duo",
+      "langue": "fr",
+      "registre": "courant",
+      "bloc": "recap",
+      "source": "dictionnaire",
+      "texte": "dont 2e kit {{prix}}"
+    },
+    {
+      "cle": "recap.ligne_duo",
+      "langue": "ar",
+      "registre": "standard",
+      "bloc": "recap",
+      "source": "dictionnaire",
+      "texte": "منها الكيت الثاني {{prix}}"
+    },
+    {
+      "cle": "recap.ligne_duo",
+      "langue": "en",
+      "registre": "courant",
+      "bloc": "recap",
+      "source": "dictionnaire",
+      "texte": "incl. 2nd kit {{prix}}"
+    }
+  ]
+}
