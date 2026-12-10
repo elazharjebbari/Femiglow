@@ -217,10 +217,18 @@ describe('offre d\'un autre produit (stock.md §5)', () => {
 
 describe('2e kit retiré du service pendant la session', () => {
   it.each([
-    ['P11 — offre archivée', 'offer_inactive', async () => void (await q(`UPDATE upsell_offer SET status = 'archived' WHERE id = $1`, [OFFER]))],
-    ['P11 — offre repassée en brouillon', 'offer_inactive', async () => void (await q(`UPDATE upsell_offer SET status = 'draft' WHERE id = $1`, [OFFER]))],
-    ['P11 — interrupteur de l\'admin coupé', 'off', async () => void (await q(`UPDATE upsell_settings SET enabled = false WHERE id = 'default'`))],
-    ['P12 — CHECKOUT_UPSELL=off', 'off', async () => void (switches.envOn = false)],
+    ['P11 — offre archivée', 'offer_inactive', async (): Promise<void> => {
+      await q(`UPDATE upsell_offer SET status = 'archived' WHERE id = $1`, [OFFER]);
+    }],
+    ['P11 — offre repassée en brouillon', 'offer_inactive', async (): Promise<void> => {
+      await q(`UPDATE upsell_offer SET status = 'draft' WHERE id = $1`, [OFFER]);
+    }],
+    ['P11 — interrupteur de l\'admin coupé', 'off', async (): Promise<void> => {
+      await q(`UPDATE upsell_settings SET enabled = false WHERE id = 'default'`);
+    }],
+    ['P12 — CHECKOUT_UPSELL=off', 'off', async (): Promise<void> => {
+      switches.envOn = false;
+    }],
   ] as const)('%s : 409 upsell_unavailable (%s), rien d\'écrit ni de réservé, puis commande d\'un kit à 13400', async (_label, reason, cut) => {
     await cut();
     const error = await caught(() => orderRepo.createOrder(DEUX_KITS()));
