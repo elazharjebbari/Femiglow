@@ -38,3 +38,20 @@ Elles complètent `00-cadrage/referentiel.yaml`. À lire par tout agent après `
 | CO-20 | Hauteur de `carte_case` : le cas « sans code » mesure 95 px au lieu de 76 parce que la ligne de prix passe sur deux lignes. Correction : le prix de référence s'affiche comme un prix barré seul (« +99 MAD ~~199 MAD~~ ») ; les mots « au lieu de » restent dans le texte mais ne sont lus que par les lecteurs d'écran (`sr-only`). Vaut pour les quatre gabarits et les trois langues. Objectif : 76 px (88 pour `carte_photo`) dans les six cas (fr, ar, en × avec et sans code). |
 | CO-21 | Un montant qui ne tombe pas sur un centime entier n'est pas affiché : voulu. |
 | CO-22 | Pilote de base : les dépôts ouvrent des transactions. La production utilise postgres-js (transactions disponibles). Si un environnement utilisait `neon-http`, les écritures groupées échoueraient : à vérifier au lot 4 avec la vraie base de test. |
+
+## Après le lot 2 (10/12/2026)
+
+Contrôle : typecheck et lint verts ; 4 140 tests ciblés verts sur l'upsell, le tunnel, les webhooks, le suivi ; 1 échec antérieur connu (`event-catalog.checkout.test.ts`, déjà en échec sur `b51660cb`).
+
+| N° | Décision |
+|---|---|
+| CO-23 | Cumul code promo + crédit de fidélité : la demande de commande ne porte qu'un code ; le cumul n'existe pas dans le produit. Le cas P35 reste un cas de calcul de `composeCart`, pas un parcours. Rien à construire. |
+| CO-24 | Langue, appareil et ville ne sont pas rejugés à la commande : le bras écrit sur la fiche et le devis signé suffisent. Accepté. |
+| CO-25 | Une fiche déjà affectée peut commander son 2e kit même si l'expérience a été arrêtée entre-temps, tant que son devis est valide (6 h) : on honore ce qui a été montré. Une fiche d'un bras arrêté qui revient ne retrouve pas son encadré : accepté. |
+| CO-26 | Fiche dans une expérience, case non cochée : le corps de commande porte `upsell {experimentId, armId}` et `purchase` porte ses trois clés. Voulu : c'est ce qui permet la mesure. « Identique à aujourd'hui » vaut hors expérience (service coupé, tirage sans réponse). |
+| CO-27 | `upsellCents` et `itemsCount` de la réponse de commande sont gardés dans la session en mémoire de `src/components/checkout/upsell/client.ts` ; le remerciement (UPS-046) les lit là. |
+| CO-28 | Le navigateur ne distingue pas un coupon automatique d'un code promo. Aucun coupon automatique n'est en service (AR31) ; le serveur reste seul juge du prix. Risque noté pour le jour où ce mécanisme serait activé. |
+| CO-29 | Admin : la bascule automatique (`auto_switch`) d'une expérience en cours peut être changée (méthode de dépôt à ajouter, lot 3 voie C) ; la part témoin, non (elle changerait le tirage). `rollback` et `declare-winner` avant les seuils exigent un motif : voulu. Une présentation se désigne par son identifiant. L'aperçu rend le contenu résolu en JSON ; c'est l'éditeur qui l'affiche avec les vrais gabarits. |
+| CO-30 | Alertes : une par jour, par code et par bras. Plafond de 120 appels du `PATCH …/upsell` par 10 minutes : accepté. Aucun canal d'alerte hors admin en version 1 : les alertes se lisent dans l'atelier ; question posée au propriétaire. |
+| CO-31 | Le type de `chat_lead.cart_snapshot` gagne le champ facultatif `kind` sur ses lignes (lot 3, voie C). |
+| CO-32 | Le journal `checkout.order.price_mismatch` est déplacé en fin de `contracts.ts` (lot 3, voie C). |

@@ -876,7 +876,7 @@ taches:
   - Une commande sans ligne d'upsell donne exactement les mêmes lignes et le même total qu'avant
   - Quantité ≠ offre, doublon de ligne, upsell sans ligne principale → 400 invalid_input (P18, P19, P20)
   test_cible: pnpm exec vitest run src/lib/checkout/repos/order-upsell.pglite.integration.test.ts src/lib/checkout/repos/__tests__/pure.test.ts src/lib/coupons/pricing-integration.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-029
   titre: 'Commande : doublon sur les lignes principales, 2e kit invendable'
   lot: 2
@@ -901,7 +901,7 @@ taches:
   - 'Offre archivée, SKU inconnu, service coupé : 409 upsell_unavailable (P11, P12, P23)'
   - Les cas existants du fichier de doublon restent verts, non modifiés
   test_cible: pnpm exec vitest run src/lib/checkout/repos/order-upsell-stock.pglite.integration.test.ts src/lib/checkout/repos/order-duplicate.pglite.integration.test.ts src/lib/checkout/repos/stock-repo.pglite.integration.test.ts src/lib/checkout/repos/order-upsell.pglite.integration.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-030
   titre: 'Route de commande : bras de la fiche, lien de mesure, réponse'
   lot: 2
@@ -928,7 +928,7 @@ taches:
   - La réponse porte upsellCents et itemsCount lus sur les lignes écrites
   - 'Service coupé + corps d''aujourd''hui : réponse identique à celle d''avant'
   test_cible: pnpm exec vitest run src/app/api/checkout/order/__tests__/order-upsell.unit.test.ts src/app/api/checkout/order/__tests__/order-confirmation-volet.unit.test.ts src/app/api/checkout/order/__tests__/order-confirmation-email.integration.test.ts src/lib/checkout/api/idempotency-middleware.errors.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-031
   titre: 'Ce que la page sert : expérience en cours, présentations, offres publiques'
   lot: 2
@@ -958,7 +958,7 @@ taches:
   - 'Avec ?upsell=<clé> et aucune expérience servie : sert le brouillon le plus récent de l''emplacement (décision ML-1) ; sans le paramètre : null'
   - Ne renvoie jamais le prix sans passer par l'offre en base ; aucun secret dans l'objet passé au navigateur
   test_cible: pnpm exec vitest run src/lib/upsell/serve.pglite.integration.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-032
   titre: 'Affectation côté serveur : assignLead, exposition, coche'
   lot: 2
@@ -990,7 +990,7 @@ taches:
   - Une fiche affectée dont le navigateur n'a pas attendu la réponse reste comptée dans son bras, sans exposition (AR24)
   - Aucun téléphone ni prénom dans les journaux upsell.assignment.*
   test_cible: pnpm exec vitest run src/lib/upsell/assignment.pglite.integration.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-033
   titre: Route PATCH /api/checkout/lead/[leadId]/upsell et panier de la fiche
   lot: 2
@@ -1020,7 +1020,7 @@ taches:
   - Le panier est recomposé par composeCart avec l'offre lue en base, jamais avec un prix envoyé
   - Aucune clé d'idempotence ; la route ne peut pas faire échouer une commande
   test_cible: pnpm exec vitest run 'src/app/api/checkout/lead/[leadId]/upsell/route.test.ts' src/lib/checkout/repos/lead-upsell.pglite.integration.test.ts src/lib/checkout/api/rate-limit-guard.test.ts 'src/app/api/checkout/lead/[leadId]/address/draft/route.test.ts' src/app/api/checkout/lead/sync/__tests__/route.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-034
   titre: Tâche planifiée runUpsellTick et appel depuis /api/cron/tick
   lot: 2
@@ -1048,7 +1048,7 @@ taches:
   - 'Une exception de runUpsellTick est attrapée par la route : les webhooks partent quand même'
   - 'Bascule : expérience completed, bras winner, part témoin gardée, ligne winner au journal, annulable (AR05)'
   test_cible: pnpm exec vitest run src/lib/upsell/experiment/tick.pglite.integration.test.ts src/app/api/cron/tick/route.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-035
   titre: Alertes de l'atelier
   lot: 2
@@ -1072,7 +1072,7 @@ taches:
   - Aucun « gagnant » signalé avant les seuils (BO-09)
   - Le rappel livraison à 14 jours se calcule depuis la ligne winner du journal (BO-11)
   test_cible: pnpm exec vitest run src/lib/upsell/admin/alerts.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-036
   titre: 'Hook use-upsell : état, enregistrement, exposition, panier composé'
   lot: 2
@@ -1104,7 +1104,7 @@ taches:
   - 'cartSnapshot du store n''est jamais écrit ; affectation sans réponse en 1,5 s : status off, la carte ne s''affiche pas même si la réponse arrive ensuite (AR01, AR24)'
   - upsell_view émis une fois par fiche, après 1 s à 50 %, marge basse = barre d'action + clavier
   test_cible: pnpm exec vitest run src/components/checkout/upsell/use-upsell.test.tsx src/lib/checkout/state/wizard-store.upsell.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-037
   titre: 'UpsellSlot : le seul composant importé par l''étape 2'
   lot: 2
@@ -1130,7 +1130,7 @@ taches:
   - Attributs data-testid="wizard-upsell", data-upsell-state, data-upsell-sync, data-template, data-arm, data-upsell-viewed
   - Une seule zone aria-live polie ; replié = inert et aria-hidden
   test_cible: pnpm exec vitest run src/components/checkout/upsell/UpsellSlot.test.tsx
-  etat: a_faire
+  etat: fait
 - id: UPS-038
   titre: Envoi de la commande et de la mesure avec le panier composé
   lot: 2
@@ -1160,7 +1160,7 @@ taches:
   - 'purchase : items du panier composé, upsell_selected, upsell_value, upsell_arm ; valeur = total du serveur'
   - 'Sans upsell : corps de la commande et événements identiques à aujourd''hui (comparaison d''objets)'
   test_cible: pnpm exec vitest run src/lib/checkout/state/use-wizard-mutations.upsell.test.tsx src/lib/checkout/state/use-wizard-mutations.test.tsx src/lib/checkout/state/use-wizard-mutations.tracking-jpid.test.tsx src/lib/checkout/client/wizard-client.idempotency.test.ts src/lib/checkout/state/use-applied-coupon.test.tsx
-  etat: a_faire
+  etat: fait
 - id: UPS-039
   titre: 'API d''administration : offres, réglages, statistiques'
   lot: 2
@@ -1193,7 +1193,7 @@ taches:
   - 'Changer le prix d''une offre servie par une expérience en cours : 409 upsell_offer_in_use'
   - Chaque écriture ajoute une ligne à audit_events
   test_cible: pnpm exec vitest run src/app/api/admin/upsell/offers/route.test.ts src/app/api/admin/upsell/settings/route.test.ts src/app/api/admin/upsell/stats/route.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-040
   titre: 'API d''administration : présentations, publication, aperçu'
   lot: 2
@@ -1223,7 +1223,7 @@ taches:
   - preview ne demande que read et n'écrit rien
   - Chaque écriture ajoute une ligne à audit_events
   test_cible: pnpm exec vitest run src/app/api/admin/upsell/presentations/route.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-041
   titre: 'API d''administration : expériences et actions de pilotage'
   lot: 2
@@ -1252,7 +1252,7 @@ taches:
   - rollback met auto_switch à faux (AR05)
   - Le corps de premier-test.yaml, envoyé tel quel, crée l'expérience à 4 bras
   test_cible: pnpm exec vitest run src/app/api/admin/upsell/experiments/route.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-042
   titre: Textes de l'atelier et client d'API
   lot: 2
@@ -1274,7 +1274,7 @@ taches:
   - 'Aucun composant de l''atelier n''écrira un libellé en dur : tout vient de texts.ts'
   - api.ts rend le code d'erreur du serveur (upsell_*), pas un message générique
   test_cible: pnpm exec vitest run src/components/admin/upsell/texts.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-043
   titre: 'Webhooks : commande, abandon de panier, abandon de l''étape 1'
   lot: 2
@@ -1302,7 +1302,7 @@ taches:
   - Chaque exemple « après » de exemples-webhook.json est produit à l'identique
   - 'Sans ligne d''upsell : les trois charges utiles sont identiques, octet pour octet, à celles d''aujourd''hui'
   test_cible: pnpm exec vitest run src/lib/webhooks/outbound/sources/from-order.upsell.test.ts src/lib/webhooks/outbound/sources/from-cart-abandon.upsell.test.ts src/lib/webhooks/outbound/sources/from-wizard-step1-abandon.test.ts src/lib/webhooks/outbound/__tests__/payload.test.ts src/lib/webhooks/outbound/__tests__/dispatcher.test.ts src/lib/webhooks/outbound/cart-abandon-scanner.test.ts src/lib/webhooks/outbound/lead-step1-abandon-scanner.test.ts src/lib/webhooks/outbound/sources/from-wizard-step1-abandon.city.test.ts src/lib/webhooks/outbound/sources/from-wizard-step2.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-044
   titre: 'Meta : unités, contenus regroupés, liste blanche des paramètres'
   lot: 2
@@ -1324,7 +1324,7 @@ taches:
   - upsell_selected, upsell_value, upsell_arm ne partent pas dans custom_data
   - 'Commande à une ligne : charge envoyée à Meta identique à celle d''aujourd''hui'
   test_cible: pnpm exec vitest run src/lib/tracking/providers/meta.test.ts src/lib/tracking/event-mapper.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-045
   titre: 'Coquille du formulaire : récapitulatif composé, sélection gardée ou effacée'
   lot: 3
