@@ -788,3 +788,12 @@ export const CHECKOUT_ORDER_UPSELL_LOG = {
   linkFailed: 'checkout.order.upsell_link_failed',
 } as const;
 export type CheckoutOrderUpsellLogName = (typeof CHECKOUT_ORDER_UPSELL_LOG)[keyof typeof CHECKOUT_ORDER_UPSELL_LOG];
+
+/**
+ * Ajout du lot 1 (décision CO-07) : journal de la garde `requireUpsell` quand la
+ * matrice de droits enregistrée ne peut pas être lue. Écrit par `admin/guard.ts`.
+ */
+export const UPSELL_ADMIN_GUARD_LOG = {
+  rbacUnreadable: 'upsell.admin.rbac_unreadable',
+} as const;
+export type UpsellAdminGuardLogName = (typeof UPSELL_ADMIN_GUARD_LOG)[keyof typeof UPSELL_ADMIN_GUARD_LOG];
