@@ -60,6 +60,7 @@ const existingLead: ChatLeadRow = {
   cartSnapshot: null,
   cartTotalCents: null,
   cartCurrency: null,
+  upsellState: null,
   lastTouchedStep: 'lead',
   leadCapturedAt: null,
   addressCompletedAt: null,

@@ -105,12 +105,25 @@ export const orders = pgTable(
       enum: ['wizard_embed', 'wizard_cart', 'legacy_cart'],
     }),
     variantKey: text('variant_key', { enum: ['A', 'B', 'control'] }),
+    // Upsell « 2e kit » (migration 0089, D21) — somme des lignes d'upsell et
+    // bras de la fiche, témoin compris. Facultatives : 0 et nul pour toute
+    // commande sans upsell. Clé étrangère vers `upsell_arm` (SET NULL) posée
+    // par la migration ; pas de `.references()` ici pour ne pas faire dépendre
+    // ce fichier de `src/lib/upsell/db/schema.ts`.
+    upsellCents: integer('upsell_cents').notNull().default(0),
+    upsellArmId: text('upsell_arm_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
     leadIdx: index('orders_lead_idx').on(t.leadId),
     chatLeadIdx: index('orders_chat_lead_idx').on(t.chatLeadId),
     formIdx: index('orders_form_idx').on(t.formId, t.formMode, t.createdAt),
+    upsellIdx: index('orders_upsell_idx')
+      .on(t.createdAt.desc())
+      .where(sql`${t.upsellCents} > 0`),
+    upsellArmIdx: index('orders_upsell_arm_idx')
+      .on(t.upsellArmId, t.createdAt)
+      .where(sql`${t.upsellArmId} IS NOT NULL`),
   }),
 );
 
@@ -125,9 +138,19 @@ export const orderItems = pgTable(
     name: text('name').notNull(),
     quantity: integer('quantity').notNull(),
     unitPriceCents: integer('unit_price_cents').notNull(),
+    // Upsell « 2e kit » (migration 0089, D02) — nature de la ligne, offre à
+    // l'origine d'une ligne d'upsell, prix de référence affiché à la commande.
+    // Une ligne écrite sans ces colonnes est une ligne principale. Clé
+    // étrangère vers `upsell_offer` (SET NULL) posée par la migration.
+    lineKind: text('line_kind', { enum: ['main', 'upsell'] }).notNull().default('main'),
+    upsellOfferId: text('upsell_offer_id'),
+    compareAtUnitPriceCents: integer('compare_at_unit_price_cents'),
   },
   (t) => ({
     orderIdx: index('order_items_order_idx').on(t.orderId),
+    upsellIdx: index('order_items_upsell_idx')
+      .on(t.orderId)
+      .where(sql`${t.lineKind} = 'upsell'`),
   }),
 );
 

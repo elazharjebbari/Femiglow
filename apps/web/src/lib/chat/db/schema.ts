@@ -22,6 +22,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { customVector } from '@/lib/db/types/vector';
+import type { UpsellLeadState } from '@/lib/upsell/contracts';
 
 // ---------------------------------------------------------------------------
 // chat_instruction_version (référencé par chat_session)
@@ -615,6 +616,10 @@ export const chatLead = pgTable(
     cartTotalCents: integer('cart_total_cents'),
     cartCurrency: text('cart_currency'),
 
+    // Upsell « 2e kit » (migration 0089, D06 et D14) — état courant de l'upsell
+    // sur la fiche. Colonne de confort : la mesure se lit dans `upsell_assignment`.
+    upsellState: jsonb('upsell_state').$type<UpsellLeadState>(),
+
     // Progression du tunnel (horloges par step)
     lastTouchedStep: text('last_touched_step', {
       enum: ['cart_review', 'lead', 'address', 'payment', 'thank_you'],
@@ -657,6 +662,10 @@ export const chatLead = pgTable(
       t.identityHash,
     ),
     identityHashIdx: index('chat_lead_identity_hash_idx').on(t.identityHash),
+    // Upsell (migration 0089) — abandons avec 2e kit coché.
+    upsellSelectedIdx: index('chat_lead_upsell_selected_idx')
+      .on(t.createdAt.desc())
+      .where(sql`${t.upsellState} IS NOT NULL AND (${t.upsellState} ->> 'selected') = 'true'`),
   }),
 );
 
