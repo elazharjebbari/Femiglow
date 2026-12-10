@@ -20,6 +20,7 @@ import { CheckoutFormErrors } from './CheckoutFormErrors';
 import { CheckoutFunnelStepper } from './CheckoutFunnelStepper';
 import { CheckoutKpiGrid } from './CheckoutKpiGrid';
 import { CheckoutTimeToSubmit } from './CheckoutTimeToSubmit';
+import { CheckoutUpsellSteps } from './CheckoutUpsellSteps';
 
 interface CheckoutDashboardProps {
   initialFilters: AnalyticsFilters;
@@ -70,6 +71,8 @@ export function CheckoutDashboard({
   return (
     <div className="flex flex-col gap-6" data-testid="checkout-dashboard">
       <CheckoutKpiGrid totals={data.totals} loading={loading} />
+      {/* UPS-053 — rien n'est rendu tant que les données n'ont pas de bloc `upsell`. */}
+      <CheckoutUpsellSteps upsell={data.upsell} loading={loading} />
       <div className="grid gap-6 lg:grid-cols-2">
         <CheckoutFunnelStepper steps={data.steps} loading={loading} />
         <CheckoutTimeToSubmit data={data.timeToSubmit} loading={loading} />

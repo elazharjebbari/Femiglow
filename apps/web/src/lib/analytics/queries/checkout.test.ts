@@ -2,12 +2,55 @@
  * Tests des queries Checkout.
  * cf. docs/analytics/06-tests-strategy.md §3 et 05-onglets-specs.md §5
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// UPS-053 — une fausse base, branchée seulement par les tests « upsell » en fin
+// de fichier (`fakeDb.on`). Éteinte, `db()` répond comme avant (magasin en mémoire).
+const fakeDb = vi.hoisted(() => ({
+  on: false,
+  /** Réponse de la requête des commandes ; `null` : la requête échoue. */
+  orders: null as Record<string, unknown> | null,
+  /** `upsell_settings.enabled` ; `null` : la table est illisible. */
+  enabled: null as boolean | null,
+  queries: [] as string[],
+}));
+const mockEnv = vi.hoisted(() => ({ CHECKOUT_UPSELL: 'on' as string | undefined }));
+
+vi.mock('@/lib/db/client', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/db/client')>('@/lib/db/client');
+  const textOf = (query: unknown): string => JSON.stringify(query, (_key, value: unknown) => (typeof value === 'bigint' ? String(value) : value));
+  return {
+    ...actual,
+    db: () =>
+      fakeDb.on
+        ? {
+            execute: async (query: unknown) => {
+              const text = textOf(query);
+              if (text.includes('tracking_events_log')) return (fakeDb.queries.push('events'), []);
+              if (text.includes('upsell_settings')) {
+                fakeDb.queries.push('settings');
+                if (fakeDb.enabled === null) throw new Error('relation "upsell_settings" does not exist');
+                return [{ enabled: fakeDb.enabled }];
+              }
+              fakeDb.queries.push('orders');
+              if (fakeDb.orders === null) throw new Error('column o.upsell_cents does not exist');
+              return [fakeDb.orders];
+            },
+          }
+        : actual.db(),
+  };
+});
+vi.mock('@/lib/env', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/env')>('@/lib/env');
+  return { ...actual, env: new Proxy(actual.env, { get: (target, key) => (key === 'CHECKOUT_UPSELL' ? mockEnv.CHECKOUT_UPSELL : Reflect.get(target, key)) }) };
+});
+vi.mock('@/lib/logging/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 import { memoryStore, resetMemoryStore } from '@/lib/db/client';
 import type { TrackingEventLogEntry } from '@/lib/db/types';
 
-import { getCheckoutData } from './checkout';
+import { CHECKOUT_STAGES, UPSELL_STAGES, countUpsellSessions, getCheckoutData } from './checkout';
+import { clearAnalyticsCache } from '../cache';
 import type { AnalyticsFilters } from '../filters';
 
 const NOW = new Date('2026-05-06T12:00:00Z');
@@ -431,5 +474,127 @@ describe('getCheckoutData', () => {
       NOW,
     );
     expect(data.totals.viewCart).toBe(1);
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────
+ * UPS-053 — bloc upsell : marches latérales et panier
+ * ───────────────────────────────────────────────────────────────────── */
+
+describe('getCheckoutData — bloc upsell (UPS-053)', () => {
+  beforeEach(() => {
+    Object.assign(fakeDb, { on: false, orders: null, enabled: null, queries: [] });
+    mockEnv.CHECKOUT_UPSELL = 'on';
+    clearAnalyticsCache();
+  });
+
+  /** Un parcours sans upsell : 3 sessions, 2 achats. */
+  function seedPlainFunnel(): void {
+    let n = 0;
+    const push = (sessionId: string, eventName: string, minutes: number, payload: Record<string, unknown> = {}) =>
+      pushEvent({ id: `p${n++}`, sessionId, eventName, receivedAt: new Date(FROM.getTime() + minutes * 60_000), payload });
+    for (const session of ['s1', 's2', 's3']) {
+      push(session, 'begin_checkout', 1);
+      push(session, 'address_step_view', 2);
+    }
+    push('s1', 'address_completed', 3);
+    push('s1', 'purchase', 4);
+    push('s2', 'address_completed', 3);
+    push('s2', 'purchase', 5, { upsell_selected: false });
+  }
+
+  it('CHECKOUT_STAGES n\'est pas modifié ; les marches de l\'encadré sont une liste à part', async () => {
+    expect([...CHECKOUT_STAGES]).toEqual(['view_cart', 'begin_checkout', 'add_shipping', 'add_payment', 'submit', 'purchase']);
+    expect([...UPSELL_STAGES]).toEqual(['upsell_view', 'upsell_select']);
+    seedPlainFunnel();
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.steps.map((step) => step.stage)).toEqual([...CHECKOUT_STAGES]);
+  });
+
+  it('sans aucune donnée d\'upsell : marches à 0, rien en base, pas en service', async () => {
+    seedPlainFunnel();
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.upsell).toEqual({
+      step2Views: 3,
+      viewed: 0,
+      selected: 0,
+      purchasesWithUpsell: 0,
+      avgBasketNetCents: null,
+      unitsPerOrder: null,
+      ordersInDb: null,
+      ordersWithUpsellInDb: null,
+      inService: false,
+    });
+  });
+
+  it('les événements upsell_* ne changent ni les marches ni les ratios existants', async () => {
+    seedPlainFunnel();
+    const before = await getCheckoutData(FILTERS, NOW);
+    clearAnalyticsCache();
+    pushEvent({ id: 'u1', sessionId: 's1', eventName: 'upsell_view', receivedAt: new Date(FROM.getTime() + 150_000) });
+    pushEvent({ id: 'u2', sessionId: 's1', eventName: 'upsell_select', receivedAt: new Date(FROM.getTime() + 160_000) });
+    pushEvent({ id: 'u3', sessionId: 's3', eventName: 'upsell_view', receivedAt: new Date(FROM.getTime() + 150_000) });
+    const after = await getCheckoutData(FILTERS, NOW);
+    expect(after.steps).toEqual(before.steps);
+    expect(after.totals).toEqual(before.totals);
+    expect(after.timeToSubmit).toEqual(before.timeToSubmit);
+    expect(after.upsell).toMatchObject({ step2Views: 3, viewed: 2, selected: 1 });
+  });
+
+  it('compte des sessions, pas des événements ; coches répétées, décoches et refus de cookies', async () => {
+    let n = 0;
+    const push = (sessionId: string, eventName: string, extra: { payload?: Record<string, unknown>; consentDenied?: boolean; device?: TrackingEventLogEntry['device'] } = {}) =>
+      pushEvent({ id: `c${n++}`, sessionId, eventName, receivedAt: new Date(FROM.getTime() + (n + 1) * 1000), ...extra });
+    push('a', 'address_step_view');
+    push('a', 'upsell_view');
+    push('a', 'upsell_select');
+    push('a', 'upsell_unselect');
+    push('a', 'upsell_select');
+    push('a', 'purchase', { payload: { upsell_selected: true, upsell_value: 59, upsell_arm: 'a' } });
+    push('b', 'address_step_view', { device: 'desktop' });
+    push('b', 'upsell_view', { device: 'desktop' });
+    push('b', 'purchase', { device: 'desktop', payload: { upsell_selected: false } });
+    push('c', 'address_step_view');
+    push('refus', 'upsell_view', { consentDenied: true });
+    push('refus', 'upsell_select', { consentDenied: true });
+    const all = await getCheckoutData(FILTERS, NOW);
+    expect(all.upsell).toMatchObject({ step2Views: 3, viewed: 2, selected: 1, purchasesWithUpsell: 1 });
+    // Mêmes filtres que l'entonnoir : appareil.
+    const desktop = await getCheckoutData({ ...FILTERS, device: 'desktop' }, NOW);
+    expect(desktop.upsell).toMatchObject({ step2Views: 1, viewed: 1, selected: 0, purchasesWithUpsell: 0 });
+  });
+
+  it('countUpsellSessions : un achat serveur (purchase_server) ne porte pas le choix', () => {
+    const base = { sessionId: 'x', payload: { upsell_selected: true } } as unknown as TrackingEventLogEntry;
+    expect(countUpsellSessions([{ ...base, eventName: 'purchase_server' }])).toEqual({ step2Views: 0, viewed: 0, selected: 0, purchasesWithUpsell: 0 });
+    expect(countUpsellSessions([{ ...base, eventName: 'purchase' }]).purchasesWithUpsell).toBe(1);
+  });
+
+  it('base : panier moyen hors livraison, unités par commande, commandes avec 2e kit, service', async () => {
+    Object.assign(fakeDb, { on: true, orders: { orders: 4, net_cents: '55400', with_upsell: 1, units: '5' }, enabled: true });
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.upsell).toMatchObject({ ordersInDb: 4, avgBasketNetCents: 13850, unitsPerOrder: 1.25, ordersWithUpsellInDb: 1, inService: true });
+    expect(fakeDb.queries.filter((query) => query === 'orders')).toHaveLength(1);
+  });
+
+  it('base sans commande sur la période : 0 commande, moyennes nulles', async () => {
+    Object.assign(fakeDb, { on: true, orders: { orders: 0, net_cents: '0', with_upsell: 0, units: '0' }, enabled: false });
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.upsell).toMatchObject({ ordersInDb: 0, avgBasketNetCents: null, unitsPerOrder: null, ordersWithUpsellInDb: 0, inService: false });
+  });
+
+  it('requête des commandes ou réglages illisibles : valeurs nulles, l\'entonnoir est rendu', async () => {
+    Object.assign(fakeDb, { on: true, orders: null, enabled: null });
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.steps).toHaveLength(6);
+    expect(data.upsell).toMatchObject({ ordersInDb: null, avgBasketNetCents: null, unitsPerOrder: null, ordersWithUpsellInDb: null, inService: false });
+  });
+
+  it('coupe-circuit serveur : pas en service, sans lire les réglages', async () => {
+    mockEnv.CHECKOUT_UPSELL = 'off';
+    Object.assign(fakeDb, { on: true, orders: { orders: 1, net_cents: '9900', with_upsell: 0, units: '1' }, enabled: true });
+    const data = await getCheckoutData(FILTERS, NOW);
+    expect(data.upsell).toMatchObject({ inService: false, ordersInDb: 1, avgBasketNetCents: 9900, unitsPerOrder: 1 });
+    expect(fakeDb.queries).not.toContain('settings');
   });
 });
