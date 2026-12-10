@@ -5,8 +5,8 @@
  * Deux hooks :
  *   - `useUpsell(placement)` : ce que `UpsellSlot` affiche — bras reçu du
  *     serveur, coche, enregistrement, exposition, valeurs des variables ;
- *   - `useComposedCart(base?)` : LE panier de tous les totaux affichés (AR15).
- *     Sans 2e kit coché, ou carte absente : le panier reçu, par identité.
+ *   - `useComposedCart(base?)` : LE panier de tous les totaux affichés (AR15),
+ *     défini dans `use-composed-cart` et ré-exporté ici (CO-38).
  *
  * Règles tenues ici :
  *   - le bras vient du SERVEUR (`PATCH …/upsell`, action `assign`, une fois par
@@ -43,7 +43,7 @@ import { isOptimisticWizardClientEnabled } from '@/lib/checkout/flags';
 import { shouldResetUpsellSelection } from '@/lib/checkout/state/form-context-sync';
 import { getLeadSyncQueue } from '@/lib/checkout/state/lead-sync-singleton';
 import { selectAppliedCoupon } from '@/lib/checkout/state/use-applied-coupon';
-import { selectLanguage, useWizardStore, type WizardState } from '@/lib/checkout/state/wizard-store';
+import { useWizardStore } from '@/lib/checkout/state/wizard-store';
 import { useShippingConfig } from '@/lib/checkout/use-shipping-config';
 import { getAnonymousId } from '@/lib/tracking/identity';
 import { useTracking } from '@/lib/tracking/use-tracking';
@@ -52,7 +52,6 @@ import {
   UPSELL_STATE_DEBOUNCE_MS,
   UpsellServedContext,
   UpsellStateSync,
-  composeLiveCart,
   getServerUpsellSession,
   getUpsellSession,
   logUpsellClient,
@@ -149,38 +148,17 @@ export interface UseUpsellOptions {
 // Lectures partagées
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Un code PROMO valide est appliqué (saisi, ou venu du lien). Un crédit de fidélité ne compte pas (AR28, AR31). */
-function selectPromoCodeApplied(state: WizardState): boolean {
-  const coupon = selectAppliedCoupon(state);
-  return coupon.hasDiscount && coupon.isPromo;
-}
-
 function useUpsellSession(leadId: string | null): UpsellSession {
   const current = useSyncExternalStore(subscribeUpsellSession, getUpsellSession, getServerUpsellSession);
   return upsellSessionFor(current, leadId);
 }
 
 /**
- * Le panier de tous les totaux affichés : récapitulatif, barre d'action, bouton
- * du formulaire, annonce (AR15). `base` omis : le panier du store. Sans 2e kit
- * coché, ou quand la carte ne peut pas être affichée : `base` par identité.
+ * Le panier de tous les totaux affichés (AR15) : une seule définition, dans
+ * `use-composed-cart` (décision CO-38). Ré-exporté ici pour les appelants qui
+ * le lisaient dans ce module ; ce n'est plus une copie.
  */
-export function useComposedCart(base?: CartSnapshot | null): CartSnapshot | null {
-  const served = useContext(UpsellServedContext);
-  const stored = useWizardStore((state) => state.cartSnapshot);
-  const selection = useWizardStore((state) => state.upsell);
-  const leadId = useWizardStore((state) => state.leadId);
-  const language = useWizardStore(selectLanguage);
-  const promoCodeApplied = useWizardStore(selectPromoCodeApplied);
-  const session = useUpsellSession(leadId);
-  const cart = base === undefined ? stored : base;
-
-  const composed = useMemo(
-    () => composeLiveCart({ base: cart, served, selection, leadId, language, session, promoCodeApplied }),
-    [cart, served, selection, leadId, language, session, promoCodeApplied],
-  );
-  return composed === null ? cart : composed.cart;
-}
+export { useComposedCart, type UseComposedCartOptions } from './use-composed-cart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tirage du bras (AR01) — une fois par fiche, hors du cycle de vie du composant

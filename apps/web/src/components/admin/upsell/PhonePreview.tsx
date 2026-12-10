@@ -22,7 +22,6 @@
 'use client';
 
 import {
-  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -43,14 +42,14 @@ import type {
   UpsellTemplateMedia,
   UpsellTemplateProps,
 } from '@/components/checkout/upsell/templates/types';
+import { referencePrefix, renderBlock } from '@/components/checkout/upsell/render-block';
 import { UpsellPrice, type UpsellPriceFormat } from '@/components/checkout/upsell/UpsellPrice';
 import { getWizardDictionary } from '@/lib/checkout/i18n/dictionary';
-import { resolveContent, type UpsellResolvedBlock } from '@/lib/upsell/content';
+import { resolveContent } from '@/lib/upsell/content';
 import {
   UPSELL_BLOCK_KEYS,
   UPSELL_CONTENT_LOCALES,
   UPSELL_PRICE_CASES,
-  type UpsellBlockKey,
   type UpsellContent,
   type UpsellContentLocale,
   type UpsellOfferLine,
@@ -150,46 +149,8 @@ export function previewPriceFormat(locale: UpsellContentLocale): UpsellPriceForm
   return { currency: getWizardDictionary(locale).cartRecap.currency, language: locale };
 }
 
-// ─── Rendu d'un bloc : comme `UpsellSlot` ────────────────────────────────────
-// `UpsellSlot` n'exporte pas ces deux fonctions ; elles sont reprises ici à
-// l'identique (un « + » écrit devant un montant entre dans son `<bdi>`).
-
-const SIGN = '+';
-
-function renderBlock(block: UpsellResolvedBlock, key: UpsellBlockKey, format: UpsellPriceFormat): ReactNode {
-  const size = key === 'prix' ? 'offer' : 'inline';
-  const nodes: ReactNode[] = [];
-  block.segments.forEach((segment, index) => {
-    const next = block.segments[index + 1];
-    if (segment.type === 'text') {
-      const signed = next?.type === 'amount' && segment.text.endsWith(SIGN);
-      const text = signed ? segment.text.slice(0, -SIGN.length) : segment.text;
-      if (text !== '') nodes.push(<Fragment key={index}>{text}</Fragment>);
-      return;
-    }
-    if (segment.type === 'amount') {
-      const previous = block.segments[index - 1];
-      const signed = previous?.type === 'text' && previous.text.endsWith(SIGN);
-      nodes.push(<UpsellPrice key={index} cents={segment.cents} format={format} sign={signed ? SIGN : null} size={size} />);
-      return;
-    }
-    if (segment.type === 'value') {
-      nodes.push(<bdi key={index}>{segment.text}</bdi>);
-      return;
-    }
-    nodes.push(<Fragment key={index}>{segment.raw}</Fragment>);
-  });
-  return nodes.length === 0 ? null : nodes;
-}
-
-function referencePrefix(block: UpsellResolvedBlock | undefined): string {
-  if (!block) return '';
-  return block.segments
-    .map((segment) => (segment.type === 'text' ? segment.text : ''))
-    .join(' ')
-    .replace(/\s+/gu, ' ')
-    .trim();
-}
+// Le rendu d'un bloc est CELUI de la carte (`render-block`, décision CO-38) :
+// même fonction que `UpsellSlot`, aucune copie ici.
 
 // ─── La carte ────────────────────────────────────────────────────────────────
 

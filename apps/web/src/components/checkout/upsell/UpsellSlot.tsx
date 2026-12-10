@@ -22,7 +22,6 @@
 
 import {
   Component,
-  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -37,10 +36,11 @@ import { useWizardTranslation } from '@/lib/checkout/i18n/use-wizard-translation
 import { useWizardStore } from '@/lib/checkout/state/wizard-store';
 import { cn } from '@/lib/utils/cn';
 import { blockUpsell, logUpsellClient } from '@/lib/upsell/client';
-import { resolveContent, type UpsellResolvedBlock } from '@/lib/upsell/content';
-import { UPSELL_BLOCK_KEYS, UPSELL_LOG, type UpsellBlockKey, type UpsellLogName } from '@/lib/upsell/contracts';
+import { resolveContent } from '@/lib/upsell/content';
+import { UPSELL_BLOCK_KEYS, UPSELL_LOG, type UpsellLogName } from '@/lib/upsell/contracts';
 
-import { UpsellPrice, type UpsellPriceFormat } from './UpsellPrice';
+import type { UpsellPriceFormat } from './UpsellPrice';
+import { referencePrefix, renderBlock } from './render-block';
 import { BasculeDuo } from './templates/BasculeDuo';
 import { CarteCase } from './templates/CarteCase';
 import { CartePhoto } from './templates/CartePhoto';
@@ -64,51 +64,6 @@ const TEMPLATES: Readonly<Record<string, ComponentType<UpsellTemplateProps> | un
   bascule_duo: BasculeDuo,
   ligne_discrete: LigneDiscrete,
 };
-
-const SIGN = '+';
-
-/**
- * Un bloc résolu → nœuds React. Un montant devient un `<UpsellPrice>` ; un
- * « + » écrit juste devant lui entre dans le même `<bdi>` (il reste devant en
- * arabe). Ville, prénom, nombre : texte isolé par `<bdi>`.
- */
-function renderBlock(block: UpsellResolvedBlock, key: UpsellBlockKey, format: UpsellPriceFormat): ReactNode {
-  const size = key === 'prix' ? 'offer' : 'inline';
-  const nodes: ReactNode[] = [];
-  block.segments.forEach((segment, index) => {
-    const next = block.segments[index + 1];
-    if (segment.type === 'text') {
-      const signed = next?.type === 'amount' && segment.text.endsWith(SIGN);
-      const text = signed ? segment.text.slice(0, -SIGN.length) : segment.text;
-      if (text !== '') nodes.push(<Fragment key={index}>{text}</Fragment>);
-      return;
-    }
-    if (segment.type === 'amount') {
-      const previous = block.segments[index - 1];
-      const signed = previous?.type === 'text' && previous.text.endsWith(SIGN);
-      nodes.push(
-        <UpsellPrice key={index} cents={segment.cents} format={format} sign={signed ? SIGN : null} size={size} />,
-      );
-      return;
-    }
-    if (segment.type === 'value') {
-      nodes.push(<bdi key={index}>{segment.text}</bdi>);
-      return;
-    }
-    nodes.push(<Fragment key={index}>{segment.raw}</Fragment>);
-  });
-  return nodes.length === 0 ? null : nodes;
-}
-
-/** Mots du bloc `prix_reference` sans le montant (« au lieu de ») : lus, non affichés. */
-function referencePrefix(block: UpsellResolvedBlock | undefined): string {
-  if (!block) return '';
-  return block.segments
-    .map((segment) => (segment.type === 'text' ? segment.text : ''))
-    .join(' ')
-    .replace(/\s+/gu, ' ')
-    .trim();
-}
 
 interface BoundaryProps {
   onError(error: unknown): void;
