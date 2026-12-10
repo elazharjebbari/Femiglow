@@ -35,7 +35,7 @@ import {
 } from '@/lib/upsell/contracts';
 
 import * as guard from './guard';
-import { requireUpsell } from './guard';
+import { canUpsell, requireUpsell } from './guard';
 
 const SESSION: AdminSession = {
   adminId: 'adm_test',
@@ -228,8 +228,8 @@ describe('requireUpsell — matrice enregistrée modifiée ou illisible', () => 
 
 // Décision CO-07 : la garde lit ses noms dans contracts.ts, sans constante locale.
 describe('requireUpsell — rebranchée sur contracts.ts [CO-07]', () => {
-  it('ne porte plus de constante locale : seule la garde est exportée', () => {
-    expect(Object.keys(guard)).toEqual(['requireUpsell']);
+  it('ne porte plus de constante locale : seules la garde et la lecture des droits (CO-33) sont exportées', () => {
+    expect(Object.keys(guard)).toEqual(['canUpsell', 'requireUpsell']);
   });
 
   it("le source n'écrit ni le code d'erreur ni un nom de journal en chaîne libre", async () => {
@@ -262,5 +262,78 @@ describe('requireUpsell — rebranchée sur contracts.ts [CO-07]', () => {
       role: 'editor',
       message: 'base injoignable',
     });
+  });
+});
+
+// Décision CO-33 : lecture des droits pour l'affichage, sans journal de refus.
+describe('canUpsell — lecture des droits sans journal [CO-33]', () => {
+  const cases = ROLES.flatMap((role) =>
+    RBAC_ACTIONS.map((action) => ({ role, action, allowed: EXPECTED[role].includes(action) })),
+  );
+
+  it.each(cases)('$role · $action → $allowed, sans lever ni journaliser', async ({ role, action, allowed }) => {
+    serve(role, rbacDefault);
+    await expect(canUpsell(action)).resolves.toBe(allowed);
+    expect(mocks.warn).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
+  it.each(cases)('$role · $action : même verdict que requireUpsell', async ({ role, action }) => {
+    serve(role, rbacDefault);
+    const guarded = await requireUpsell(action).then(
+      () => true,
+      () => false,
+    );
+    expect(await canUpsell(action)).toBe(guarded);
+  });
+
+  it('sans session : faux, sans lire ni le rôle ni la matrice, sans journal', async () => {
+    mocks.getAdminSession.mockResolvedValue(null);
+    await expect(canUpsell('read')).resolves.toBe(false);
+    expect(mocks.getAdminRole).not.toHaveBeenCalled();
+    expect(mocks.getSection).not.toHaveBeenCalled();
+    expect(mocks.warn).not.toHaveBeenCalled();
+  });
+
+  it('superadmin : vrai sans lire la matrice', async () => {
+    serve('superadmin', rbacDefault);
+    await expect(canUpsell('delete')).resolves.toBe(true);
+    expect(mocks.getSection).not.toHaveBeenCalled();
+  });
+
+  it('suit la matrice enregistrée, pas les valeurs par défaut', async () => {
+    const custom: RbacConfig = JSON.parse(JSON.stringify(rbacDefault));
+    custom.matrix.admin!.upsell = ['read'];
+    custom.matrix.viewer!.upsell = ['read', 'write'];
+
+    serve('admin', custom);
+    await expect(canUpsell('publish')).resolves.toBe(false);
+    serve('viewer', custom);
+    await expect(canUpsell('write')).resolves.toBe(true);
+    expect(mocks.warn).not.toHaveBeenCalled();
+  });
+
+  it('matrice sans la clé upsell, rôle absent de la matrice : faux', async () => {
+    serve('editor', legacyStoredPayload() as RbacConfig);
+    await expect(canUpsell('read')).resolves.toBe(false);
+    serve('stagiaire', rbacDefault);
+    await expect(canUpsell('read')).resolves.toBe(false);
+    expect(mocks.warn).not.toHaveBeenCalled();
+  });
+
+  it('matrice illisible : faux, la panne garde son journal, aucun journal de refus ; superadmin reste vrai', async () => {
+    mocks.getAdminSession.mockResolvedValue(SESSION);
+    mocks.getSection.mockRejectedValue(new Error('base injoignable'));
+
+    mocks.getAdminRole.mockResolvedValue('editor');
+    await expect(canUpsell('read')).resolves.toBe(false);
+    expect(mocks.error).toHaveBeenCalledWith(UPSELL_ADMIN_GUARD_LOG.rbacUnreadable, {
+      role: 'editor',
+      message: 'base injoignable',
+    });
+    expect(mocks.warn).not.toHaveBeenCalled();
+
+    mocks.getAdminRole.mockResolvedValue('superadmin');
+    await expect(canUpsell('publish')).resolves.toBe(true);
   });
 });

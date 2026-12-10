@@ -2,6 +2,7 @@
  * Garde des routes d'administration de l'upsell (ressource de droits `upsell`).
  *
  * Chaque route `/api/admin/upsell/*` commence par `await requireUpsell(action)`.
+ * Les pages qui veulent seulement savoir quoi afficher lisent `canUpsell(action)`.
  * Sur le modèle de `src/lib/coupons/permissions.ts`, avec deux différences
  * voulues (docs/upsell-duo/05-back-office/roles.md §4 et §7) :
  *  - la garde lit elle-même la session et la rend ;
@@ -40,6 +41,29 @@ async function storedUpsellActions(role: string): Promise<readonly RbacAction[]>
     });
     return [];
   }
+}
+
+/**
+ * Lecture des droits pour l'AFFICHAGE (décision CO-33) : dit si la session en
+ * cours a le droit `action` sur `upsell`, sans lever et sans écrire le journal
+ * `upsell.admin.forbidden`. Sans session : `false`.
+ *
+ * Réservée aux pages et aux composants serveur qui montrent, masquent ou
+ * grisent un élément. Elle ne protège rien : une route ou une action commence
+ * toujours par `requireUpsell`, qui journalise le refus.
+ *
+ * Une matrice illisible écrit toujours `upsell.admin.rbac_unreadable` : c'est
+ * une panne, pas un refus.
+ */
+export async function canUpsell(action: RbacAction): Promise<boolean> {
+  const session = await getAdminSession();
+  if (!session) return false;
+
+  const role = await getAdminRole(session.adminId);
+  if (role === 'superadmin') return true;
+
+  const actions = await storedUpsellActions(role);
+  return actions.includes(action);
 }
 
 /**
