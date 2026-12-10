@@ -35,6 +35,17 @@ export interface OfferVariantOption {
   priceCents: number;
   /** Nul : pas de compteur de stock ; absent : stock non lu. */
   stock?: UpsellStockState | null;
+  /** CO-39 — la variante du produit `le-kit` lue en base, celle que `/kit` vend. */
+  isKit?: boolean;
+}
+
+/**
+ * Variante proposée d'office pour une offre neuve (CO-39) : le kit lu en base.
+ * Kit introuvable (produit absent ou non publié) : rien — le champ reste à
+ * choisir, on ne devine pas un autre produit et aucun SKU n'est écrit en dur.
+ */
+export function defaultOfferSku(variants: readonly OfferVariantOption[]): string {
+  return variants.find((option) => option.isKit === true)?.sku ?? '';
 }
 
 /** Valeurs du formulaire : des chaînes, telles que saisies. */
@@ -315,7 +326,7 @@ function Field({
 export function OfferForm({ offerId, canWrite, canPublish, canDelete, variants, defaults, onSaved, embedded = false, saveLabel }: OfferFormProps) {
   const [load, setLoad] = useState<Load>(offerId ? { status: 'loading' } : { status: 'ready', detail: null });
   const [attempt, setAttempt] = useState(0);
-  const [values, setValues] = useState<OfferFormValues>(() => ({ ...OFFER_FORM_EMPTY, sku: variants[0]?.sku ?? '', ...defaults }));
+  const [values, setValues] = useState<OfferFormValues>(() => ({ ...OFFER_FORM_EMPTY, sku: defaultOfferSku(variants), ...defaults }));
   const [saved, setSaved] = useState<OfferFormValues | null>(null);
   const [errors, setErrors] = useState<OfferFormErrors>({});
   const [failure, setFailure] = useState<string | null>(null);

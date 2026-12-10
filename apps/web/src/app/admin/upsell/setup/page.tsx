@@ -6,17 +6,13 @@
  * L'assistant n'a pas d'état propre : l'URL porte `step`, `offer`,
  * `presentation`, `experiment`, lus ici et passés tels quels.
  */
-import { asc, eq } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 
-import type { OfferVariantOption } from '@/components/admin/upsell/OfferForm';
 import { SetupWizard, type UpsellSetupStep } from '@/components/admin/upsell/SetupWizard';
 import type { RbacAction } from '@/lib/admin-config/types';
 import { requireAdmin } from '@/lib/auth/require-admin';
-import { products, productVariants } from '@/lib/db/schema';
 import { canUpsell, requireUpsell } from '@/lib/upsell/admin/guard';
-import { requireUpsellDb } from '@/lib/upsell/db/repos/settings';
-import { readUpsellStock } from '@/lib/upsell/serve';
+import { readOfferVariants } from '@/lib/upsell/admin/offer-variants';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,38 +28,6 @@ async function mayEnter(action: RbacAction): Promise<boolean> {
     return true;
   } catch {
     return false;
-  }
-}
-
-/** Variantes des produits publiés, avec leur prix affiché et leur stock (même lecture que la page d'une offre). */
-async function readVariants(): Promise<OfferVariantOption[]> {
-  try {
-    const rows = await requireUpsellDb()
-      .select({
-        sku: productVariants.sku,
-        label: productVariants.label,
-        title: products.title,
-        priceCents: productVariants.priceCents,
-        promoPriceCents: productVariants.promoPriceCents,
-      })
-      .from(productVariants)
-      .innerJoin(products, eq(products.id, productVariants.productId))
-      .where(eq(products.status, 'published'))
-      .orderBy(asc(products.position), asc(productVariants.position));
-    let stock: Awaited<ReturnType<typeof readUpsellStock>> | null = null;
-    try {
-      stock = await readUpsellStock(rows.map((row) => row.sku));
-    } catch {
-      stock = null;
-    }
-    return rows.map((row) => ({
-      sku: row.sku,
-      label: `${row.title} — ${row.label}`,
-      priceCents: row.promoPriceCents ?? row.priceCents,
-      ...(stock ? { stock: stock[row.sku] ?? null } : {}),
-    }));
-  } catch {
-    return [];
   }
 }
 
@@ -83,7 +47,7 @@ export default async function AdminUpsellSetupPage({ searchParams }: { searchPar
   await requireAdmin(ROUTE);
   if (!(await mayEnter('read'))) redirect('/admin');
   if (!(await mayEnter('write'))) redirect('/admin/upsell');
-  const [canPublish, variants] = await Promise.all([canUpsell('publish'), readVariants()]);
+  const [canPublish, variants] = await Promise.all([canUpsell('publish'), readOfferVariants()]);
 
   return (
     <SetupWizard

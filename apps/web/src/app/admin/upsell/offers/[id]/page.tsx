@@ -7,19 +7,16 @@
  * viser (produits publiés, prix, stock) sont lues ici : elles n'ont pas de
  * route dans l'atelier.
  */
-import { asc, eq } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 
-import { OfferForm, type OfferVariantOption } from '@/components/admin/upsell/OfferForm';
+import { OfferForm } from '@/components/admin/upsell/OfferForm';
 import { UpsellBreadcrumb } from '@/components/admin/upsell/UpsellTabs';
 import { upsellExtraText, upsellText } from '@/components/admin/upsell/texts';
 import type { RbacAction } from '@/lib/admin-config/types';
 import { requireAdmin } from '@/lib/auth/require-admin';
-import { products, productVariants } from '@/lib/db/schema';
 import { canUpsell, requireUpsell } from '@/lib/upsell/admin/guard';
+import { readOfferVariants } from '@/lib/upsell/admin/offer-variants';
 import { upsellOffersRepo } from '@/lib/upsell/db/repos/offers';
-import { requireUpsellDb } from '@/lib/upsell/db/repos/settings';
-import { readUpsellStock } from '@/lib/upsell/serve';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,38 +37,6 @@ async function mayEnter(action: RbacAction): Promise<boolean> {
   }
 }
 
-/** Variantes des produits publiés, avec leur prix affiché et leur stock. Lecture impossible : liste vide. */
-async function readVariants(): Promise<OfferVariantOption[]> {
-  try {
-    const rows = await requireUpsellDb()
-      .select({
-        sku: productVariants.sku,
-        label: productVariants.label,
-        title: products.title,
-        priceCents: productVariants.priceCents,
-        promoPriceCents: productVariants.promoPriceCents,
-      })
-      .from(productVariants)
-      .innerJoin(products, eq(products.id, productVariants.productId))
-      .where(eq(products.status, 'published'))
-      .orderBy(asc(products.position), asc(productVariants.position));
-    let stock: Awaited<ReturnType<typeof readUpsellStock>> | null = null;
-    try {
-      stock = await readUpsellStock(rows.map((row) => row.sku));
-    } catch {
-      stock = null;
-    }
-    return rows.map((row) => ({
-      sku: row.sku,
-      label: `${row.title} — ${row.label}`,
-      priceCents: row.promoPriceCents ?? row.priceCents,
-      ...(stock ? { stock: stock[row.sku] ?? null } : {}),
-    }));
-  } catch {
-    return [];
-  }
-}
-
 async function readOfferName(id: string): Promise<string | null> {
   try {
     return (await upsellOffersRepo.getById(id))?.name ?? null;
@@ -88,7 +53,7 @@ export default async function AdminUpsellOfferPage({ params }: { params: { id: s
     canUpsell('write'),
     canUpsell('publish'),
     canUpsell('delete'),
-    readVariants(),
+    readOfferVariants(),
     creating ? Promise.resolve(null) : readOfferName(params.id),
   ]);
   if (creating && !canWrite) redirect('/admin/upsell/offers');

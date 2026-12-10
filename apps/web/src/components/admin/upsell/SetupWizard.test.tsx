@@ -89,7 +89,7 @@ const UPDATED_AT = '2026-12-10T11:00:00.000Z';
 const OFFER_ID = 'uof_duo00001';
 const PRESENTATION_ID = 'upr_a0000001';
 const EXPERIMENT_ID = 'uex_premier01';
-const KIT: OfferVariantOption = { sku: 'FEMI-KIT-100', label: 'Kit FemiGlow — 100 ml', priceCents: 19900, stock: { available: 500, reserved: 0, sellWhenOut: false } };
+const KIT: OfferVariantOption = { sku: 'FEMI-KIT-100', label: 'Kit FemiGlow — 100 ml', priceCents: 19900, stock: { available: 500, reserved: 0, sellWhenOut: false }, isKit: true };
 
 const offer = (over: Record<string, unknown> = {}) => ({
   id: OFFER_ID,

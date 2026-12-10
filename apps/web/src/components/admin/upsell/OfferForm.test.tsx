@@ -14,6 +14,7 @@ import { UpsellApiError, type OfferDetail, type OfferWire } from './api';
 import {
   centsToMadInput,
   computeOfferPricePanel,
+  defaultOfferSku,
   isOfferOutOfStock,
   OFFER_FORM_EMPTY,
   OfferForm,
@@ -35,7 +36,7 @@ vi.mock('./api', async (importOriginal) => {
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/admin/upsell/offers' }));
 
 const UPDATED_AT = '2026-12-09T10:00:00.000Z';
-const KIT: OfferVariantOption = { sku: 'FEMI-KIT-100', label: 'Kit FemiGlow — 100 ml', priceCents: 19900, stock: { available: 500, reserved: 0, sellWhenOut: false } };
+const KIT: OfferVariantOption = { sku: 'FEMI-KIT-100', label: 'Kit FemiGlow — 100 ml', priceCents: 19900, stock: { available: 500, reserved: 0, sellWhenOut: false }, isKit: true };
 const VARIANTS = [KIT];
 
 const offer = (over: Record<string, unknown> = {}): OfferWire =>
@@ -372,6 +373,40 @@ describe('OfferForm — offre existante', () => {
     expect(screen.getByTestId('offre-enregistrer')).toHaveTextContent('Continuer');
     expect(screen.queryByTestId('offre-panneau-presentations')).toBeNull();
     expect(screen.queryByTestId('offre-activer')).toBeNull();
+  });
+
+  describe('variante de départ = le kit lu en base (CO-39)', () => {
+    const SERUM: OfferVariantOption = { sku: 'SERUM-30', label: 'Sérum — 30 ml', priceCents: 14900 };
+    const KIT_GRAND: OfferVariantOption = { sku: 'KIT-EN-BASE-200', label: 'Kit FemiGlow — 200 ml', priceCents: 24900, isKit: true };
+
+    it('le kit est proposé d\'office même s\'il n\'est pas le premier produit de la liste ; c\'est son SKU qui part', async () => {
+      api.create.mockResolvedValue({ offer: { id: 'uof_neuve0001' } });
+      showNew({ variants: [SERUM, KIT_GRAND], defaults: { name: 'Duo', key: 'duo', price: '99', crmLabel: 'Kit duo' } });
+      expect(field(/^Produit et variante/u)).toHaveValue('KIT-EN-BASE-200');
+      fireEvent.click(screen.getByTestId('offre-enregistrer'));
+      await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
+      expect(api.create.mock.calls[0]?.[0].lines[0].sku).toBe('KIT-EN-BASE-200');
+    });
+
+    it('kit introuvable en base : aucune variante devinée, le champ est à choisir et rien n\'est envoyé sans lui', () => {
+      showNew({ variants: [SERUM], defaults: { name: 'Duo', key: 'duo', price: '99', crmLabel: 'Kit duo' } });
+      expect(field(/^Produit et variante/u)).toHaveValue('');
+      fireEvent.click(screen.getByTestId('offre-enregistrer'));
+      expect(api.create).not.toHaveBeenCalled();
+    });
+
+    it('defaultOfferSku : le kit, sinon rien ; aucun SKU écrit en dur dans le formulaire ni dans l\'assistant', async () => {
+      expect(defaultOfferSku([SERUM, KIT_GRAND])).toBe('KIT-EN-BASE-200');
+      expect(defaultOfferSku([SERUM])).toBe('');
+      expect(defaultOfferSku([])).toBe('');
+      const { readFileSync } = await import('node:fs');
+      const { dirname, join } = await import('node:path');
+      const { fileURLToPath } = await import('node:url');
+      const here = dirname(fileURLToPath(import.meta.url));
+      for (const file of ['OfferForm.tsx', 'SetupWizard.tsx']) {
+        expect(readFileSync(join(here, file), 'utf8')).not.toMatch(/FEMI-|variants\[0\]/u);
+      }
+    });
   });
 
   it('style stone, aucune violation axe', async () => {
