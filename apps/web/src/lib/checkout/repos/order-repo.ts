@@ -391,18 +391,24 @@ type UpsellResolution =
   | { ok: false; reason: UpsellUnavailableReason; offerId: string | null };
 
 /**
- * Retrouve l'offre des lignes d'upsell (07-prix-commande/devis-offre.md §5) :
- *   1. le bras de la fiche (`upsell_assignment`) → présentation → offre ; il
- *      fait autorité, et un bras témoin donne `not_eligible` ;
- *   2. sans affectation : l'offre nommée par un devis d'offre qui vérifie ;
- *   3. à défaut : le bras de la demande, s'il appartient à l'expérience servie
- *      et n'est pas le témoin.
+ * Retrouve l'offre des lignes d'upsell (07-prix-commande/devis-offre.md §5).
+ *
+ * Une seule source (revue indépendante, constat I4 ; AR01) : le bras ÉCRIT sur
+ * la fiche (`upsell_assignment`) → sa présentation → l'offre de cette
+ * présentation. Une ligne d'upsell n'est donc acceptée que si la fiche a une
+ * affectation à un bras non témoin dont la présentation porte cette offre. Une
+ * affectation forcée par un lien de recette signé (revue I3) en est une.
+ *   - pas d'affectation : `not_eligible` — ni un devis d'offre (toute page
+ *     servie en porte pour toutes les visiteuses), ni un bras nommé dans la
+ *     demande ne suffisent plus ;
+ *   - bras témoin : `not_eligible`.
  * Puis : offre `active`, une ligne d'offre et une variante pour chaque SKU.
+ * Le refus retire la ligne par le chemin existant `upsell_unavailable` (409) :
+ * le navigateur renvoie la commande d'un kit, qui n'est jamais perdue (R1).
  * Ne lève jamais : une panne de lecture se lit « coupé ».
  */
 async function resolveUpsellOffer(
   context: UpsellLeadContext,
-  ref: UpsellOrderRef | null,
   upsellItems: CreateOrderItem[],
   bySku: Map<string, VariantRow>,
 ): Promise<UpsellResolution> {
@@ -412,45 +418,17 @@ async function resolveUpsellOffer(
     const { upsellExperimentsRepo } = await import('@/lib/upsell/db/repos/experiments');
     const { upsellPresentationsRepo } = await import('@/lib/upsell/db/repos/presentations');
     const { upsellOffersRepo } = await import('@/lib/upsell/db/repos/offers');
-    const { upsellOfferLinesSchema, UPSELL_PLACEMENT_V1 } = await import('@/lib/upsell/contracts');
+    const { upsellOfferLinesSchema } = await import('@/lib/upsell/contracts');
 
-    let armId: string | null = null;
-    let presentationId: string | null = null;
-    if (context.assignment) {
-      const assigned = context.assignment;
-      const experiment = await upsellExperimentsRepo.getById(assigned.experimentId);
-      const arm = experiment?.arms.find((candidate) => candidate.id === assigned.armId);
-      if (!arm) return { ok: false, reason: 'offer_not_found', offerId: null };
-      if (arm.isControl || !arm.presentationId) return { ok: false, reason: 'not_eligible', offerId: null };
-      armId = arm.id;
-      presentationId = arm.presentationId;
-    } else {
-      const { verifyUpsellQuote } = await import('@/lib/upsell/offer-quote');
-      for (const item of upsellItems) {
-        const variant = bySku.get(item.sku);
-        if (!variant) continue;
-        const quote = verifyUpsellQuote(item.priceQuote, { sku: variant.sku, currency: variant.currency });
-        if (quote) {
-          offerId = quote.off;
-          break;
-        }
-      }
-      if (offerId === null && ref) {
-        const served = await upsellExperimentsRepo.getServed(UPSELL_PLACEMENT_V1);
-        const arm =
-          served && served.experiment.id === ref.experimentId
-            ? served.arms.find((candidate) => candidate.id === ref.armId)
-            : undefined;
-        if (arm) {
-          if (arm.isControl || !arm.presentationId) return { ok: false, reason: 'not_eligible', offerId: null };
-          armId = arm.id;
-          presentationId = arm.presentationId;
-        }
-      }
-    }
-    if (offerId === null && presentationId !== null) {
-      offerId = (await upsellPresentationsRepo.getById(presentationId))?.offerId ?? null;
-    }
+    // Sans affectation écrite sur la fiche, aucune ligne d'upsell (I4).
+    const assigned = context.assignment;
+    if (!assigned) return { ok: false, reason: 'not_eligible', offerId: null };
+    const experiment = await upsellExperimentsRepo.getById(assigned.experimentId);
+    const arm = experiment?.arms.find((candidate) => candidate.id === assigned.armId);
+    if (!arm) return { ok: false, reason: 'offer_not_found', offerId: null };
+    if (arm.isControl || !arm.presentationId) return { ok: false, reason: 'not_eligible', offerId: null };
+    const armId: string | null = arm.id;
+    offerId = (await upsellPresentationsRepo.getById(arm.presentationId))?.offerId ?? null;
     if (offerId === null) return { ok: false, reason: 'offer_not_found', offerId: null };
 
     const offer = await upsellOffersRepo.getById(offerId);
@@ -606,7 +584,7 @@ export const orderRepo = {
     // au navigateur le total de la commande d'un kit qu'il va renvoyer.
     const upsellContext = await readUpsellLeadContext(input.chatLeadId, input.upsell ?? null);
     const upsellResolution = wantsUpsell
-      ? await resolveUpsellOffer(upsellContext, input.upsell ?? null, upsellItems, bySku)
+      ? await resolveUpsellOffer(upsellContext, upsellItems, bySku)
       : null;
     if (upsellResolution?.ok) {
       const wrongQuantity = upsellResolution.lines.some(({ item, line }) => item.quantity !== line.quantity);

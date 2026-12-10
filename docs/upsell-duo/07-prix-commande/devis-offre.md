@@ -59,13 +59,13 @@ Vérification à la commande, pour chaque ligne `kind: 'upsell'`, dans `order-re
 | Étape | Condition | Sinon |
 |---|---|---|
 | 1 | Interrupteurs ouverts (`CHECKOUT_UPSELL`, `upsell_settings.enabled`) | 409 `upsell_unavailable`, `off` |
-| 2 | Trouver l'offre. D'abord le bras de la fiche (`upsell_assignment`) → présentation → offre : il fait autorité, et un bras témoin donne 409 `not_eligible`. Sans affectation (l'écriture de la coche n'est jamais arrivée) : `off` du devis s'il vérifie. À défaut : `upsell.armId` de la demande, s'il appartient à l'expérience en cours et n'est pas le témoin | 409 `upsell_unavailable`, `offer_not_found` ou `not_eligible` |
+| 2 | Trouver l'offre, par **une seule source** (revue indépendante I4, 10/12/2026) : le bras écrit sur la fiche (`upsell_assignment`, tirage ou lien de recette signé) → présentation → offre. Bras témoin : 409 `not_eligible`. **Sans affectation : 409 `not_eligible`** — ni le `off` d'un devis (toute page servie porte les devis de toutes les offres, pour toutes les visiteuses), ni `upsell.armId` de la demande ne suffisent plus. La ligne est retirée par le chemin habituel : le navigateur renvoie la commande d'un kit | 409 `upsell_unavailable`, `offer_not_found` ou `not_eligible` |
 | 3 | Offre `active`, ligne d'offre pour ce SKU, variante existante | 409 `upsell_unavailable`, `offer_inactive` ou `sku_unknown` |
 | 4 | Quantité reçue = quantité de l'offre | 400 `invalid_input` |
 | 5 | Prix facturé = prix **de l'offre en base** pour le cas en cours : `unitPriceWithCodeCents` si un code promo valide est appliqué à la commande et s'il n'est pas nul, sinon `unitPriceCents` (AR28). Un crédit de fidélité ne compte pas comme un code. Si un devis vérifie et que `unit` ou `unitc` diffère de l'offre : devis écarté, journal `checkout.order.upsell_quote_stale` | — |
 | 6 | Total recalculé = `expectedTotalCents` | 422 `price_mismatch` |
 
-Le devis sert donc à deux choses seulement : retrouver l'offre quand l'affectation n'a pas pu être écrite (étape 2), et journaliser qu'un prix a changé en cours de session (étape 5).
+Depuis la revue I4, le devis ne sert plus à retrouver l'offre : une fiche dont l'affectation n'a pas pu être écrite ne commande pas de 2e kit (elle n'a d'ailleurs pas vu la carte : sans réponse du tirage, la carte ne s'affiche pas, AR24).
 
 ## 6. Sans secret
 

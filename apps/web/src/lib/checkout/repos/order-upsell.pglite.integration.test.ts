@@ -528,32 +528,67 @@ describe('le bras écrit sur la fiche fait autorité (AR01)', () => {
     expect(await orderCount()).toBe(0);
   });
 
-  it('sans affectation, devis d\'offre valide : l\'offre du devis, aucun bras sur la commande', async () => {
+  it('[revue I4] sans affectation, un devis d\'offre valide ne suffit plus : la ligne est retirée (upsell_unavailable), rien n\'est créé ni réservé', async () => {
     const leadId = await newLead(null);
     const priceQuote = signUpsellQuote({ off: OFFER, sku: KIT, unit: 9900, unitc: 5900, qty: 1, cmp: null, cur: 'MAD' }) ?? undefined;
-    const order = await orderRepo.createOrder(
-      orderInput({ chatLeadId: leadId, items: [kitItem(), upsellItem({ priceQuote })], expectedTotalCents: 15800, couponCode: 'GLOW99' }),
+    expect(priceQuote).toBeTypeOf('string');
+    const error = await caught(() =>
+      orderRepo.createOrder(
+        orderInput({ chatLeadId: leadId, items: [kitItem(), upsellItem({ priceQuote })], expectedTotalCents: 15800, couponCode: 'GLOW99' }),
+      ),
     );
-    expect(order.upsellCents).toBe(5900);
-    expect(order.upsellArmId).toBeNull();
+    expect(error).toBeInstanceOf(UpsellUnavailableError);
+    // Le total de la commande d'un kit est rendu : le navigateur la renvoie sans rien demander.
+    expect((error as UpsellUnavailableError).details).toEqual({ reason: 'not_eligible', expectedTotalWithoutUpsellCents: 9900 });
+    expect(await orderCount()).toBe(0);
+    expect(await stock()).toEqual({ available: 500, reserved: 0 });
+    // La commande d'un kit, renvoyée seule, passe.
+    const order = await orderRepo.createOrder(orderInput({ chatLeadId: leadId, items: [kitItem()], expectedTotalCents: 9900, couponCode: 'GLOW99' }));
+    expect(order).toMatchObject({ upsellCents: 0, upsellArmId: null, totalCents: 13400 });
   });
 
-  it('sans affectation ni devis : le bras de la demande, s\'il est de l\'expérience servie et n\'est pas le témoin', async () => {
+  it('[revue I4] sans affectation, nommer un bras dans la demande ne suffit plus : bras non témoin de l\'expérience servie, témoin, bras inconnu, rien → not_eligible', async () => {
     const leadId = await newLead(null);
     const base = { chatLeadId: leadId, items: [kitItem(), upsellItem()], expectedTotalCents: 29800 };
+    for (const upsell of [
+      { experimentId: EXPERIMENT, armId: ARM_A },
+      { experimentId: EXPERIMENT, armId: ARM_CONTROL },
+      { experimentId: EXPERIMENT, armId: 'uar_inconnu0000000000001' },
+      undefined,
+    ]) {
+      const error = await caught(() => orderRepo.createOrder(orderInput({ ...base, ...(upsell ? { upsell } : {}) })));
+      expect(error, JSON.stringify(upsell)).toBeInstanceOf(UpsellUnavailableError);
+      expect((error as UpsellUnavailableError).details).toEqual({ reason: 'not_eligible', expectedTotalWithoutUpsellCents: 19900 });
+    }
+    expect(await orderCount()).toBe(0);
+  });
 
-    const temoin = await caught(() => orderRepo.createOrder(orderInput({ ...base, upsell: { experimentId: EXPERIMENT, armId: ARM_CONTROL } })));
-    expect((temoin as UpsellUnavailableError).details.reason).toBe('not_eligible');
+  it('[revue I4] fiche affectée à un bras non témoin : la ligne est acceptée, avec ou sans devis ; l\'offre est celle de la présentation du bras', async () => {
+    const order = await orderRepo.createOrder(orderInput({ items: [kitItem(), upsellItem()], expectedTotalCents: 29800 }));
+    expect(order).toMatchObject({ upsellCents: 9900, upsellArmId: ARM_A });
+    expect(order.items.find((line) => line.lineKind === 'upsell')).toMatchObject({ upsellOfferId: OFFER, unitPriceCents: 9900 });
+  });
 
-    const inconnu = await caught(() => orderRepo.createOrder(orderInput({ ...base, upsell: { experimentId: EXPERIMENT, armId: 'uar_inconnu0000000000001' } })));
-    expect((inconnu as UpsellUnavailableError).details.reason).toBe('offer_not_found');
+  it('[revue I4] fiche affectée, mais le devis nomme une AUTRE offre active : c\'est l\'offre du bras qui chiffre, jamais celle du devis', async () => {
+    const AUTRE = 'uof_autreoffre0000000001';
+    await q(
+      `INSERT INTO upsell_offer (id, key, name, type, status, lines, eligibility, crm_label) VALUES ($1, 'autre-offre', 'Autre', 'extra_unit', 'active', $2::jsonb, '{}'::jsonb, 'Autre kit')`,
+      [AUTRE, JSON.stringify([offerLine({ unitPriceCents: 1000, unitPriceWithCodeCents: 500 })])],
+    );
+    const priceQuote = signUpsellQuote({ off: AUTRE, sku: KIT, unit: 1000, unitc: 500, qty: 1, cmp: null, cur: 'MAD' }) ?? undefined;
+    const bradee = await caught(() =>
+      orderRepo.createOrder(orderInput({ items: [kitItem(), upsellItem({ priceQuote, unitPriceCents: 1000 })], expectedTotalCents: 20900 })),
+    );
+    expect(bradee).toBeInstanceOf(PriceMismatchError);
+    const order = await orderRepo.createOrder(orderInput({ items: [kitItem(), upsellItem({ priceQuote })], expectedTotalCents: 29800 }));
+    expect(order.items.find((line) => line.lineKind === 'upsell')).toMatchObject({ upsellOfferId: OFFER, unitPriceCents: 9900, name: 'Kit duo' });
+  });
 
-    const rien = await caught(() => orderRepo.createOrder(orderInput(base)));
-    expect((rien as UpsellUnavailableError).details.reason).toBe('offer_not_found');
-
-    const order = await orderRepo.createOrder(orderInput({ ...base, upsell: { experimentId: EXPERIMENT, armId: ARM_A } }));
-    expect(order.upsellCents).toBe(9900);
-    expect(order.upsellArmId).toBe(ARM_A);
+  it('[revue I4] fiche de recette (affectation forcée par un lien signé, I3) : la ligne est acceptée, le bras est recopié', async () => {
+    const leadId = await newLead(null);
+    await upsellAssignmentsRepo.upsertForced({ experimentId: EXPERIMENT, armId: ARM_A, chatLeadId: leadId, anonymousId: null, locale: 'fr', device: 'mobile', now: new Date() });
+    const order = await orderRepo.createOrder(orderInput({ chatLeadId: leadId, items: [kitItem(), upsellItem()], expectedTotalCents: 29800 }));
+    expect(order).toMatchObject({ upsellCents: 9900, upsellArmId: ARM_A });
   });
 
   it('conditions de l\'offre rejugées à la commande : code exigé absent, SKU principal exigé absent', async () => {
