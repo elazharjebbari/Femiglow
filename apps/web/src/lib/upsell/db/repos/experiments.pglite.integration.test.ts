@@ -439,6 +439,56 @@ describe('bascule et annulation', () => {
   });
 });
 
+describe('bascule automatique d\'une expérience lancée (CO-29)', () => {
+  it('running puis paused : valeur changée, ligne manual auto_switch ; part témoin, poids et état intacts', async () => {
+    const running = await createRunning('duo-bascule');
+    const id = running.experiment.id;
+    expect(running.experiment.autoSwitch).toBe(false);
+    const before = await logCount(id);
+    const on = unwrap(await upsellExperimentsRepo.setAutoSwitch(id, true, at(2)));
+    expect(on.experiment).toMatchObject({ status: 'running', autoSwitch: true, holdoutPct: running.experiment.holdoutPct });
+    expect(weights(on)).toEqual(weights(running));
+    expect(on.experiment.updatedAt.getTime()).toBeGreaterThan(running.experiment.updatedAt.getTime());
+    expect(await logCount(id)).toBe(before + 1);
+    expect(await upsellDecisionLogRepo.latest(id, 'manual')).toMatchObject({
+      actor: ADMIN,
+      detail: { action: 'auto_switch', before: 'running', after: 'running', auto_switch: { before: false, after: true } },
+    });
+
+    unwrap(await upsellExperimentsRepo.pause(id, at(3)));
+    const off = unwrap(await upsellExperimentsRepo.setAutoSwitch(id, false, at(4)));
+    expect(off.experiment).toMatchObject({ status: 'paused', autoSwitch: false });
+  });
+
+  it('même valeur : rien n\'est écrit ni journalisé', async () => {
+    const running = await createRunning('duo-bascule');
+    const id = running.experiment.id;
+    const before = await logCount(id);
+    const same = unwrap(await upsellExperimentsRepo.setAutoSwitch(id, false, at(2)));
+    expect(same.experiment.updatedAt.getTime()).toBe(running.experiment.updatedAt.getTime());
+    expect(await logCount(id)).toBe(before);
+  });
+
+  it('brouillon, terminée, inconnue, version périmée : refus, rien n\'est écrit', async () => {
+    const draft = await createDraft('duo-brouillon');
+    expect(await upsellExperimentsRepo.setAutoSwitch(draft.experiment.id, true, at(1))).toMatchObject({
+      ok: false,
+      code: UPSELL_ERROR_CODES.badTransition,
+      details: { from: 'draft', action: 'auto_switch' },
+    });
+    const running = await createRunning('duo-fin');
+    const id = running.experiment.id;
+    expect(await upsellExperimentsRepo.setAutoSwitch(id, true, at(2, { expectedUpdatedAt: T0 }))).toMatchObject({
+      ok: false,
+      code: UPSELL_ERROR_CODES.staleVersion,
+    });
+    unwrap(await upsellExperimentsRepo.declareWinner(id, armOf(running, 'a').id, at(3)));
+    expect(await upsellExperimentsRepo.setAutoSwitch(id, true, at(4))).toMatchObject({ ok: false, code: UPSELL_ERROR_CODES.badTransition });
+    expect(await upsellExperimentsRepo.getById(id)).toMatchObject({ experiment: { autoSwitch: false } });
+    expect(await upsellExperimentsRepo.setAutoSwitch('uex_inconnue', true, at(5))).toMatchObject({ ok: false, code: UPSELL_ERROR_CODES.notFound });
+  });
+});
+
 describe('changements de bras', () => {
   it('somme des poids ≠ 10 000 : upsell_experiment_invalid, rien n\'est écrit', async () => {
     const running = await createRunning('duo-lancement');

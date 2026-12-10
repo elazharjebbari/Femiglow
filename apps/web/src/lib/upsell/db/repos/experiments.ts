@@ -682,6 +682,25 @@ export const upsellExperimentsRepo = {
   },
 
   /**
+   * Change la bascule automatique d'une expérience lancée (`running`, `paused`)
+   * — décision CO-29. C'est le seul réglage modifiable en cours de route : la
+   * part témoin, elle, reste figée (elle changerait le tirage). Sans changement
+   * de valeur : rien n'est écrit ni journalisé. Tout autre état :
+   * `upsell_bad_transition` (un brouillon se règle par `updateDraft`).
+   */
+  async setAutoSwitch(id: string, autoSwitch: boolean, context: UpsellTransitionContext): Promise<UpsellRepoResult<UpsellExperimentWithArms>> {
+    return transition(id, context, async (tx, { experiment }) => {
+      if (experiment.status !== 'running' && experiment.status !== 'paused') return badTransition(experiment.status, 'auto_switch');
+      if (experiment.autoSwitch === autoSwitch) return null;
+      await writeExperiment(tx, id, { autoSwitch }, context.now);
+      await logManual(tx, id, 'auto_switch', experiment.status, experiment.status, context, {
+        auto_switch: { before: experiment.autoSwitch, after: autoSwitch },
+      });
+      return null;
+    });
+  },
+
+  /**
    * Applique des changements de bras calculés par l'appelant (poids du bandit,
    * pause par le garde-fou, pause ou reprise à la main) et écrit la ligne de
    * journal fournie, complétée par les poids d'avant et d'après. Permis sur une

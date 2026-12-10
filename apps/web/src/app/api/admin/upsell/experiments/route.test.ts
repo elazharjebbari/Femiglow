@@ -427,6 +427,45 @@ describe('PATCH /experiments/[id]', () => {
     }
   });
 
+  it('expérience lancée : la bascule automatique se change (publish, journal et audit) ; la part témoin reste figée (CO-29)', async () => {
+    const live = await running();
+    const id = live.experiment.id;
+    expect(live.experiment.autoSwitch).toBe(false);
+
+    as('editor');
+    const refused = await PATCH(req('PATCH', `${BASE}/${id}`, { autoSwitch: true }), ctx(id));
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe('upsell_forbidden');
+
+    as('admin');
+    const audits = (await auditActions()).length;
+    const response = await PATCH(req('PATCH', `${BASE}/${id}`, { auto_switch: true }), ctx(id));
+    expect(response.status).toBe(200);
+    const detail = await read<Detail>(response);
+    expect(detail.experiment).toMatchObject({ status: 'running', autoSwitch: true, holdoutPct: live.experiment.holdoutPct });
+    expect(weights(detail)).toEqual(weights(live));
+    expect(detail.log[0]).toMatchObject({ kind: 'manual', actor: 'adm_test', detail: { action: 'auto_switch', auto_switch: { before: false, after: true } } });
+    const after = await auditActions();
+    expect(after.length).toBe(audits + 1);
+    expect(after.at(-1)).toBe('upsell.experiment.update');
+
+    // Avec la part témoin dans le même corps : tout est refusé, la bascule ne bouge pas.
+    const both = await PATCH(req('PATCH', `${BASE}/${id}`, { autoSwitch: false, holdoutPct: 20 }), ctx(id));
+    expect(both.status).toBe(409);
+    expect(await errorCode(both)).toBe('upsell_bad_transition');
+    const reread = await read<Detail>(await GET_ONE(req('GET', `${BASE}/${id}`), ctx(id)));
+    expect(reread.experiment).toMatchObject({ autoSwitch: true, holdoutPct: live.experiment.holdoutPct });
+
+    // En pause : permis aussi. Version périmée : 409.
+    expect((await act(id, 'pause')).status).toBe(200);
+    const stale = await PATCH(req('PATCH', `${BASE}/${id}`, { autoSwitch: false, expectedUpdatedAt: live.experiment.updatedAt }), ctx(id));
+    expect(stale.status).toBe(409);
+    expect(await errorCode(stale)).toBe('upsell_stale_version');
+    const off = await PATCH(req('PATCH', `${BASE}/${id}`, { autoSwitch: false }), ctx(id));
+    expect(off.status).toBe(200);
+    expect((await read<Detail>(off)).experiment).toMatchObject({ status: 'paused', autoSwitch: false });
+  });
+
   it('version périmée : 409 upsell_stale_version ; clé prise : 409 upsell_key_taken ; corps vide : 422 ; inconnue : 404', async () => {
     const draft = await createDraft();
     const other = await createDraft({ key: 'autre' });

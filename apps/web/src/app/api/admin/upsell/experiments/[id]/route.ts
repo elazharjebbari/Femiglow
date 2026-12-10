@@ -2,10 +2,12 @@
  * GET   /api/admin/upsell/experiments/[id]  → l'expérience, ses bras, son journal (`?log=csv` : export)   droit read
  * PATCH /api/admin/upsell/experiments/[id]  → régler un brouillon                                          droit write
  *                                             mettre un bras en pause ou le reprendre (`armStatus`),
- *                                             clore le rappel livraison (`deliveryCheck`)                  droit publish
+ *                                             clore le rappel livraison (`deliveryCheck`),
+ *                                             changer la bascule automatique d'une expérience en cours
+ *                                             ou en pause (`autoSwitch` seul — CO-29)                      droit publish
  *
- * Une expérience lancée est verrouillée (stratégie, bras, clé) : le PATCH d'un
- * champ de réglage rend 409 `upsell_bad_transition`. Les gestes faits sur une
+ * Une expérience lancée est verrouillée (stratégie, bras, clé, part témoin) : le
+ * PATCH d'un autre champ de réglage rend 409 `upsell_bad_transition`. Les gestes faits sur une
  * expérience lancée écrivent `audit_events` ET `upsell_decision_log`.
  */
 import { NextResponse } from 'next/server';
@@ -178,6 +180,19 @@ export async function PATCH(request: Request, ctx: Ctx): Promise<Response> {
       });
       await auditUpsell(session, 'upsell.experiment.delivery_check', 'upsell_experiment', id, { verdict: deliveryCheck.verdict });
       return NextResponse.json(await withLog(before));
+    }
+
+    // ── Bascule automatique d'une expérience lancée : `publish` (CO-29) ──────
+    // Envoyée seule. Avec un autre champ (part témoin, stratégie…), le corps
+    // retombe sur le réglage d'un brouillon, donc 409 : rien n'est écrit à moitié.
+    const fieldKeys = Object.keys(fields);
+    if (before.experiment.status !== 'draft' && fields.autoSwitch !== undefined && fieldKeys.length === 1) {
+      await requireUpsell('publish', ROUTE);
+      const result = await upsellExperimentsRepo.setAutoSwitch(id, fields.autoSwitch, { now, actor: session.adminId, expectedUpdatedAt: expected });
+      if (!result.ok) return upsellRepoFailure(result, failure);
+      const changes = changedFields(before.experiment, result.value.experiment, ['autoSwitch'] as const);
+      if (Object.keys(changes).length > 0) await auditUpsell(session, 'upsell.experiment.update', 'upsell_experiment', id, { changes });
+      return NextResponse.json(await withLog(result.value));
     }
 
     // ── Réglage d'un brouillon : `write` ─────────────────────────────────────
