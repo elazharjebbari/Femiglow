@@ -199,6 +199,11 @@ export interface LoadServedUpsellContext {
   cartItems?: ReadonlyArray<{ sku: string; quantity: number }>;
   /** Devise du panier. Défaut : MAD. */
   currency?: string;
+  /**
+   * Langue de la page servie, pour le texte alternatif de l'image (CO-35).
+   * Absente : le bloc `image_alt` français, puis l'arabe.
+   */
+  locale?: string | null;
 }
 
 export interface LoadServedUpsellOptions {
@@ -206,7 +211,13 @@ export interface LoadServedUpsellOptions {
   timeoutMs?: number;
 }
 
-async function readMedia(ids: readonly string[]): Promise<Map<string, { src: string; alt: string }>> {
+/**
+ * Images de la médiathèque que la page peut servir : ni supprimées, ni en
+ * cours de traitement, avec une adresse. Une image absente de la carte rendue
+ * n'est pas servie (`media: null`). Lue aussi par la route `publish`, qui
+ * refuse une `carte_photo` dont l'image ne serait pas servie (CO-35).
+ */
+export async function readUpsellMedia(ids: readonly string[]): Promise<Map<string, { src: string; alt: string }>> {
   const out = new Map<string, { src: string; alt: string }>();
   if (ids.length === 0) return out;
   const rows = await requireUpsellDb()
@@ -219,6 +230,35 @@ async function readMedia(ids: readonly string[]): Promise<Map<string, { src: str
     }
   }
   return out;
+}
+
+/** Bloc `image_alt` d'une langue, s'il est utilisable tel quel : non vide, sans variable à remplacer. */
+function imageAltBlock(content: unknown, locale: 'fr' | 'ar'): string | null {
+  if (content === null || typeof content !== 'object') return null;
+  const blocks = (content as Record<string, unknown>)[locale];
+  if (blocks === null || typeof blocks !== 'object') return null;
+  const raw = (blocks as Record<string, unknown>).image_alt;
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  // Le texte alternatif part tel quel dans la page : un bloc qui porte une variable n'est pas servi.
+  return text === '' || text.includes('{{') ? null : text;
+}
+
+/**
+ * Texte alternatif de l'image servie (décision CO-35) : le bloc `image_alt` de
+ * la présentation l'emporte sur le texte de la médiathèque.
+ *
+ * Ordre : le bloc de la langue de la page (`en` vaut `fr`, CO-14), puis celui
+ * de l'autre langue, puis la médiathèque. Sans langue connue : français, puis
+ * arabe. Un bloc vide, ou qui porte une variable, ne compte pas.
+ */
+export function resolveUpsellImageAlt(content: unknown, libraryAlt: string, locale?: string | null): string {
+  const order: ReadonlyArray<'fr' | 'ar'> = locale === 'ar' ? ['ar', 'fr'] : ['fr', 'ar'];
+  for (const candidate of order) {
+    const block = imageAltBlock(content, candidate);
+    if (block !== null) return block;
+  }
+  return libraryAlt;
 }
 
 async function load(placement: UpsellPlacement, context: LoadServedUpsellContext): Promise<UpsellServed | null> {
@@ -259,7 +299,7 @@ async function load(placement: UpsellPlacement, context: LoadServedUpsellContext
   }
 
   const mediaIds = materials.flatMap((m) => (m.servable && m.presentation?.mediaId ? [m.presentation.mediaId] : []));
-  const mediaById = await readMedia(mediaIds);
+  const mediaById = await readUpsellMedia(mediaIds);
 
   const presentations = new Map<string, UpsellPresentation>();
   const offers = new Map<string, UpsellOfferPublic>();
@@ -276,6 +316,7 @@ async function load(placement: UpsellPlacement, context: LoadServedUpsellContext
       continue;
     }
     if (hiddenByStock.has(offer.id)) continue;
+    const library = presentation.mediaId ? (mediaById.get(presentation.mediaId) ?? null) : null;
     const parsed = upsellPresentationSchema.safeParse({
       presentationId: presentation.id,
       offerId: offer.id,
@@ -283,7 +324,8 @@ async function load(placement: UpsellPlacement, context: LoadServedUpsellContext
       placement: presentation.placement,
       content: presentation.content,
       style: presentation.style,
-      media: presentation.mediaId ? (mediaById.get(presentation.mediaId) ?? null) : null,
+      // CO-35 : le bloc `image_alt` de la présentation l'emporte sur le texte de la médiathèque.
+      media: library ? { src: library.src, alt: resolveUpsellImageAlt(presentation.content, library.alt, context.locale) } : null,
     });
     if (!parsed.success) {
       logger.warn(UPSELL_SERVE_LOG.presentationSkipped, {

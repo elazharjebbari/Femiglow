@@ -20,6 +20,9 @@ vi.mock('@/lib/admin-config/resolve', () => ({ getSection: mocks.getSection }));
 vi.mock('@/lib/logging/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 import { POST as PREVIEW } from '../preview/route';
+import { logger } from '@/lib/logging/logger';
+import { UPSELL_LOG } from '@/lib/upsell/contracts';
+
 import { POST as PUBLISH } from './[id]/publish/route';
 import { DELETE, GET as GET_ONE, PATCH } from './[id]/route';
 import { GET, POST } from './route';
@@ -109,6 +112,13 @@ beforeAll(async () => {
   bench = await createUpsellTestDb({ bind: true, extraTables: [auditEvents] });
   await bench.client.query(`INSERT INTO admin_users (id) VALUES ('adm_test')`);
   await bench.client.query(`INSERT INTO media (id) VALUES ('med_deuxkits')`);
+  // CO-35 : une image prête, une image supprimée, une image encore en traitement.
+  await bench.client.query(
+    `INSERT INTO media (id, kind, status, original_url, alt, deleted_at) VALUES
+       ('med_prete', 'image', 'ready', '/media/deux-kits.webp', 'Deux kits', NULL),
+       ('med_supprimee', 'image', 'ready', '/media/ancienne.webp', 'Ancienne', now()),
+       ('med_en_cours', 'image', 'processing', NULL, 'En cours', NULL)`,
+  );
   await bench.client.query(`INSERT INTO products (id, slug, status, title) VALUES ('prod_kit', 'kit', 'published', 'Pack FemiGlow')`);
   await bench.client.query(`INSERT INTO product_variants (id, product_id, sku, label, price_cents) VALUES ('pvar_kit', 'prod_kit', 'FEMI-KIT-100', 'Kit', 19900)`);
 });
@@ -479,5 +489,71 @@ describe('chaque écriture ajoute une ligne à audit_events', () => {
       'upsell.presentation.delete',
     ]);
     expect(await count('audit_events', `actor_id = 'adm_test' AND resource_type = 'upsell_presentation'`)).toBe(6);
+  });
+});
+
+// Décision CO-35 : la route `publish` refuse une `carte_photo` sans image que la page pourrait servir.
+describe('publier une carte_photo — image obligatoire [CO-35]', () => {
+  type Refusal = { error: { code: string; details: { issues: Array<{ id: string; niveau: string; bloc: string | null; langue: string | null; message: string }>; blocking: number } } };
+  const publish = (id: string) => PUBLISH(req('POST', `${BASE}/${id}/publish`, {}), ctx(id));
+
+  it('sans image : 422 upsell_content_lint_failed, règle D9-image jointe, rien n\'est publié ni audité, journal nommé', async () => {
+    const draft = await createDraft({ template: 'carte_photo' });
+    const auditsBefore = await count('audit_events');
+    vi.mocked(logger.warn).mockClear();
+    const response = await publish(draft.id);
+    expect(response.status).toBe(422);
+    const payload = await read<Refusal>(response);
+    expect(payload.error.code).toBe('upsell_content_lint_failed');
+    expect(payload.error.details.blocking).toBe(1);
+    expect(payload.error.details.issues.filter((issue) => issue.niveau === 'bloquant')).toEqual([
+      expect.objectContaining({ id: 'D9-image', niveau: 'bloquant', bloc: 'image', langue: null }),
+    ]);
+    expect(payload.error.details.issues.find((issue) => issue.id === 'D9-image')?.message).not.toMatch(/!/u);
+    expect(await count('upsell_presentation', `id = '${draft.id}' AND status = 'draft' AND published_at IS NULL`)).toBe(1);
+    expect(await count('audit_events')).toBe(auditsBefore);
+    expect(logger.warn).toHaveBeenCalledWith(UPSELL_LOG.adminPresentationLintFailed, expect.objectContaining({ presentation_id: draft.id, rules: ['D9-image'] }));
+  });
+
+  it.each([
+    ['supprimée', 'med_supprimee'],
+    ['encore en traitement, sans adresse', 'med_en_cours'],
+    ['sans état ni adresse', 'med_deuxkits'],
+  ])('image %s : la page ne la servirait pas, la publication est refusée', async (_label, mediaId) => {
+    const draft = await createDraft({ template: 'carte_photo', mediaId });
+    const response = await publish(draft.id);
+    expect(response.status).toBe(422);
+    const payload = await read<Refusal>(response);
+    expect(payload.error.code).toBe('upsell_content_lint_failed');
+    expect(payload.error.details.issues.map((issue) => issue.id)).toContain('D9-image');
+    expect(await count('upsell_presentation', `status = 'published'`)).toBe(0);
+  });
+
+  it('image prête : publiée et figée', async () => {
+    const draft = await createDraft({ template: 'carte_photo', mediaId: 'med_prete' });
+    const response = await publish(draft.id);
+    expect(response.status).toBe(200);
+    expect((await read<{ presentation: Presentation }>(response)).presentation).toMatchObject({ status: 'published' });
+    expect(await auditActions()).toEqual(['upsell.presentation.create', 'upsell.presentation.publish']);
+  });
+
+  it('texte fautif ET image absente : les deux refus dans la même liste', async () => {
+    const draft = await createDraft({ template: 'carte_photo', content: { ...CONTENT, fr: { ...CONTENT.fr, titre: 'Un 2e kit pour maman !' } } });
+    const payload = await read<Refusal>(await publish(draft.id));
+    expect(payload.error.code).toBe('upsell_content_lint_failed');
+    const blocking = payload.error.details.issues.filter((issue) => issue.niveau === 'bloquant');
+    expect(blocking).toEqual(expect.arrayContaining([expect.objectContaining({ bloc: 'titre', langue: 'fr' }), expect.objectContaining({ id: 'D9-image' })]));
+    expect(payload.error.details.blocking).toBe(blocking.length);
+  });
+
+  it('les autres gabarits se publient sans image, comme avant', async () => {
+    for (const template of ['carte_case', 'ligne_discrete'] as const) {
+      const draft = await createDraft({ template, name: `Sans image ${template}` });
+      const response = await publish(draft.id);
+      const body = await read<{ error?: { details?: { issues?: Array<{ id: string }> } } }>(response);
+      // Un gabarit sans vignette n'est jamais refusé pour son image, quel que soit le reste du contrôle.
+      expect(body.error?.details?.issues?.map((issue) => issue.id) ?? []).not.toContain('D9-image');
+    }
+    expect(await count('upsell_presentation', `template = 'carte_case' AND status = 'published'`)).toBe(1);
   });
 });

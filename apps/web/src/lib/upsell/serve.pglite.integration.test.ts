@@ -19,7 +19,7 @@ vi.mock('./config', async (original) => ({
 
 import { UPSELL_LOG, UPSELL_SERVE_LOG, upsellServedSchema } from './contracts';
 import { verifyUpsellQuote } from './offer-quote';
-import { loadServedUpsell, readForcedArmKey } from './serve';
+import { loadServedUpsell, readForcedArmKey, readUpsellMedia, resolveUpsellImageAlt } from './serve';
 
 let bench: UpsellTestDb;
 
@@ -278,5 +278,87 @@ describe('loadServedUpsell — erreurs', () => {
     expect(warn).toHaveBeenCalledWith(UPSELL_SERVE_LOG.failed, expect.objectContaining({ step: 'timeout' }));
     // Laisse finir la lecture abandonnée avant le test suivant.
     await new Promise((resolve) => setTimeout(resolve, 400));
+  });
+});
+
+// Décision CO-35 : le bloc `image_alt` de la présentation l'emporte sur le texte de la médiathèque.
+describe('loadServedUpsell — texte alternatif de l\'image [CO-35]', () => {
+  const PHOTO = 'upr_cartephotob000000001';
+  const MEDIA = 'med_exemple_deux_kits';
+
+  async function withImage(imageAlt: { fr?: string; ar?: string } = {}, media: { status?: string; deleted?: boolean; url?: string | null; alt?: string } = {}): Promise<void> {
+    await seed();
+    await exec(`INSERT INTO media (id, kind, status, original_url, alt, deleted_at) VALUES ($1, 'image', $2, $3, $4, $5)`, [
+      MEDIA,
+      media.status ?? 'ready',
+      media.url === undefined ? '/media/deux-kits.webp' : media.url,
+      media.alt ?? 'Texte de la médiathèque',
+      media.deleted ? NOW.toISOString() : null,
+    ]);
+    const photo = examples.upsell_presentation.find((p) => p.id === PHOTO);
+    const content = {
+      fr: { ...photo?.content.fr, ...(imageAlt.fr === undefined ? {} : { image_alt: imageAlt.fr }) },
+      ar: { ...photo?.content.ar, ...(imageAlt.ar === undefined ? {} : { image_alt: imageAlt.ar }) },
+    };
+    await exec(`UPDATE upsell_presentation SET media_id = $1, content = $2::jsonb WHERE id = $3`, [MEDIA, JSON.stringify(content), PHOTO]);
+  }
+  const servedMedia = async (locale?: string) =>
+    (await loadServedUpsell('step2_inline', { now: NOW, ...(locale === undefined ? {} : { locale }) }))?.presentations.find((p) => p.presentationId === PHOTO)?.media;
+
+  it('sans bloc image_alt : le texte de la médiathèque, comme avant', async () => {
+    await withImage();
+    expect(await servedMedia()).toEqual({ src: '/media/deux-kits.webp', alt: 'Texte de la médiathèque' });
+    expect(await servedMedia('ar')).toEqual({ src: '/media/deux-kits.webp', alt: 'Texte de la médiathèque' });
+  });
+
+  it('bloc image_alt : il l\'emporte, dans la langue de la page ; en vaut fr ; sans langue, le français', async () => {
+    await withImage({ fr: 'Deux kits posés côte à côte', ar: 'كيتان جنبًا إلى جنب' });
+    expect((await servedMedia('fr'))?.alt).toBe('Deux kits posés côte à côte');
+    expect((await servedMedia('ar'))?.alt).toBe('كيتان جنبًا إلى جنب');
+    expect((await servedMedia('en'))?.alt).toBe('Deux kits posés côte à côte');
+    expect((await servedMedia())?.alt).toBe('Deux kits posés côte à côte');
+    expect((await servedMedia('ar'))?.src).toBe('/media/deux-kits.webp');
+  });
+
+  it('bloc d\'une seule langue : il sert aussi l\'autre, avant la médiathèque', async () => {
+    await withImage({ fr: 'Deux kits posés côte à côte' });
+    expect((await servedMedia('ar'))?.alt).toBe('Deux kits posés côte à côte');
+  });
+
+  it('bloc vide ou porteur d\'une variable : il ne compte pas', async () => {
+    await withImage({ fr: '   ', ar: 'كيتان بـ {{prix}}' });
+    expect((await servedMedia('fr'))?.alt).toBe('Texte de la médiathèque');
+    expect((await servedMedia('ar'))?.alt).toBe('Texte de la médiathèque');
+  });
+
+  it('image supprimée ou pas prête : aucune image servie, même avec un bloc image_alt ; la présentation reste servie', async () => {
+    await withImage({ fr: 'Deux kits posés côte à côte' }, { deleted: true });
+    const served = await loadServedUpsell('step2_inline', { now: NOW, locale: 'fr' });
+    expect(served?.presentations.find((p) => p.presentationId === PHOTO)?.media).toBeNull();
+    expect(upsellServedSchema.safeParse(served).success).toBe(true);
+    expect((await readUpsellMedia([MEDIA])).size).toBe(0);
+  });
+
+  it('readUpsellMedia : seules les images prêtes, non supprimées, avec une adresse', async () => {
+    await withImage();
+    await exec(
+      `INSERT INTO media (id, kind, status, original_url, alt, deleted_at) VALUES
+         ('med_en_cours', 'image', 'processing', '/media/x.webp', 'x', NULL),
+         ('med_sans_adresse', 'image', 'ready', NULL, 'x', NULL)`,
+    );
+    const found = await readUpsellMedia([MEDIA, 'med_en_cours', 'med_sans_adresse', 'med_absente']);
+    expect([...found.keys()]).toEqual([MEDIA]);
+    expect((await readUpsellMedia([])).size).toBe(0);
+  });
+
+  it('resolveUpsellImageAlt : ordre des langues et replis', () => {
+    const content = { fr: { image_alt: ' Français ' }, ar: { image_alt: 'عربي' } };
+    expect(resolveUpsellImageAlt(content, 'Médiathèque', 'fr')).toBe('Français');
+    expect(resolveUpsellImageAlt(content, 'Médiathèque', 'ar')).toBe('عربي');
+    expect(resolveUpsellImageAlt(content, 'Médiathèque', null)).toBe('Français');
+    expect(resolveUpsellImageAlt({ ar: { image_alt: 'عربي' } }, 'Médiathèque', 'fr')).toBe('عربي');
+    expect(resolveUpsellImageAlt({ fr: { titre: 'Sans bloc' } }, 'Médiathèque', 'fr')).toBe('Médiathèque');
+    expect(resolveUpsellImageAlt(null, 'Médiathèque')).toBe('Médiathèque');
+    expect(resolveUpsellImageAlt({ fr: { image_alt: 42 } }, '', 'fr')).toBe('');
   });
 });
