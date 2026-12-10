@@ -108,6 +108,24 @@ describe('UpsellPrice — rendu', () => {
     expect(s?.querySelector('bdi')).toHaveAttribute('data-size', 'reference');
   });
 
+  // Décision CO-20 : le prix de référence est un prix barré seul ; les mots du
+  // bloc prix_reference sont lus, jamais affichés, dans les trois langues.
+  it.each([
+    ['fr', 'au lieu de', 19900, '199 MAD'],
+    ['ar', 'بدل', 19900, '199 درهم'],
+    ['en', 'instead of', 9900, '99 MAD'],
+  ] as const)('prix barré seul en %s : « %s » en sr-only, seul le montant est visible [CO-20]', (language, prefix, cents, visible) => {
+    const format: UpsellPriceFormat = { currency: language === 'ar' ? 'درهم' : 'MAD', language };
+    const { container } = render(<UpsellPrice cents={cents} format={format} struck srPrefix={prefix} size="reference" />);
+    const s = container.querySelector('s') as HTMLElement;
+    const shown = [...s.childNodes].filter((node) => !(node instanceof HTMLElement && node.classList.contains('sr-only')));
+    expect(shown.map((node) => node.textContent).join('')).toBe(visible);
+    expect(s.querySelectorAll('.sr-only')).toHaveLength(1);
+    expect(s.querySelector('.sr-only')?.textContent).toBe(`${prefix} `);
+    // Lu en entier par un lecteur d'écran : les mots, puis le montant.
+    expect(s.textContent).toBe(`${prefix} ${visible}`);
+  });
+
   it('struck sans préfixe : aucun mot ajouté', () => {
     const { container } = render(<UpsellPrice cents={9900} format={FR} struck />);
     expect(container.querySelector('.sr-only')).toBeNull();

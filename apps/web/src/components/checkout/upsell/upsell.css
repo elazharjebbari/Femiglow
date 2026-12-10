@@ -299,15 +299,21 @@
 
 /* ───────── carte_case ─────────
    270 px : 10 + 38 (titre sur 2 lignes) + 2 + 16 + 10 = 76 px, bordure comprise.
-   Écart de colonne 8 px et marges de côté 9 px (bordure comprise), au lieu des
-   10 et 12 px de gabarits.md : mesuré avec la police du site, le titre coché de
-   départ ne tient en 2 lignes à 270 px qu'avec ces 10 px rendus à sa colonne. */
+   Sous 640 px, la colonne du titre reçoit toute la place possible (décision
+   CO-20) : écart de colonne 6 px, marges de côté 8 px bordure comprise, prix de
+   l'offre à 15 px comme dans carte_photo. Mesuré avec la police du site, le
+   titre coché de départ tient alors en 2 lignes à 270 px, avec et sans code.
+   La case (24 px) et la zone tactile (56 px) ne changent pas. */
 .upsell-card--case {
   grid-template-columns: 24px minmax(0, 1fr) auto;
-  column-gap: 8px;
+  column-gap: 6px;
   row-gap: 2px;
   padding-block: 9px;
-  padding-inline: 8px;
+  padding-inline: 7px;
+}
+.upsell-card--case .upsell-offer,
+.upsell-card--case .upsell-offer .upsell-amount {
+  font-size: 15px;
 }
 .upsell-card--case .upsell-title {
   grid-area: 1 / 2;
@@ -322,6 +328,15 @@
   grid-area: 2 / 2 / 3 / 4;
 }
 @media (min-width: 640px) {
+  /* Carte large : écart et marges de gabarits.md, prix de l'offre à 16 px. */
+  .upsell-card--case {
+    column-gap: 10px;
+    padding-inline: 11px;
+  }
+  .upsell-card--case .upsell-offer,
+  .upsell-card--case .upsell-offer .upsell-amount {
+    font-size: 16px;
+  }
   /* Titre sur une ligne ; prix barré d'abord, puis prix de l'offre. */
   .upsell-card--case .upsell-price {
     flex-direction: row-reverse;
@@ -332,13 +347,19 @@
 
 /* ───────── carte_photo ─────────
    270 px : 6 + 56 (vignette) + 2 + 16 + 6 = 86 px, bordure comprise.
-   Mêmes écart de colonne et marges de côté que carte_case, pour la même raison. */
+   Mêmes écart de colonne et marges de côté que carte_case sous 640 px (CO-20). */
 .upsell-card--photo {
   grid-template-columns: 24px minmax(0, 1fr) 56px;
-  column-gap: 8px;
+  column-gap: 6px;
   row-gap: 2px;
   padding-block: 5px;
-  padding-inline: 8px;
+  padding-inline: 7px;
+}
+@media (min-width: 640px) {
+  .upsell-card--photo {
+    column-gap: 10px;
+    padding-inline: 11px;
+  }
 }
 /* Image absente ou en échec : la colonne de la vignette se referme. */
 .upsell-card--photo[data-media='none'] {
