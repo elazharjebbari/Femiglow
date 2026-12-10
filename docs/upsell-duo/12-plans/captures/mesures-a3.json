@@ -1,0 +1,445 @@
+[
+  {
+    "cas": "fondu des textes · carte_case · fr",
+    "coche": {
+      "overlap": 0,
+      "settledAfterMs": 255,
+      "frames": 73
+    },
+    "decoche": {
+      "overlap": 0,
+      "settledAfterMs": 4,
+      "frames": 73
+    }
+  },
+  {
+    "cas": "fondu des textes · mouvement réduit",
+    "reduit": {
+      "overlap": 0,
+      "settledAfterMs": 8,
+      "frames": 25
+    }
+  },
+  {
+    "cas": "carte_case · fr · sans code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 76,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 395.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_case · fr · sans code · page · cochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 76,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 395.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_case · fr · avec code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 76,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 395.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_case · fr · avec code · page · cochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 76,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 395.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_photo · fr · sans code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 86,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 405.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_photo · fr · sans code · page · cochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 86,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 405.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_photo · fr · avec code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 86,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 405.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_photo · fr · avec code · page · cochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 86,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 405.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "ligne_discrete · fr · sans code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 56,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 375.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "ligne_discrete · fr · sans code · page · cochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 56,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 375.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "ligne_discrete · fr · avec code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 56,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 375.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "ligne_discrete · fr · avec code · page · cochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 56,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 375.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "bascule_duo · fr · sans code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 75,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 394.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "bascule_duo · fr · sans code · page · cochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 75,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 394.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "bascule_duo · fr · avec code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 75,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 394.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "bascule_duo · fr · avec code · page · cochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 75,
+    "cardWidth": 270,
+    "barHeight": 165.3,
+    "topLimit": 65,
+    "neededFromProgressToCard": 394.1,
+    "availableAboveBar": 409.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_case · fr · sans code · panneau · décochée",
+    "mode": "panneau",
+    "viewport": "360x640",
+    "cardHeight": 76,
+    "cardWidth": 312,
+    "barHeight": 165.3,
+    "topLimit": 24,
+    "neededFromProgressToCard": 378.8,
+    "availableAboveBar": 410.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": false,
+    "panelScrollablePx": 173,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_case · fr · sans code · panneau · cochée",
+    "mode": "panneau",
+    "viewport": "360x640",
+    "cardHeight": 76,
+    "cardWidth": 312,
+    "barHeight": 165.3,
+    "topLimit": 24,
+    "neededFromProgressToCard": 378.8,
+    "availableAboveBar": 410.7,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": 173,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_case · ar · avec code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 76,
+    "cardWidth": 270,
+    "barHeight": 167.9,
+    "topLimit": 65,
+    "neededFromProgressToCard": 400.3,
+    "availableAboveBar": 407.1,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "arabe · ordre à l’image (abscisses en px)",
+    "supplement": {
+      "sign": {
+        "left": 53,
+        "right": 62.7
+      },
+      "number": {
+        "left": 62.7,
+        "right": 82.2
+      },
+      "currency": {
+        "left": 86.2,
+        "right": 106.6
+      }
+    },
+    "reference": {
+      "sign": null,
+      "number": {
+        "left": 53,
+        "right": 69.2
+      },
+      "currency": {
+        "left": 72.6,
+        "right": 89.5
+      }
+    },
+    "totalCarte": {
+      "sign": null,
+      "number": {
+        "left": 199.6,
+        "right": 224
+      },
+      "currency": {
+        "left": 227.3,
+        "right": 244.3
+      }
+    },
+    "totalBarre": {
+      "sign": null,
+      "number": {
+        "left": 270.9,
+        "right": 313.7
+      },
+      "currency": {
+        "left": 319.6,
+        "right": 344
+      }
+    },
+    "ligneCodePromo": {
+      "texte": "الرمز GLOW99: −100 درهم",
+      "signe": {
+        "left": 105.5,
+        "right": 114.2
+      },
+      "nombre": {
+        "left": 114.2,
+        "right": 136.3
+      },
+      "signeAGaucheDuNombre": true
+    }
+  },
+  {
+    "cas": "carte_case · ar · avec code · page · cochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 76,
+    "cardWidth": 270,
+    "barHeight": 167.9,
+    "topLimit": 65,
+    "neededFromProgressToCard": 400.3,
+    "availableAboveBar": 407.1,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_case · ar · sans code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 76,
+    "cardWidth": 270,
+    "barHeight": 167.9,
+    "topLimit": 65,
+    "neededFromProgressToCard": 400.3,
+    "availableAboveBar": 407.1,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "carte_photo · ar · sans code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 86,
+    "cardWidth": 270,
+    "barHeight": 167.9,
+    "topLimit": 65,
+    "neededFromProgressToCard": 410.3,
+    "availableAboveBar": 407.1,
+    "fitsWithoutScroll": false,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "ligne_discrete · ar · sans code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 56,
+    "cardWidth": 270,
+    "barHeight": 167.9,
+    "topLimit": 65,
+    "neededFromProgressToCard": 380.3,
+    "availableAboveBar": 407.1,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  },
+  {
+    "cas": "bascule_duo · ar · sans code · page · décochée",
+    "mode": "page",
+    "viewport": "360x640",
+    "cardHeight": 75,
+    "cardWidth": 270,
+    "barHeight": 167.9,
+    "topLimit": 65,
+    "neededFromProgressToCard": 399.3,
+    "availableAboveBar": 407.1,
+    "fitsWithoutScroll": true,
+    "cardFullyVisibleNow": true,
+    "panelScrollablePx": null,
+    "horizontalOverflowPx": 0
+  }
+]
