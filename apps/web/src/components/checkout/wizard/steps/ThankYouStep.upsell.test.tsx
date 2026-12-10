@@ -357,6 +357,66 @@ describe('ThankYouStep — c’est la réponse du serveur qui compte (CO-27)', (
   });
 });
 
+describe('ThankYouStep — doublon d’une commande à 2 kits repassée sans cocher (D15)', () => {
+  const UNCHECKED: UpsellSelection = { ...SELECTED, selected: false };
+
+  it('sans code : la commande gardée porte 2 kits, le remerciement dit « 2 kits · 298 MAD + livraison »', () => {
+    seed({ upsell: UNCHECKED });
+    serverAnswered(9900, 2);
+    renderStep(SERVED);
+    const line = upsellLine()!;
+    expect(line).toHaveTextContent('2 kits · 298 MAD + livraison');
+    expect(line).toHaveAttribute('data-upsell-line', 'content');
+  });
+
+  it('avec le code promo : « 2 kits · 158 MAD + livraison » — 99 du panier, 59 comptés par le serveur', () => {
+    seed({ upsell: UNCHECKED, code: true });
+    serverAnswered(5900, 2);
+    renderStep(SERVED);
+    expect(upsellLine()).toHaveTextContent('2 kits · 158 MAD + livraison');
+  });
+
+  it('carte jamais vue à la 2e visite (aucune sélection dans le store) : toujours « 2 kits »', () => {
+    seed({ upsell: null });
+    serverAnswered(9900, 2);
+    renderStep(SERVED);
+    expect(upsellLine()).toHaveTextContent('2 kits · 298 MAD + livraison');
+  });
+
+  it('arabe : même vérité, montant de gauche à droite', () => {
+    seed({ upsell: UNCHECKED, language: 'ar' });
+    serverAnswered(9900, 2);
+    renderStep(SERVED);
+    const line = upsellLine()!;
+    expect(line).toHaveTextContent('كيتان');
+    const amount = line.querySelector('bdi')!;
+    expect(amount).toHaveAttribute('dir', 'ltr');
+    expect(amount.textContent).toMatch(/^298 /u);
+  });
+
+  it('le montant du 2e kit est celui du serveur, pas celui de la case : case cochée à 99, serveur à 59', () => {
+    seed({ upsell: SELECTED });
+    serverAnswered(5900, 2);
+    renderStep(SERVED);
+    expect(upsellLine()).toHaveTextContent('2 kits · 258 MAD + livraison');
+  });
+
+  it('2e kit compté mais nombre d’unités absent, case non cochée : pas de « 2 kits » deviné', () => {
+    seed({ upsell: UNCHECKED });
+    recordUpsellOrderResult(LEAD, { upsellCents: 9900 });
+    renderStep(SERVED);
+    expect(upsellLine()).toBeNull();
+  });
+
+  it('page qui ne sert pas l’upsell : rien, même si une réponse traîne', () => {
+    seed({ upsell: null });
+    serverAnswered(9900, 2);
+    renderStep(null);
+    expect(upsellLine()).toBeNull();
+    expect(tree(step())).toBe(REFERENCE);
+  });
+});
+
 describe('ThankYouStep — 2e kit refusé à la commande (AR10)', () => {
   function refuse() {
     // Ce que fait l'envoi de la commande sur un 409 `upsell_unavailable`.

@@ -90,9 +90,12 @@ const AMOUNT_SLOT = '\u0000';
  *  - 2e kit commandé : « 2 kits · 158 MAD + livraison ». C'est la RÉPONSE du
  *    serveur à la commande qui dit s'il y a un 2e kit et combien d'unités
  *    (CO-27), pas la case : un doublon d'une commande à un kit, case cochée,
- *    n'affiche rien. Le montant hors livraison est celui du panier envoyé, que
- *    le serveur a accepté ; la remise reste plafonnée aux lignes principales
- *    (AR06) ; la devise est celle du formulaire (AR12) ;
+ *    n'affiche rien — et un doublon d'une commande à 2 kits, repassée SANS
+ *    cocher (D15), affiche bien « 2 kits » : la commande gardée en porte deux.
+ *    Le montant hors livraison : les lignes principales du panier, remise
+ *    plafonnée à ces lignes (AR06), plus le montant du 2e kit COMPTÉ PAR LE
+ *    SERVEUR (`upsellCents`) — jamais la ligne composée dans le navigateur,
+ *    absente quand la case n'est pas cochée. Devise du formulaire (AR12) ;
  *  - 2e kit refusé par le serveur à la commande : « 1 kit. Le 2e n'était plus
  *    disponible. »
  * Aucune offre, aucun bouton ici : l'emplacement `thank_you` est en version 1.1.
@@ -113,14 +116,19 @@ function useUpsellThankYouLine(): { kind: 'content' | 'unavailable'; node: React
   // Sans réponse du serveur (page rechargée), ou sans 2e kit compté par lui : rien.
   const ordered = visit.order;
   if (!ordered || ordered.upsellCents === null || ordered.upsellCents <= 0) return null;
-  if (!cart || !cart.items.some((item) => item.kind === 'upsell')) return null;
+  if (!cart) return null;
 
-  const kits = ordered.itemsCount ?? cart.items.reduce((sum, item) => sum + item.quantity, 0);
-  const mainSubtotalCents = cart.items
-    .filter((item) => item.kind !== 'upsell')
-    .reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
+  const mainItems = cart.items.filter((item) => item.kind !== 'upsell');
+  // Unités : celles que le serveur a comptées. À défaut (champ absent), celles
+  // du panier composé — mais jamais un « 2 kits » deviné sans ligne d'upsell.
+  const composedUnits = cart.items.some((item) => item.kind === 'upsell')
+    ? cart.items.reduce((sum, item) => sum + item.quantity, 0)
+    : null;
+  const kits = ordered.itemsCount ?? composedUnits;
+  if (kits === null) return null;
+  const mainSubtotalCents = mainItems.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
   const totalCents = checkoutTotalCents({
-    cartTotalCents: cart.totalCents,
+    cartTotalCents: mainSubtotalCents + ordered.upsellCents,
     creditCents,
     shippingCents: 0,
     creditBaseCents: mainSubtotalCents,
