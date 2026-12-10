@@ -12,6 +12,8 @@
  *   - `orderId`           : id de l'order créé (pour /thank-you et opt-in email)
  *   - `cartSnapshot`      : panier figé à la capture (mode A ne le copie pas,
  *                           mode B oui)
+ *   - `upsell`            : sélection de l'upsell « 2e kit », rangée À PART du
+ *                           panier (identifiants et booléens, jamais un prix)
  *
  * NE persiste PAS :
  *   - statut des mutations (loading/error) — toujours fresh
@@ -39,6 +41,7 @@ import type {
   ShippingMode,
   StepName,
 } from '@/lib/checkout/schemas/common';
+import { upsellSelectionSchema, type UpsellSelection } from '@/lib/upsell/contracts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -169,6 +172,17 @@ export interface WizardState {
    */
   loyalty: { code: string; valueCents: number; activatesAt: string | null } | null;
 
+  // ── Upsell « 2e kit » (docs/upsell-duo, D05) ─────────────────────────
+  /**
+   * Sélection de l'upsell, rangée à part : `cartSnapshot` reste le panier du
+   * serveur, intact (WizardShell le réécrirait sinon). Le panier affiché et
+   * envoyé est calculé par `composeCart(panier, upsell, offre)`.
+   * Identifiants et booléens seulement : AUCUN prix n'est gardé, le prix vient
+   * toujours de l'offre servie par la page. `null` = pas d'upsell (service
+   * coupé, fiche hors expérience, bras témoin). Jamais cochée d'avance (D01).
+   */
+  upsell: UpsellSelection | null;
+
   // Indique que `localStorage` a été lu (évite mismatch SSR).
   hydrated: boolean;
 
@@ -216,6 +230,28 @@ export interface WizardState {
   markCouponUrlSeen: (at: number) => void;
   /** Phase 3 — mémorise le code de fidélité émis (affichage ThankYou). */
   setLoyalty: (loyalty: WizardState['loyalty']) => void;
+  /**
+   * Upsell — pose le bras et l'offre reçus du serveur (AR01). Repart toujours
+   * de `selected: false` et `exposed: false`. `promoCodeApplied` vient de
+   * l'appelant, sinon du code promo déjà appliqué dans ce store (AR28, AR31).
+   * Une affectation mal formée (identifiant vide) ne pose rien : `upsell` vaut `null`.
+   */
+  setUpsellAssignment: (
+    assignment: Pick<UpsellSelection, 'experimentId' | 'armId' | 'offerId' | 'presentationId'> & {
+      promoCodeApplied?: boolean;
+    },
+  ) => void;
+  /** Upsell — coche ou décoche. Sans sélection posée : ne fait rien. */
+  setUpsellSelected: (selected: boolean) => void;
+  /** Upsell — l'encadré a été vu (une fois). Sans sélection posée : ne fait rien. */
+  markUpsellExposed: () => void;
+  /**
+   * Upsell — un code promo vient d'être validé (`true`) ou retiré (`false`) :
+   * le prix du 2e kit change (AR28). Ne touche pas `selected`.
+   */
+  setUpsellPromoCodeApplied: (applied: boolean) => void;
+  /** Upsell — efface la sélection. */
+  clearUpsell: () => void;
   /** OWBS — signale une sync de fond dégradée (FR-11). */
   markSyncDegraded: () => void;
   /** OWBS — efface le signal (après un réessai réussi). */
@@ -297,6 +333,11 @@ const INITIAL: Omit<
   | 'clearCoupon'
   | 'markCouponUrlSeen'
   | 'setLoyalty'
+  | 'setUpsellAssignment'
+  | 'setUpsellSelected'
+  | 'markUpsellExposed'
+  | 'setUpsellPromoCodeApplied'
+  | 'clearUpsell'
   | 'markSyncDegraded'
   | 'clearSyncDegraded'
   | 'setLanguage'
@@ -323,6 +364,7 @@ const INITIAL: Omit<
   couponKind: null,
   couponUrlSeenAt: null,
   loyalty: null,
+  upsell: null,
   hydrated: false,
   // wizard-kit-optim W0 — tracking enrichi (non-persisté sauf flag dismiss)
   fieldFocusedAt: {},
@@ -331,6 +373,22 @@ const INITIAL: Omit<
   resumeBannerShown: false,
   resumeBannerDismissed: false,
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Upsell — forme de la sélection
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Rend la sélection si elle a exactement la forme du contrat
+ * (`upsellSelectionSchema`, strict : quatre identifiants non vides, trois
+ * booléens, aucune autre clé — donc aucun prix), sinon `null`. Sert à la
+ * relecture du `localStorage` : une valeur d'une autre forme ne doit pas
+ * entrer dans le store.
+ */
+export function sanitizeUpsellSelection(value: unknown): UpsellSelection | null {
+  const parsed = upsellSelectionSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Store creator (testable seul, sans middleware)
@@ -360,6 +418,37 @@ export const wizardStoreCreator: StateCreator<WizardState> = (set) => ({
     set({ couponCode: null, creditCents: 0, couponKind: null, couponUrlSeenAt: null }),
   markCouponUrlSeen: (at) => set({ couponUrlSeenAt: at }),
   setLoyalty: (loyalty) => set({ loyalty }),
+  // Upsell : ces cinq actions n'écrivent QUE `upsell`. Jamais `cartSnapshot`.
+  setUpsellAssignment: (assignment) =>
+    set((state) => ({
+      upsell: sanitizeUpsellSelection({
+        experimentId: assignment.experimentId,
+        armId: assignment.armId,
+        offerId: assignment.offerId,
+        presentationId: assignment.presentationId,
+        exposed: false,
+        selected: false,
+        promoCodeApplied:
+          assignment.promoCodeApplied ?? (state.couponKind === 'promo' && state.couponCode !== null),
+      }),
+    })),
+  setUpsellSelected: (selected) =>
+    set((state) =>
+      state.upsell && state.upsell.selected !== selected
+        ? { upsell: { ...state.upsell, selected } }
+        : state,
+    ),
+  markUpsellExposed: () =>
+    set((state) =>
+      state.upsell && !state.upsell.exposed ? { upsell: { ...state.upsell, exposed: true } } : state,
+    ),
+  setUpsellPromoCodeApplied: (applied) =>
+    set((state) =>
+      state.upsell && state.upsell.promoCodeApplied !== applied
+        ? { upsell: { ...state.upsell, promoCodeApplied: applied } }
+        : state,
+    ),
+  clearUpsell: () => set({ upsell: null }),
   markSyncDegraded: () => set({ syncDegraded: true }),
   clearSyncDegraded: () => set({ syncDegraded: false }),
   setLanguage: (lang) =>
@@ -386,6 +475,8 @@ export const wizardStoreCreator: StateCreator<WizardState> = (set) => ({
       couponCode: null,
       creditCents: 0,
       couponKind: null,
+      // La sélection d'upsell appartenait à la fiche qui vient de commander.
+      upsell: null,
       currentStep: 'lead',
     });
   },
@@ -445,10 +536,14 @@ const PERSIST_KEY = 'femiglow.wizard.v1';
  *        `cityDeliveryPriceMad` + `cityDeliveryEta` au addressDraft. Migration
  *        purement additive : les valeurs absentes sont initialisées à `null`.
  *
+ *  - 4 : upsell « 2e kit » (docs/upsell-duo) — ajoute `upsell`, la sélection
+ *        rangée à part du panier. Migration purement additive : un state v3
+ *        n'a pas la clé, elle vaut `null`. La clé de stockage ne change pas.
+ *
  * Augmente la version + ajoute un case dans `migrate()` à chaque changement
  * breaking du shape persisté.
  */
-const PERSIST_VERSION = 3;
+const PERSIST_VERSION = 4;
 
 /**
  * Migration des states persistés entre versions. Tolérante : si le state est
@@ -501,6 +596,10 @@ export function migrateWizardState(
           typeof raw.cityDeliveryEta === 'string' ? raw.cityDeliveryEta : null,
       };
     }
+    // v3 → v4 : ajoute `upsell`. Absent → `null`. Présent → gardé seulement
+    // s'il a la forme du contrat. Appliqué quelle que soit la version lue
+    // (l'opération est idempotente) : une sélection mal formée ne passe jamais.
+    s.upsell = sanitizeUpsellSelection(s.upsell);
     return s as Partial<WizardState>;
   } catch {
     return INITIAL;
@@ -538,10 +637,17 @@ const persistOpts: PersistOptions<WizardState, Partial<WizardState>> = {
     // sans migration) : départ de la fenêtre de 48 h du code promo.
     couponUrlSeenAt: state.couponUrlSeenAt,
     loyalty: state.loyalty,
+    // Upsell : identifiants et booléens seulement, jamais un prix.
+    upsell: state.upsell,
     resumeBannerDismissed: state.resumeBannerDismissed,
   }),
   onRehydrateStorage: () => (state) => {
     state?.mergeLeadDraft({ consent: true });
+    // `migrate` ne tourne pas quand la version lue est la version courante :
+    // une sélection d'upsell mal formée relue telle quelle est effacée ici.
+    if (state && state.upsell != null && sanitizeUpsellSelection(state.upsell) === null) {
+      state.clearUpsell();
+    }
     state?.setHydrated();
   },
 };
