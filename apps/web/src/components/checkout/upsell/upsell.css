@@ -270,7 +270,10 @@
   color: var(--ups-eco);
 }
 
-/* Deux textes dans la même cellule : la hauteur ne change pas à la coche. */
+/* Deux textes dans la même cellule : la hauteur ne change pas à la coche.
+   Fondu simple, en deux temps de 120 ms (240 ms en tout, AR14) : le texte qui
+   part s'efface d'abord, celui qui arrive n'apparaît qu'ensuite. Les deux
+   textes ne sont jamais lisibles l'un sur l'autre. */
 .upsell-swap {
   display: grid;
 }
@@ -278,23 +281,28 @@
   grid-area: 1 / 1;
   min-inline-size: 0;
   transition:
-    opacity 240ms ease-out,
-    transform 240ms ease-out;
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+  /* Texte visible : il attend que l'autre ait fini de s'effacer. */
+  transition-delay: 120ms;
 }
 .upsell-swap > .upsell-swap-on {
   opacity: 0;
   transform: translateY(4px);
   pointer-events: none;
+  transition-delay: 0ms;
 }
 .is-selected .upsell-swap > .upsell-swap-off {
   opacity: 0;
   transform: translateY(-4px);
   pointer-events: none;
+  transition-delay: 0ms;
 }
 .is-selected .upsell-swap > .upsell-swap-on {
   opacity: 1;
   transform: none;
   pointer-events: auto;
+  transition-delay: 120ms;
 }
 
 /* ───────── carte_case ─────────

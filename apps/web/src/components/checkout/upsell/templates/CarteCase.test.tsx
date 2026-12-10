@@ -227,6 +227,16 @@ describe('CarteCase — la coche ne change pas la hauteur', () => {
     expect(CSS).toMatch(/\.upsell-swap > span\s*\{[^}]*grid-area:\s*1 \/ 1/u);
   });
 
+  it('fondu simple : le texte qui part s\'efface d\'abord (120 ms), celui qui arrive attend 120 ms', () => {
+    // Deux temps de 120 ms, 240 ms en tout : jamais deux textes lisibles l'un sur l'autre.
+    expect(CSS).toMatch(/\.upsell-swap > span\s*\{[^}]*transition:\s*opacity 120ms ease-out,\s*transform 120ms ease-out;[^}]*transition-delay:\s*120ms/u);
+    // Les deux états cachés partent sans délai.
+    expect(CSS).toMatch(/\.upsell-swap > \.upsell-swap-on\s*\{[^}]*opacity:\s*0;[^}]*transition-delay:\s*0ms/u);
+    expect(CSS).toMatch(/\.is-selected \.upsell-swap > \.upsell-swap-off\s*\{[^}]*opacity:\s*0;[^}]*transition-delay:\s*0ms/u);
+    // Le texte coché n'apparaît qu'après.
+    expect(CSS).toMatch(/\.is-selected \.upsell-swap > \.upsell-swap-on\s*\{[^}]*opacity:\s*1;[^}]*transition-delay:\s*120ms/u);
+  });
+
   it('le texte de l\'état qui n\'est pas affiché est caché au lecteur d\'écran', () => {
     const { container, rerender } = render(<CarteCase {...base()} selected={false} onToggle={() => undefined} />);
     const title = () => container.querySelector('.upsell-title') as HTMLElement;
