@@ -11,6 +11,9 @@
  *
  * `superadmin` a toujours tous les droits : c'est la règle du schéma
  * (`rbacSchema`) et de l'éditeur, qui verrouille ce rôle.
+ *
+ * Le code d'erreur et les noms de journaux viennent de `contracts.ts`
+ * (décision CO-07) : aucune constante locale.
  */
 import { getSection } from '@/lib/admin-config/resolve';
 import type { RbacAction } from '@/lib/admin-config/types';
@@ -19,12 +22,7 @@ import type { AdminSession } from '@/lib/auth/session';
 import { HttpError } from '@/lib/errors/http-error';
 import { getAdminRole } from '@/lib/legal/permissions';
 import { logger } from '@/lib/logging/logger';
-
-/** Code d'erreur rendu avec le 403 (roles.md §4). */
-export const UPSELL_FORBIDDEN_CODE = 'upsell_forbidden';
-
-/** Nom du journal d'un refus (qualite-code.md §4). */
-export const UPSELL_ADMIN_FORBIDDEN_LOG = 'upsell.admin.forbidden';
+import { UPSELL_ADMIN_GUARD_LOG, UPSELL_ERROR_CODES, UPSELL_LOG } from '@/lib/upsell/contracts';
 
 /**
  * Actions accordées à un rôle sur `upsell` d'après la matrice enregistrée.
@@ -36,7 +34,7 @@ async function storedUpsellActions(role: string): Promise<readonly RbacAction[]>
     const actions: unknown = payload.matrix[role]?.upsell;
     return Array.isArray(actions) ? (actions as RbacAction[]) : [];
   } catch (err) {
-    logger.error('upsell.admin.rbac_unreadable', {
+    logger.error(UPSELL_ADMIN_GUARD_LOG.rbacUnreadable, {
       role,
       message: err instanceof Error ? err.message : String(err),
     });
@@ -62,9 +60,9 @@ export async function requireUpsell(action: RbacAction, route?: string): Promise
 
   const actions = await storedUpsellActions(role);
   if (!actions.includes(action)) {
-    logger.warn(UPSELL_ADMIN_FORBIDDEN_LOG, { role, action, route: route ?? null });
-    throw new HttpError('forbidden', UPSELL_FORBIDDEN_CODE, {
-      code: UPSELL_FORBIDDEN_CODE,
+    logger.warn(UPSELL_LOG.adminForbidden, { role, action, route: route ?? null });
+    throw new HttpError('forbidden', UPSELL_ERROR_CODES.forbidden, {
+      code: UPSELL_ERROR_CODES.forbidden,
       role,
       action,
     });

@@ -27,7 +27,15 @@ vi.mock('@/lib/logging/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: mocks.warn, error: mocks.error },
 }));
 
-import { requireUpsell, UPSELL_ADMIN_FORBIDDEN_LOG, UPSELL_FORBIDDEN_CODE } from './guard';
+import {
+  UPSELL_ADMIN_GUARD_LOG,
+  UPSELL_ERROR_CODES,
+  UPSELL_ERROR_HTTP_STATUS,
+  UPSELL_LOG,
+} from '@/lib/upsell/contracts';
+
+import * as guard from './guard';
+import { requireUpsell } from './guard';
 
 const SESSION: AdminSession = {
   adminId: 'adm_test',
@@ -112,9 +120,9 @@ describe('requireUpsell — chaque rôle × chaque action (matrice par défaut)'
     const err = await refusal(requireUpsell(action, '/api/admin/upsell/offers'));
     expect(err.status).toBe(403);
     expect(err.code).toBe('forbidden');
-    expect(err.message).toBe(UPSELL_FORBIDDEN_CODE);
+    expect(err.message).toBe(UPSELL_ERROR_CODES.forbidden);
     expect(err.details).toEqual({ code: 'upsell_forbidden', role, action });
-    expect(mocks.warn).toHaveBeenCalledWith(UPSELL_ADMIN_FORBIDDEN_LOG, {
+    expect(mocks.warn).toHaveBeenCalledWith(UPSELL_LOG.adminForbidden, {
       role,
       action,
       route: '/api/admin/upsell/offers',
@@ -214,5 +222,44 @@ describe('requireUpsell — matrice enregistrée modifiée ou illisible', () => 
     await refusal(requireUpsell('write'));
     expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain(SESSION.email);
     expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain(SESSION.adminId);
+  });
+});
+
+// Décision CO-07 : la garde lit ses noms dans contracts.ts, sans constante locale.
+describe('requireUpsell — rebranchée sur contracts.ts [CO-07]', () => {
+  it('ne porte plus de constante locale : seule la garde est exportée', () => {
+    expect(Object.keys(guard)).toEqual(['requireUpsell']);
+  });
+
+  it("le source n'écrit ni le code d'erreur ni un nom de journal en chaîne libre", async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const source = readFileSync(resolve(__dirname, 'guard.ts'), 'utf8');
+    const code = source.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '');
+    expect(code).not.toMatch(/['"`]upsell[._]/u);
+    expect(code).toContain("from '@/lib/upsell/contracts'");
+  });
+
+  it('refus : code et statut de contracts.ts, journal upsell.admin.forbidden', async () => {
+    serve('viewer', rbacDefault);
+    const err = await refusal(requireUpsell('delete', '/api/admin/upsell/offers/x'));
+    expect(err.message).toBe(UPSELL_ERROR_CODES.forbidden);
+    expect(err.status).toBe(UPSELL_ERROR_HTTP_STATUS[UPSELL_ERROR_CODES.forbidden]);
+    expect(err.details).toMatchObject({ code: UPSELL_ERROR_CODES.forbidden });
+    expect(mocks.warn).toHaveBeenCalledTimes(1);
+    expect(mocks.warn.mock.calls[0]?.[0]).toBe('upsell.admin.forbidden');
+    expect(UPSELL_LOG.adminForbidden).toBe('upsell.admin.forbidden');
+  });
+
+  it('matrice illisible : le journal upsell.admin.rbac_unreadable est gardé', async () => {
+    mocks.getAdminSession.mockResolvedValue(SESSION);
+    mocks.getAdminRole.mockResolvedValue('editor');
+    mocks.getSection.mockRejectedValue(new Error('base injoignable'));
+    await refusal(requireUpsell('read'));
+    expect(UPSELL_ADMIN_GUARD_LOG.rbacUnreadable).toBe('upsell.admin.rbac_unreadable');
+    expect(mocks.error).toHaveBeenCalledWith(UPSELL_ADMIN_GUARD_LOG.rbacUnreadable, {
+      role: 'editor',
+      message: 'base injoignable',
+    });
   });
 });
