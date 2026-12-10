@@ -264,13 +264,30 @@ describe('CartePhoto — la coche ne change pas la hauteur', () => {
     // 2 lignes de titre (19 px), 2 px d'écart, 1 ligne de sous-texte (16 px), marges et bordure.
     expect(CSS).toMatch(/\.upsell-title\s*\{[^}]*font-size:\s*15px;\s*line-height:\s*19px/u);
     expect(CSS).toMatch(/\.upsell-sub\s*\{[^}]*font-size:\s*12\.5px;\s*line-height:\s*16px/u);
-    // carte_photo : 5 + 1 (bordure) en haut et en bas → 6 + 56 (vignette) + 2 + 16 + 6 = 86 ≤ 88.
+    // carte_photo : 3 + 1 (bordure) en haut et en bas → 4 + 56 (vignette) + 1 + 16 + 4 = 81 ≤ 88.
     const rule = CSS.match(/\.upsell-card--photo\s*\{([^}]*)\}/u)?.[1] ?? '';
-    expect(rule).toMatch(/padding-block:\s*5px/u);
-    expect(rule).toMatch(/row-gap:\s*2px/u);
+    expect(rule).toMatch(/padding-block:\s*3px/u);
+    expect(rule).toMatch(/row-gap:\s*1px/u);
     expect(rule).toMatch(/grid-template-columns:\s*24px minmax\(0, 1fr\) 56px/u);
     expect(CSS).toMatch(/\.upsell-card--photo \.upsell-main\s*\{[^}]*min-block-size:\s*56px/u);
-    expect(2 * (5 + 1) + 56 + 2 + 16).toBeLessThanOrEqual(88);
+    expect(2 * (3 + 1) + 56 + 1 + 16).toBeLessThanOrEqual(88);
+  });
+
+  it('arabe à 360 × 640 : la carte rend au moins 3,2 px à l\'étape 2, sans toucher la vignette, la zone tactile ni les couleurs', () => {
+    // Mesure du parcours navigateur (lot 4) : en arabe, de la ligne d'avancement au bas d'une
+    // carte de 86 px, 410,3 px pour 407,1 px de place. La carte doit donc tenir en 82,8 px au plus.
+    const rule = CSS.match(/\.upsell-card--photo\s*\{([^}]*)\}/u)?.[1] ?? '';
+    const px = (property: string) => Number(rule.match(new RegExp(`${property}:\\s*(\\d+)px`, 'u'))?.[1] ?? Number.NaN);
+    const height = 2 * (px('padding-block') + 1) + 56 + px('row-gap') + 16;
+    expect(height).toBeLessThanOrEqual(86 - 3.2);
+    expect(410.3 - (86 - height)).toBeLessThanOrEqual(407.1);
+    // Ce qui ne bouge pas : vignette et colonne de 56 px, zone tactile de 56 px au moins (toute la carte),
+    // corps du titre et du sous-texte ; aucune couleur dans les règles du gabarit.
+    expect(CSS).toMatch(/\.upsell-card\s*\{[^}]*min-block-size:\s*56px/u);
+    expect(CSS).toMatch(/\.upsell-card--photo \.upsell-thumb\s*\{[^}]*inline-size:\s*56px;\s*block-size:\s*56px/u);
+    expect(rule).not.toMatch(/color|background|opacity/u);
+    // Même règle dans les deux sens d'écriture : pas de cas particulier pour l'arabe.
+    expect(CSS).not.toMatch(/\[dir=['"]?rtl['"]?\][^{]*\.upsell-card--photo\s*\{/u);
   });
 });
 

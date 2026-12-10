@@ -354,13 +354,19 @@
 }
 
 /* ───────── carte_photo ─────────
-   270 px : 6 + 56 (vignette) + 2 + 16 + 6 = 86 px, bordure comprise.
-   Mêmes écart de colonne et marges de côté que carte_case sous 640 px (CO-20). */
+   270 px : 4 + 56 (vignette) + 1 + 16 + 4 = 81 px, bordure comprise.
+   Mêmes écart de colonne et marges de côté que carte_case sous 640 px (CO-20).
+   81 et non 86 : mesurée dans un vrai navigateur à 360 × 640, l'étape 2 en
+   arabe est plus haute de 5 px que la française et dépassait de 3,2 px la
+   place disponible avec une carte de 86 px. Seules les marges du haut et du
+   bas (5 → 3 px) et l'écart entre les deux rangées (2 → 1 px) bougent : la
+   vignette (56 px), la zone tactile (toute la carte, 56 px au moins), les
+   corps de texte et les couleurs ne changent pas. */
 .upsell-card--photo {
   grid-template-columns: 24px minmax(0, 1fr) 56px;
   column-gap: 6px;
-  row-gap: 2px;
-  padding-block: 5px;
+  row-gap: 1px;
+  padding-block: 3px;
   padding-inline: 7px;
 }
 @media (min-width: 640px) {
