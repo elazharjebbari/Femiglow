@@ -48,6 +48,10 @@ import { LigneDiscrete } from './templates/LigneDiscrete';
 import type { ResolvedBlocks, UpsellTemplateProps } from './templates/types';
 import { useUpsell, type UpsellSlotPlacement } from './use-upsell';
 
+// Panneau de commande sur téléphone : la carte ouverte tient au-dessus de la barre (A3).
+// Feuille chargée avec la carte seulement ; chaque règle exige la carte ouverte dans le panneau.
+import './upsell-panel.css';
+
 export interface UpsellSlotProps {
   /** Seul emplacement de la version 1. */
   placement: UpsellSlotPlacement;

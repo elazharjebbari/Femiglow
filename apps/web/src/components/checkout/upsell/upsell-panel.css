@@ -1,0 +1,71 @@
+/*
+ * Carte d'upsell « 2e kit » dans le panneau de commande (BottomSheet), sur
+ * téléphone : la carte tient au-dessus de la barre d'action, sans défilement
+ * (règle A3, UPS-054).
+ *
+ * Mesuré dans un vrai navigateur à 360 × 640 : dans le panneau, la carte
+ * s'ouvrait SOUS la barre d'action (93 px cachés en français avec carte_case,
+ * 106 px en arabe avec carte_photo). La place est reprise ici, par cette
+ * feuille seulement : aucun composant du formulaire ne change.
+ *
+ * Feuille à part de upsell.css, qui ne vise que la carte. Celle-ci vise le
+ * panneau et le formulaire, à UNE condition écrite dans chaque sélecteur : la
+ * carte est OUVERTE dans le panneau
+ * (`:has([data-testid='wizard-upsell']` en état `idle` ou `selected`). Donc :
+ *  - service coupé, témoin, tirage sans réponse, page qui ne sert rien : pas de
+ *    carte, aucune règle ne s'applique, le panneau est celui d'aujourd'hui ;
+ *  - carte repliée (ville pas encore choisie) ou refusée : idem. Tout change au
+ *    moment où la ville est choisie, quand le formulaire se déplie déjà ; rien
+ *    ne bouge avant, rien ne bouge tout seul ensuite, rien ne défile ;
+ *  - navigateur sans `:has()` : toutes les règles sont ignorées ensemble, le
+ *    panneau est celui d'aujourd'hui (la carte demande alors un défilement).
+ * Rien ne s'anime ici (AR14 : seule la carte s'anime).
+ *
+ * Les accroches sont des attributs que ces composants posent déjà :
+ * `data-bottom-sheet-body` (BottomSheet), `wizard-cart-recap`,
+ * `wizard-step-announcer` (WizardShell), `wizard-step-address` (AddressStepV2),
+ * `wizard-address-submit` (ConfirmOrderButton), `wizard-action-bar`
+ * (StepActionBar). `upsell-panel.test.ts` relit ces fichiers : un attribut
+ * renommé le fait échouer.
+ *
+ * 1. Toute hauteur — deux vides, rien de visible n'est retiré :
+ *    · 40 px sous la barre : le corps du panneau a 40 px de marge basse, et la
+ *      barre collante s'arrête au-dessus d'elle. Marge basse du corps et marge
+ *      négative de la barre remises à zéro ensemble : la barre touche le bas.
+ *    · 24 px au-dessus de la ligne d'avancement : la marge haute du corps
+ *      s'ajoutait à l'écart de la coquille, qui suit un récapitulatif masqué
+ *      sur téléphone. Il reste 24 px.
+ * 2. Écran court (moins de 690 px de haut) — il manque encore de 3 à 16 px
+ *    selon le gabarit et la langue :
+ *    · l'écart au-dessus de la ligne d'avancement passe de 24 à 8 px, le haut
+ *      de la barre de 12 à 8 px ;
+ *    · la ligne de réassurance de la barre est masquée : c'est le premier
+ *      renoncement prévu par integration-etape2.md §4. Clavier ouvert, le
+ *      formulaire la retire déjà.
+ */
+@media (max-width: 639px) {
+  [data-bottom-sheet-body]:has([data-testid='wizard-upsell']:is([data-upsell-state='idle'], [data-upsell-state='selected'])) {
+    padding-block: 0;
+  }
+  [data-bottom-sheet-body]:has([data-testid='wizard-upsell']:is([data-upsell-state='idle'], [data-upsell-state='selected'])) [data-testid='wizard-action-bar'] {
+    margin-block-end: 0;
+  }
+}
+@media (max-width: 639px) and (max-height: 689px) {
+  [data-bottom-sheet-body]:has([data-testid='wizard-upsell']:is([data-upsell-state='idle'], [data-upsell-state='selected']))
+    [data-testid='wizard-cart-recap']
+    + [data-testid='wizard-step-announcer']
+    + section[data-testid='wizard-step-address'] {
+    margin-block-start: 8px;
+  }
+  [data-bottom-sheet-body]:has([data-testid='wizard-upsell']:is([data-upsell-state='idle'], [data-upsell-state='selected'])) [data-testid='wizard-action-bar'] {
+    padding-block-start: 8px;
+  }
+  [data-bottom-sheet-body]:has([data-testid='wizard-upsell']:is([data-upsell-state='idle'], [data-upsell-state='selected']))
+    [data-testid='wizard-action-bar']
+    > div
+    > [data-testid='wizard-address-submit']
+    ~ p {
+    display: none;
+  }
+}

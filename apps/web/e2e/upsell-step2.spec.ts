@@ -231,7 +231,8 @@ async function amountBoxes(amountEl: Locator): Promise<{ sign: { left: number; r
 
 async function toggle(page: Page, on: boolean): Promise<void> {
   await cardSettled(page);
-  // Dans le panneau à 360 × 640, la carte s'ouvre sous la barre d'action : on l'amène à l'écran, comme le ferait la cliente.
+  // La carte est à l'écran dès la ville choisie, en page comme dans le panneau (A3) ; on la centre quand même
+  // avant d'agir : la note ou le code promo, ouverts par un parcours, peuvent l'avoir déplacée.
   await slot(page)
     .locator('[data-fond]')
     .evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -795,6 +796,8 @@ test.describe('service en marche, expérience de test', () => {
     const idle = await measureStep2(page, 'carte_case · fr · sans code · panneau · décochée');
     expect(idle.mode).toBe('panneau');
     expect(idle.horizontalOverflowPx as number).toBeLessThanOrEqual(0);
+    // Ville choisie : la carte entière est au-dessus de la barre, sans défilement (A3, panneau).
+    expect(idle.cardFullyVisibleNow, JSON.stringify(idle)).toBe(true);
     await capture(page, 'panneau-fr-carte');
 
     await toggle(page, true);
@@ -817,5 +820,106 @@ test.describe('service en marche, expérience de test', () => {
     const orders = await ordersOf(phone);
     expect(orders).toHaveLength(1);
     expect(orders[0]!.upsell_cents).toBe(DUO * 100);
+  });
+
+  test('A3 — panneau à 360 × 640 : les quatre gabarits, français et arabe, carte entière au-dessus de la barre dès la ville choisie, sans défilement ; témoin : panneau d’aujourd’hui', async ({ page }) => {
+    // Neuf fiches neuves dans le panneau : en développement, chaque ouverture peut attendre une compilation.
+    test.setTimeout(900_000);
+    const dialog = page.getByRole('dialog');
+    /** Ouvre le panneau sur une fiche neuve et va à l'étape 2. Aucune commande n'est passée dans ce test. */
+    const openPanel = async (arm: E2eArmKey, prefix: string, firstName: string, expectCard: boolean): Promise<void> => {
+      for (let attempt = 1; ; attempt += 1) {
+        await page.goto('/robots.txt');
+        await page.evaluate(() => {
+          localStorage.clear();
+          sessionStorage.clear();
+        });
+        await page.request.post('/api/checkout/lead', { data: {}, failOnStatusCode: false });
+        await page.request.patch('/api/checkout/lead/cl_reveil000000000000/upsell', { data: {}, failOnStatusCode: false });
+        await page.goto(`${prefix}/kit?cta=sheet&upsell=${arm}`);
+        await page
+          .getByRole('button', { name: /tout refuser|رفض/i })
+          .first()
+          .click({ timeout: 3_000 })
+          .catch(() => undefined);
+        await expect(page.getByTestId('kit-commander-section')).toHaveAttribute('data-commander-mode', 'sheet');
+        await page
+          .locator('[data-testid="kit-commander-anchor-button"]:not([data-cta-source])')
+          .first()
+          .evaluate((el) => (el as HTMLElement).click());
+        await expect(dialog).toBeVisible();
+        const assigned = page
+          .waitForResponse((response) => response.request().method() === 'PATCH' && /\/api\/checkout\/lead\/[^/]+\/upsell$/.test(new URL(response.url()).pathname), { timeout: 15_000 })
+          .then(async (response) => ((await response.json()) as { applied?: boolean }).applied === true)
+          .catch(() => false);
+        await fillLead(page, firstName, newPhone());
+        const applied = await assigned;
+        const attached = !expectCard
+          ? true
+          : await slot(page)
+              .waitFor({ state: 'attached', timeout: 5_000 })
+              .then(() => true)
+              .catch(() => false);
+        if (applied && attached) return;
+        if (attempt >= 3) throw new Error('Le tirage du bras n’a pas répondu après trois chargements (panneau)');
+      }
+    };
+    /** Géométrie du panneau : marges du corps, bas de la barre, défilement. */
+    const panelGeometry = () =>
+      page.evaluate(() => {
+        const body = document.querySelector<HTMLElement>('[data-bottom-sheet-body]')!;
+        const bar = document.querySelector<HTMLElement>('[data-testid="wizard-action-bar"]')!;
+        const progress = document.querySelector<HTMLElement>('[data-testid="wizard-progress-line"]')!;
+        const style = getComputedStyle(body);
+        const round = (value: number) => Math.round(value * 10) / 10;
+        return {
+          paddingTop: style.paddingTop,
+          paddingBottom: style.paddingBottom,
+          scrollTop: body.scrollTop,
+          belowBar: round(body.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom),
+          aboveProgress: round(progress.getBoundingClientRect().top - body.getBoundingClientRect().top),
+          reassuranceShown: [...bar.querySelectorAll('p')].some((p) => !p.classList.contains('sr-only') && getComputedStyle(p).display !== 'none'),
+        };
+      });
+
+    /** Le panneau d'aujourd'hui, relevé sur une fiche sans carte. */
+    const TODAY = { paddingTop: '24px', paddingBottom: '40px', scrollTop: 0, belowBar: 40, aboveProgress: 48, reassuranceShown: true };
+
+    // Témoin : pas de carte, et le panneau garde exactement ses marges d'aujourd'hui, avant et après la ville.
+    await openPanel('temoin', '', 'Salma', false);
+    expect(await panelGeometry()).toEqual(TODAY);
+    await chooseCity(page);
+    await page.waitForTimeout(1_000);
+    await expect(slot(page)).toHaveCount(0);
+    expect(await panelGeometry()).toEqual(TODAY);
+
+    for (const { prefix, language, firstName } of [
+      { prefix: '', language: 'fr', firstName: 'Salma' },
+      { prefix: '/ar', language: 'ar', firstName: 'سلمى' },
+    ]) {
+      for (const arm of CARD_ARMS) {
+        const template = E2E_UPSELL.arms[arm].template;
+        const label = `${template} · ${language} · sans code · panneau · décochée`;
+        await openPanel(arm, prefix, firstName, true);
+        // Avant la ville, carte repliée : rien n'a bougé, le panneau est celui d'aujourd'hui.
+        await expect(dialog.getByTestId('wizard-upsell')).toHaveAttribute('data-upsell-state', 'hidden');
+        expect(await panelGeometry(), `${label} : avant la ville`).toEqual(TODAY);
+        await chooseCity(page);
+        await expect(dialog.getByTestId('wizard-upsell')).toHaveAttribute('data-upsell-state', 'idle');
+        const row = await measureStep2(page, label);
+        expect(row.mode).toBe('panneau');
+        expect(row.cardFullyVisibleNow, JSON.stringify(row)).toBe(true);
+        expect(row.horizontalOverflowPx as number).toBeLessThanOrEqual(0);
+        const geometry = await panelGeometry();
+        // Personne n'a été déplacé : le panneau n'a pas défilé, la barre touche le bas.
+        expect(geometry.scrollTop, label).toBe(0);
+        expect(geometry.belowBar, label).toBe(0);
+        // Le formulaire est entier : ville, livraison, adresse, et le bouton de la barre.
+        for (const id of ['wizard-address-city', 'wizard-shipping-notice', 'wizard-address-line1', 'wizard-address-submit', 'wizard-action-total-amount']) {
+          await expect(dialog.getByTestId(id), `${label} : ${id}`).toBeInViewport({ ratio: 1 });
+        }
+        if (arm === 'b') await capture(page, `panneau-${language}-carte-photo`);
+      }
+    }
   });
 });
