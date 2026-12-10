@@ -23,7 +23,7 @@
  */
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 
 import {
   ApiError,
@@ -43,7 +43,8 @@ import {
 } from '@/lib/checkout/client/idempotency-key';
 import { isOptimisticWizardClientEnabled } from '@/lib/checkout/flags';
 import { getLeadSyncQueue } from '@/lib/checkout/state/lead-sync-singleton';
-import { useWizardStore } from '@/lib/checkout/state/wizard-store';
+import { selectAppliedCoupon } from '@/lib/checkout/state/use-applied-coupon';
+import { selectLanguage, useWizardStore } from '@/lib/checkout/state/wizard-store';
 import { useTracking } from '@/lib/tracking/use-tracking';
 import {
   buildAddPaymentInfoEvent,
@@ -60,9 +61,17 @@ import {
   getJourneyPurchaseId,
   readJourneyPurchaseId,
 } from '@/lib/tracking/lead-purchase-cookie';
-import type { CartItemSnapshot } from '@/lib/checkout/schemas/common';
+import type { CartItemSnapshot, CartSnapshot } from '@/lib/checkout/schemas/common';
 import { normalizePhoneToE164Maroc } from '@/lib/checkout/schemas/common';
 import type { EmitOptions } from '@/lib/tracking/client';
+import {
+  composeLiveCart,
+  readUpsellOrderRef,
+  signalUpsellLineRefused,
+  UpsellServedContext,
+} from '@/lib/upsell/client';
+import { UPSELL_ERROR_CODES, type ComposedCart } from '@/lib/upsell/contracts';
+import { UPSELL_ID_PATTERNS } from '@/lib/upsell/tracking-events';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Status type
@@ -173,6 +182,36 @@ async function buildUserDataForEvent(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Upsell « 2e kit » (docs/upsell-duo, UPS-038)
+//
+// Sans 2e kit coché, rien de ce qui suit n'intervient : le panier, le corps de
+// la commande et les événements sont ceux d'avant l'upsell.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Un code PROMO valide est appliqué (un crédit de fidélité ne compte pas : AR28, AR31). */
+function isPromoCodeApplied(): boolean {
+  const coupon = selectAppliedCoupon(useWizardStore.getState());
+  return coupon.hasDiscount && coupon.isPromo;
+}
+
+/**
+ * La commande a refusé la ligne d'upsell : 409 `upsell_unavailable`, ou 422
+ * `price_mismatch` alors que la demande portait un 2e kit (erreurs.csv).
+ */
+function isUpsellLineRefusal(err: unknown): err is ApiError {
+  if (!(err instanceof ApiError)) return false;
+  const code: string = err.code;
+  return code === UPSELL_ERROR_CODES.unavailable || code === 'price_mismatch';
+}
+
+/** `details.reason` du refus (`stock`, `offer_inactive`…), s'il est lisible. */
+function refusalReason(details: unknown): string | null {
+  if (details === null || typeof details !== 'object') return null;
+  const reason = (details as { reason?: unknown }).reason;
+  return typeof reason === 'string' ? reason : null;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Hook : lead capture (Step 1)
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -199,6 +238,8 @@ export function useLeadCaptureMutation(): {
   // panier persisté pour que le webhook `cart.abandoned` annonce le net.
   const couponCode = useWizardStore((s) => s.couponCode);
   const creditCents = useWizardStore((s) => s.creditCents);
+  // Upsell : ce que la page a servi. `null` (service coupé) = rien ne change.
+  const upsellServed = useContext(UpsellServedContext);
 
   const execute = useCallback(
     async (input: LeadCaptureMutationInput): Promise<{ leadId: string }> => {
@@ -212,6 +253,21 @@ export function useLeadCaptureMutation(): {
       setLoading();
       const visitorId = ensureVisitorId() ?? 'v_unknown_visitor';
       const sessionId = ensureSessionId() ?? 's_unknown_session';
+      // Upsell — retour à l'étape 1 avec le 2e kit coché : le panier renvoyé
+      // avec la fiche est le panier composé, sinon il écraserait sur la fiche
+      // le panier à deux lignes (compose-cart.md §3, AR09). La remise reste
+      // plafonnée aux lignes principales (AR06). Sans 2e kit coché : `null`.
+      const leadComposed = cartSnapshot
+        ? composeLiveCart({
+            base: cartSnapshot,
+            served: upsellServed,
+            selection: useWizardStore.getState().upsell,
+            leadId: useWizardStore.getState().leadId,
+            language: selectLanguage(useWizardStore.getState()),
+            promoCodeApplied: isPromoCodeApplied(),
+          })
+        : null;
+      const leadCart = leadComposed ? leadComposed.cart : cartSnapshot;
       try {
         const leadBody = {
           formContext: {
@@ -229,12 +285,15 @@ export function useLeadCaptureMutation(): {
           language: 'fr' as const,
           // Le panier persisté sur le lead porte la remise en cours : c'est
           // lui qui alimente le webhook `cart.abandoned` → CRM → Trello.
-          cartSnapshot: cartSnapshot
+          cartSnapshot: leadCart
             ? {
-                ...cartSnapshot,
+                ...leadCart,
                 ...(creditCents > 0
                   ? {
-                      discountCents: Math.min(creditCents, cartSnapshot.totalCents),
+                      discountCents: Math.min(
+                        creditCents,
+                        leadComposed ? leadComposed.mainSubtotalCents : leadCart.totalCents,
+                      ),
                       ...(couponCode ? { couponCode } : {}),
                     }
                   : {}),
@@ -353,6 +412,7 @@ export function useLeadCaptureMutation(): {
       cartSnapshot,
       couponCode,
       creditCents,
+      upsellServed,
       setLeadId,
       goToStep,
       setLoading,
@@ -420,6 +480,8 @@ export function useAddressMutation(): {
   // Phase 3 — crédit de fidélité (code + montant validé).
   const couponCode = useWizardStore((s) => s.couponCode);
   const creditCents = useWizardStore((s) => s.creditCents);
+  // Upsell : ce que la page a servi. `null` (service coupé) = rien ne change.
+  const upsellServed = useContext(UpsellServedContext);
 
   const execute = useCallback(
     async (input: AddressMutationInput): Promise<void> => {
@@ -430,6 +492,27 @@ export function useAddressMutation(): {
         throw new ApiError('invalid_state', 'Panier manquant.', 0);
       }
       setLoading();
+      // Upsell — même règle que les totaux affichés (`useComposedCart`) :
+      //  - `composed`  : panier avec la ligne du 2e kit, ou `null` si la case
+      //    n'est pas cochée ou si la carte n'est pas affichée. `null` = tout ce
+      //    qui suit est strictement le chemin d'avant l'upsell ;
+      //  - `upsellRef` : bras de la fiche reçu du serveur (témoin compris), ou
+      //    `null` si la fiche n'est dans aucune expérience.
+      const upsellSelection = useWizardStore.getState().upsell;
+      const upsellInput = {
+        served: upsellServed,
+        selection: upsellSelection,
+        leadId,
+        language: selectLanguage(useWizardStore.getState()),
+      };
+      const composed = composeLiveCart({
+        ...upsellInput,
+        base: cartSnapshot,
+        promoCodeApplied: isPromoCodeApplied(),
+      });
+      const upsellRef = readUpsellOrderRef(upsellInput);
+      // Panier de la mesure et de la commande : composé, sinon celui du store.
+      const orderCart: CartSnapshot = composed ? composed.cart : cartSnapshot;
       const ctx = buildWizardCtx({
         formId: formContext.formId,
         formMode: formContext.formMode,
@@ -474,7 +557,7 @@ export function useAddressMutation(): {
             shipping_tier: input.shippingMode,
             city_code: input.city.toLowerCase().trim().replace(/\s+/g, '-'),
             currency: cartSnapshot.currency,
-            value: cartSnapshot.totalCents / 100,
+            value: orderCart.totalCents / 100,
             step2_variant: formContext.step2Variant,
           }),
           { userData: userDataAddress },
@@ -520,7 +603,7 @@ export function useAddressMutation(): {
             ctx: { ...ctx, step_name: 'payment' },
             payment_type: DEFAULT_PAYMENT_METHOD,
             currency: cartSnapshot.currency,
-            value: cartSnapshot.totalCents / 100,
+            value: orderCart.totalCents / 100,
             step2_variant: formContext.step2Variant,
           }),
           { userData: userDataPayment },
@@ -542,7 +625,10 @@ export function useAddressMutation(): {
 
       // ── 3) POST order ────────────────────────────────────────────────────
       try {
-        const res = await wizardClient.createOrder({
+        // `withUpsell` nul : corps d'avant l'upsell, clé pour clé. Le champ
+        // `upsell` (bras de la fiche) vient en dernier et seulement si la
+        // fiche est dans une expérience : les autres clés ne bougent pas.
+        const buildOrderInput = (withUpsell: ComposedCart | null) => ({
           leadId,
           formContext: {
             formId: formContext.formId,
@@ -553,12 +639,17 @@ export function useAddressMutation(): {
             // `en` n'est qu'une langue d'affichage → ramenée à `fr` ici.
             language: formContext.language === 'en' ? 'fr' : formContext.language,
           },
-          items: cartSnapshot.items,
+          items: withUpsell ? withUpsell.cart.items : cartSnapshot.items,
           // Phase 3 — INVARIANT anti-422 : le total attendu inclut le crédit
           // (plafonné au total). Le serveur reprice et soustrait le MÊME
           // crédit (via le grant du code) → les totaux coïncident.
-          expectedTotalCents:
-            cartSnapshot.totalCents - Math.min(creditCents, cartSnapshot.totalCents),
+          // Upsell (AR06) : le crédit est plafonné aux lignes PRINCIPALES,
+          // puis la ligne du 2e kit s'ajoute, hors remise.
+          expectedTotalCents: withUpsell
+            ? withUpsell.mainSubtotalCents -
+              Math.min(creditCents, withUpsell.mainSubtotalCents) +
+              withUpsell.upsellCents
+            : cartSnapshot.totalCents - Math.min(creditCents, cartSnapshot.totalCents),
           currency: cartSnapshot.currency,
           paymentMethod: DEFAULT_PAYMENT_METHOD,
           shippingMode: input.shippingMode,
@@ -569,7 +660,32 @@ export function useAddressMutation(): {
           // échec) partait quand même : le serveur déduisait la remise, les
           // totaux divergeaient et la commande échouait en 422 price_mismatch.
           couponCode: creditCents > 0 ? couponCode ?? undefined : undefined,
+          ...(upsellRef ? { upsell: upsellRef } : {}),
         });
+
+        // Panier réellement commandé : composé, sauf si la ligne est refusée.
+        let ordered: ComposedCart | null = composed;
+        let res: Awaited<ReturnType<typeof wizardClient.createOrder>>;
+        try {
+          res = await wizardClient.createOrder(buildOrderInput(composed));
+        } catch (refusal) {
+          if (!composed || !isUpsellLineRefusal(refusal)) throw refusal;
+          // AR10 — le 2e kit ne peut pas être vendu : la ligne est retirée et
+          // la commande d'UN kit repart UNE fois, clé d'idempotence neuve, sans
+          // rien demander. Le remerciement le dira. Un second échec suit le
+          // traitement d'erreur habituel, plus bas.
+          signalUpsellLineRefused({
+            leadId,
+            code: refusal.code,
+            reason: refusalReason(refusal.details),
+            offerId: upsellSelection?.offerId ?? null,
+            armId: upsellSelection?.armId ?? null,
+          });
+          useWizardStore.getState().setUpsellSelected(false);
+          consumeIdempotencyKey('order_create', leadId);
+          ordered = null;
+          res = await wizardClient.createOrder(buildOrderInput(null));
+        }
         setOrderId(res.orderId);
         // Phase 3 — mémorise le code de fidélité émis (affiché au ThankYouStep).
         if (res.loyalty) setLoyalty(res.loyalty);
@@ -591,6 +707,13 @@ export function useAddressMutation(): {
         // perdu (restart). Achat direct → null → event_id client standard.
         // Parité avec le `CheckoutFlow` legacy.
         const purchaseJpid = readJourneyPurchaseId();
+        // Upsell — les lignes de l'achat sont celles de la commande renvoyée :
+        // le panier composé, sauf si le serveur dit que la commande ne porte
+        // pas de 2e kit (`upsellCents` à 0 : doublon d'une commande à un kit).
+        const purchasedItems =
+          ordered && res.upsellCents !== 0 ? ordered.cart.items : cartSnapshot.items;
+        const serverUpsellCents =
+          typeof res.upsellCents === 'number' ? res.upsellCents : null;
         emitEvent(
           emit,
           CHECKOUT_EVENT_NAMES.purchase,
@@ -599,9 +722,10 @@ export function useAddressMutation(): {
             transaction_id: res.orderId,
             currency: res.currency,
             value: res.totalCents / 100,
-            items: cartSnapshot.items.map((it) => ({
+            items: purchasedItems.map((it) => ({
               item_id: it.sku,
               item_name: it.name,
+              ...(it.kind === 'upsell' ? { item_variant: 'upsell' } : {}),
               price: it.unitPriceCents / 100,
               quantity: it.quantity,
               currency: res.currency,
@@ -609,6 +733,18 @@ export function useAddressMutation(): {
             payment_type: DEFAULT_PAYMENT_METHOD,
             meta_purchase_eid: purchaseJpid ?? undefined,
             step2_variant: formContext.step2Variant,
+            // Upsell — présents seulement si la fiche est dans une expérience
+            // (témoin compris). La valeur vient de la réponse du serveur.
+            ...(upsellRef
+              ? {
+                  upsell_selected:
+                    serverUpsellCents !== null ? serverUpsellCents > 0 : ordered !== null,
+                  ...(serverUpsellCents !== null ? { upsell_value: serverUpsellCents / 100 } : {}),
+                  ...(UPSELL_ID_PATTERNS.arm.test(upsellRef.armId)
+                    ? { upsell_arm: upsellRef.armId }
+                    : {}),
+                }
+              : {}),
           }),
           { userData: userDataPurchase },
         );
@@ -641,6 +777,7 @@ export function useAddressMutation(): {
       cartSnapshot,
       couponCode,
       creditCents,
+      upsellServed,
       goToStep,
       setOrderId,
       setLoyalty,
