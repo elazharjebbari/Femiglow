@@ -202,7 +202,7 @@ taches:
   - '`pnpm typecheck` et `pnpm lint` verts sur b51660cb, résultat collé dans le compte rendu'
   - La suite complète n'a PAS été lancée ; le test témoin ci-dessous passe
   test_cible: pnpm exec vitest run src/lib/checkout/shipping-fee.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-003
   titre: 'Contrats : types, schémas Zod, codes d''erreur, noms de journaux'
   lot: 0
@@ -231,7 +231,7 @@ taches:
   - Les codes d'erreur et les noms de journaux upsell.* et checkout.order.upsell_* sont des constantes exportées ; aucun autre fichier ne les écrit en chaîne libre
   - Le fichier n'importe rien hors de zod et des types de src/lib/checkout/schemas/common.ts
   test_cible: pnpm exec vitest run src/lib/upsell/contracts.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-004
   titre: Migration 0089_upsell_init, schéma Drizzle et banc PGlite
   lot: 0
@@ -263,7 +263,7 @@ taches:
   - '`node scripts/_validate-migrations.mjs` vert (ne touche aucune base)'
   - Aucune commande pnpm db:migrate* lancée ; aucune migration 0000–0088 modifiée
   test_cible: pnpm exec vitest run src/lib/upsell/db/migration.pglite.integration.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-005
   titre: Coupe-circuit serveur CHECKOUT_UPSELL et configuration
   lot: 0
@@ -286,7 +286,7 @@ taches:
   - La variable est déclarée dans le schéma ET dans l'objet lu de process.env
   - 'Aucune variable NEXT_PUBLIC_ ajoutée : le navigateur apprend l''état par ce que la page lui passe'
   test_cible: pnpm exec vitest run src/lib/upsell/config.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-006
   titre: Données d'exemple et fabriques de test
   lot: 0
@@ -311,7 +311,7 @@ taches:
   - Chaque objet de exemples.json passe le schéma Zod correspondant
   - Les deux copies sont identiques aux fichiers du dossier (test par empreinte)
   test_cible: pnpm exec vitest run src/lib/upsell/__fixtures__/fixtures.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-007
   titre: 'Schémas partagés du tunnel : ligne kind et champ upsell de la commande'
   lot: 0
@@ -334,7 +334,7 @@ taches:
   - 'kind: ''upsell'' survit à l''analyse ; une valeur inconnue est refusée'
   - formContextSchema n'est pas modifié
   test_cible: pnpm exec vitest run src/lib/checkout/schemas/order.upsell.test.ts src/lib/checkout/schemas/lead.draft.test.ts src/lib/checkout/schemas/lead.owbs.test.ts src/lib/checkout/repos/__tests__/pure.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-008
   titre: Événements upsell_* et paramètres ajoutés à purchase
   lot: 0
@@ -362,7 +362,7 @@ taches:
   - address_completed, address_step_view et address_step_abandon gardent leur schéma strict à l'identique
   - upsell_price est en MAD, pas en centimes
   test_cible: pnpm exec vitest run src/lib/upsell/tracking-events.test.ts src/lib/tracking/schemas.test.ts src/lib/tracking/first-party-events.test.ts src/lib/tracking/event-catalog.google-ads.test.ts src/app/api/track/route.analytics-taxonomy.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-009
   titre: 'Store du formulaire en version 4 : sélection d''upsell rangée à part'
   lot: 0
@@ -384,7 +384,7 @@ taches:
   - restartAfterPurchase et reset remettent upsell à null ; aucune action d'upsell n'écrit cartSnapshot
   - La clé de stockage femiglow.wizard.v1 ne change pas
   test_cible: pnpm exec vitest run src/lib/checkout/state/wizard-store.upsell.test.ts src/lib/checkout/state/wizard-store.test.ts src/lib/checkout/state/wizard-store.coupon.test.ts src/lib/checkout/state/wizard-store.loyalty.test.ts src/lib/checkout/state/wizard-store.purge.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-010
   titre: 'Textes fixes de la cliente : section upsell du dictionnaire'
   lot: 0
@@ -410,7 +410,7 @@ taches:
   - 'Aucun texte n''écrit MAD ni درهم : la devise vient du formateur (AR12, AR29)'
   - Vouvoiement, ni point d'exclamation, ni emoji (C1–C9)
   test_cible: pnpm exec vitest run src/lib/checkout/i18n/dictionary.upsell.test.ts src/lib/checkout/i18n/dictionary.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-011
   titre: 'Droits : ressource upsell et garde des routes d''administration'
   lot: 0
@@ -436,7 +436,7 @@ taches:
   - 'Une matrice enregistrée sans la clé upsell : superadmin passe, les autres reçoivent 403'
   - 'L''entrée de menu n''est PAS ajoutée ici (lot 3) : rien de visible dans l''admin'
   test_cible: pnpm exec vitest run src/lib/upsell/admin/guard.test.ts src/lib/admin-config/defaults-legal.test.ts src/lib/admin-config/nav-config.test.ts src/lib/admin-config/resolve.nav.test.ts
-  etat: a_faire
+  etat: fait
 - id: UPS-012
   titre: composeCart et resolveUpsellReference
   lot: 1
