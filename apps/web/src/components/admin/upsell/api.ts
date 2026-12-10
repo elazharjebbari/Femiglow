@@ -157,6 +157,12 @@ export interface OfferInput {
   crmLabel: string;
   maxPerOrder?: number;
 }
+/** « Dupliquer » une offre : brouillon neuf aux mêmes lignes, sous une autre clé. */
+export interface OfferDuplicateInput {
+  duplicateFrom: string;
+  key: string;
+  name?: string;
+}
 export type OfferPatch = Partial<OfferInput> & Versioned & { status?: UpsellOfferStatus };
 
 /** Expérience qui sert un objet (pour « utilisée par »). */
@@ -309,7 +315,7 @@ export const upsellApi = {
   offers: {
     list: (query: { status?: UpsellOfferStatus } = {}) => upsellApiCall<{ items: OfferWire[]; total: number }>('GET', '/offers', { query }),
     get: (offerId: string) => upsellApiCall<OfferDetail>('GET', `/offers/${id(offerId)}`),
-    create: (body: OfferInput) => upsellApiCall<{ offer: OfferWire }>('POST', '/offers', { body }),
+    create: (body: OfferInput | OfferDuplicateInput) => upsellApiCall<{ offer: OfferWire }>('POST', '/offers', { body }),
     update: (offerId: string, body: OfferPatch) => upsellApiCall<{ offer: OfferWire }>('PATCH', `/offers/${id(offerId)}`, { body }),
     remove: (offerId: string) => upsellApiCall<{ deleted: { id: string } }>('DELETE', `/offers/${id(offerId)}`),
   },

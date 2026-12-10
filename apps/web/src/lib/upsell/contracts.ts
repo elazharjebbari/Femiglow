@@ -854,3 +854,24 @@ export const UPSELL_SERVE_LOG = {
   presentationSkipped: 'upsell.serve.presentation_skipped',
 } as const;
 export type UpsellServeLogName = (typeof UPSELL_SERVE_LOG)[keyof typeof UPSELL_SERVE_LOG];
+
+/**
+ * Ajout du lot 2, voie D (décision CO-16) : codes d'erreur des routes d'admin
+ * qui ne sont pas rendus par un dépôt. Clé d'offre ou d'expérience déjà prise :
+ * 409 `upsell_key_taken`. Rendus par `admin/respond.ts`.
+ */
+export const UPSELL_ADMIN_ERROR_CODES = {
+  /** 409 — la clé demandée est déjà celle d'un autre objet. */
+  keyTaken: 'upsell_key_taken',
+} as const;
+export type UpsellAdminErrorCode = (typeof UPSELL_ADMIN_ERROR_CODES)[keyof typeof UPSELL_ADMIN_ERROR_CODES];
+
+export const UPSELL_ADMIN_ERROR_HTTP_STATUS: Readonly<Record<UpsellAdminErrorCode, number>> = {
+  upsell_key_taken: 409,
+};
+
+/** Ajout du lot 2, voie D : journal d'une erreur inattendue dans une route `/api/admin/upsell/*`. */
+export const UPSELL_ADMIN_ROUTE_LOG = {
+  failed: 'upsell.admin.route_failed',
+} as const;
+export type UpsellAdminRouteLogName = (typeof UPSELL_ADMIN_ROUTE_LOG)[keyof typeof UPSELL_ADMIN_ROUTE_LOG];
