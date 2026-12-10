@@ -224,3 +224,45 @@ describe('creditBaseCents — plafond de la remise aux lignes principales', () =
     ).toBe(19900 + 3500);
   });
 });
+
+describe('withoutCodeTotalCents — prix barré avec le 2e kit et un code promo', () => {
+  // GLOW99 : kit 199 − 100, 2e kit à 59 (99 sans code), 20 MAD de frais.
+  const withCode = { cartTotalCents: 25800, creditCents: 10000, shippingCents: 2000, creditBaseCents: 19900 };
+
+  it('barré = ce qu’elle paierait sans code : 199 + 99 + 20 = 318 MAD, pour 178 MAD à payer', () => {
+    expect(checkoutTotalCents(withCode)).toBe(17800);
+    expect(checkoutReferenceCents({ ...withCode, withoutCodeTotalCents: 29800 })).toBe(31800);
+  });
+
+  it('sans ce total : comme avant, le total sans la remise', () => {
+    expect(checkoutReferenceCents(withCode)).toBe(27800);
+  });
+
+  it('sans 2e kit : rien ne change, avec ou sans le paramètre', () => {
+    const oneKit = { cartTotalCents: 19900, creditCents: 10000, shippingCents: 2000 };
+    expect(checkoutReferenceCents(oneKit)).toBe(21900);
+    expect(checkoutReferenceCents({ ...oneKit, withoutCodeTotalCents: 19900 })).toBe(21900);
+  });
+
+  it('un total « sans code » plus petit que le panier est ignoré', () => {
+    expect(checkoutReferenceCents({ ...withCode, withoutCodeTotalCents: 100 })).toBe(27800);
+  });
+
+  it('sans remise appliquée : le paramètre ne barre rien à lui seul', () => {
+    expect(
+      checkoutReferenceCents({ cartTotalCents: 29800, creditCents: 0, shippingCents: 2000, withoutCodeTotalCents: 29800 }),
+    ).toBeNull();
+  });
+
+  it('crédit de fidélité et 2e kit à 99 : le total sans code est le panier, barré inchangé', () => {
+    expect(
+      checkoutReferenceCents({
+        cartTotalCents: 29800,
+        creditCents: 2000,
+        shippingCents: 2000,
+        creditBaseCents: 19900,
+        withoutCodeTotalCents: 29800,
+      }),
+    ).toBe(31800);
+  });
+});

@@ -623,12 +623,20 @@ describe('AddressStepV2 — coche : le total change partout où il est affiché 
     expect(total()).toHaveTextContent('119 MAD');
     expect(card()).toHaveTextContent('+59 MAD');
     fireEvent.click(checkbox());
-    // 199 − 100 + 59 + 20. Barré : le total sans le code, 199 + 59 + 20 — l'écart
-    // affiché est la remise du code, celle que la ligne « GLOW99 » annonce.
+    // 199 − 100 + 59 + 20. Barré : ce qu'elle paierait sans code, 199 + 99 + 20.
     expect(total()).toHaveTextContent('178 MAD');
     expect(inlineCta()).toHaveTextContent('178 MAD');
-    expect(screen.getByTestId('wizard-action-total-reference')).toHaveTextContent('278 MAD');
+    expect(screen.getByTestId('wizard-action-total-reference')).toHaveTextContent('318 MAD');
     expect(card()).toHaveTextContent('2 kits · 158 MAD + livraison');
+  });
+
+  it('avec un code promo, sans 2e kit : prix barré inchangé (total sans la remise)', async () => {
+    seed();
+    useWizardStore.setState({ couponCode: 'GLOW99', creditCents: 10000, couponKind: 'promo' });
+    await renderWithCard();
+    await fillReady();
+    expect(total()).toHaveTextContent('119 MAD');
+    expect(screen.getByTestId('wizard-action-total-reference')).toHaveTextContent('219 MAD');
   });
 
   it('un crédit plus grand que le kit ne paie jamais le 2e kit (AR06)', async () => {

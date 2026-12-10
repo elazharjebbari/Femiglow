@@ -143,6 +143,8 @@ export function AddressStepV2() {
   const upsellServed = useContext(UpsellServedContext);
   const serverCart = useWizardStore((s) => s.cartSnapshot);
   const cart = useComposedCart();
+  // Le même panier au prix « sans code promo » : sert au seul prix barré du total.
+  const cartWithoutCode = useComposedCart(undefined, { promoCodeApplied: false });
   const firstName = useWizardStore((s) => s.leadDraft.firstName).trim();
   const draft = useWizardStore((s) => s.addressDraft);
   const appliedCoupon = useAppliedCoupon({ hydrationSafe: false });
@@ -293,6 +295,9 @@ export function AddressStepV2() {
         creditCents: appliedCoupon.creditCents,
         shippingCents,
         creditBaseCents,
+        // 2e kit coché : le prix barré est ce qu'elle paierait sans code (199 + 99 + frais).
+        withoutCodeTotalCents:
+          creditBaseCents !== undefined && cartWithoutCode ? cartWithoutCode.totalCents : undefined,
       })
     : null;
 

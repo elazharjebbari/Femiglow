@@ -65,6 +65,12 @@ export function checkoutTotalCents({
  *
  * `creditBaseCents` (facultatif) : même plafond que `checkoutTotalCents`. Une
  * remise que le plafond ramène à zéro ne barre rien.
+ *
+ * `withoutCodeTotalCents` (facultatif, upsell « 2e kit ») : total du panier
+ * que la cliente paierait SANS son code promo, hors livraison. Avec un code,
+ * le 2e kit lui-même est moins cher (59 au lieu de 99, AR28) : le prix barré
+ * est alors ce total-là (199 + 99 + frais), pas seulement « le total sans la
+ * remise ». Absent, ou pas plus grand que le panier : comme avant.
  */
 export function checkoutReferenceCents({
   cartTotalCents,
@@ -72,19 +78,27 @@ export function checkoutReferenceCents({
   creditCents,
   shippingCents,
   creditBaseCents,
+  withoutCodeTotalCents,
 }: {
   cartTotalCents: number;
   compareAtTotalCents?: number;
   creditCents: number;
   shippingCents: number;
   creditBaseCents?: number;
+  withoutCodeTotalCents?: number;
 }): number | null {
   const shipping = Math.max(0, shippingCents);
   const appliedCredit =
     creditBaseCents === undefined
       ? creditCents
       : Math.min(creditCents, creditCapCents(cartTotalCents, creditBaseCents));
-  if (appliedCredit > 0) return cartTotalCents + shipping;
+  if (appliedCredit > 0) {
+    const withoutCode =
+      withoutCodeTotalCents !== undefined && withoutCodeTotalCents > cartTotalCents
+        ? withoutCodeTotalCents
+        : cartTotalCents;
+    return withoutCode + shipping;
+  }
   if (compareAtTotalCents !== undefined && compareAtTotalCents > cartTotalCents) {
     return compareAtTotalCents + shipping;
   }

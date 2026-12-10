@@ -372,6 +372,8 @@ describe('WizardShell — récapitulatif composé (AR15)', () => {
     await screen.findByTestId('wizard-step-address');
     // 199 − 100 + 59 + 20 de livraison.
     expect(recapTotal()).toHaveTextContent('178 MAD');
+    // Même prix barré que la barre de l'étape 2 : sans code, 199 + 99 + 20.
+    expect(recap()).toHaveTextContent('318 MAD');
   });
 
   it('case non cochée, ou bras témoin : récapitulatif d’un kit, arbre d’aujourd’hui', async () => {

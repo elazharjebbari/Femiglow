@@ -24,6 +24,12 @@ export interface WizardCartRecapProps {
   priceCompareAt?: string;
   /** Classes additionnelles sur le wrapper. */
   className?: string;
+  /**
+   * Upsell « 2e kit » — total du panier sans le code promo, hors livraison :
+   * même prix barré que la barre de l'étape 2 (`checkoutReferenceCents`).
+   * Absent : comme avant.
+   */
+  withoutCodeTotalCents?: number;
   /** Mobile : reste en haut du conteneur qui défile. */
   pinned?: boolean;
   /**
@@ -81,6 +87,7 @@ export function WizardCartRecap({
   thumbnailSrc = '/products/kit-principale.png',
   priceCompareAt,
   className,
+  withoutCodeTotalCents,
   pinned = false,
   ariaLabel = 'Récapitulatif de votre commande',
   packLabel = (quantity) => `${quantity} × Pack FemiGlow`,
@@ -143,6 +150,7 @@ export function WizardCartRecap({
           compareAtTotalCents: cart.compareAtTotalCents,
           creditCents: credit,
           shippingCents: shippingFee,
+          withoutCodeTotalCents,
         })
       : null;
   const compareAtLabel =

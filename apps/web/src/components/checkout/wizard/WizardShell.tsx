@@ -240,6 +240,12 @@ function WizardShellView({
   // l'hydratation), puis le 2e kit s'il est coché (AR15). Sans 2e kit, ou
   // sans upsell servi : le panier reçu, par identité.
   const cartForRecap = useComposedCart(initialCart ?? storedCart ?? null);
+  // Le même panier au prix « sans code promo » : sert au seul prix barré du
+  // récapitulatif, et seulement quand un 2e kit est compté.
+  const recapWithoutCode = useComposedCart(initialCart ?? storedCart ?? null, {
+    promoCodeApplied: false,
+  });
+  const recapHasUpsell = !!cartForRecap?.items.some((item) => item.kind === 'upsell');
 
   // Snycro formContext une fois hydraté. Si la persisted version diffère
   // (ex. user a changé d'A/B variant), on overrides — la source de vérité
@@ -425,6 +431,9 @@ function WizardShellView({
           cart={cartForRecap}
           pinned={inPanel}
           className={compactAddress ? 'max-sm:hidden' : undefined}
+          {...(recapHasUpsell && recapWithoutCode
+            ? { withoutCodeTotalCents: recapWithoutCode.totalCents }
+            : {})}
           thumbnailSrc={cartRecapThumbnailSrc}
           priceCompareAt={formatCartCompareAt(cartForRecap)}
           ariaLabel={t.cartRecap.ariaLabel}
