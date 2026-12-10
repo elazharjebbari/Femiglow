@@ -875,3 +875,13 @@ export const UPSELL_ADMIN_ROUTE_LOG = {
   failed: 'upsell.admin.route_failed',
 } as const;
 export type UpsellAdminRouteLogName = (typeof UPSELL_ADMIN_ROUTE_LOG)[keyof typeof UPSELL_ADMIN_ROUTE_LOG];
+
+/**
+ * Ajout du lot 3 (décision CO-32) : journal d'un total refusé par la route de
+ * commande (422 `price_mismatch`) quand la demande portait un 2e kit
+ * (07-prix-commande/erreurs.csv). Jusque-là constante locale de la route.
+ */
+export const CHECKOUT_ORDER_PRICE_LOG = {
+  mismatch: 'checkout.order.price_mismatch',
+} as const;
+export type CheckoutOrderPriceLogName = (typeof CHECKOUT_ORDER_PRICE_LOG)[keyof typeof CHECKOUT_ORDER_PRICE_LOG];

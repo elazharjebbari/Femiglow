@@ -35,7 +35,7 @@ import {
   UpsellUnavailableError,
   orderRepo,
 } from '@/lib/checkout/repos/order-repo';
-import { CHECKOUT_ORDER_UPSELL_LOG, UPSELL_ERROR_CODES } from '@/lib/upsell/contracts';
+import { CHECKOUT_ORDER_PRICE_LOG, CHECKOUT_ORDER_UPSELL_LOG, UPSELL_ERROR_CODES } from '@/lib/upsell/contracts';
 import { createOrderInputSchema } from '@/lib/checkout/schemas/order';
 import { dispatchOrderWebhook } from '@/lib/webhooks/outbound/sources/from-order';
 import { sendTransactional } from '@/lib/mail/send';
@@ -49,9 +49,6 @@ export const dynamic = 'force-dynamic';
 
 /** Délai pendant lequel le même panier du même numéro est un doublon. */
 const DUPLICATE_ORDER_WINDOW_MS = 30 * 60 * 1000;
-
-/** Journal d'un total refusé quand la demande portait un 2e kit (07-prix-commande/erreurs.csv). */
-const PRICE_MISMATCH_LOG = 'checkout.order.price_mismatch';
 
 /**
  * Lien de mesure de l'upsell (D06) : la commande est rattachée à l'affectation
@@ -334,7 +331,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           }
           if (e instanceof PriceMismatchError) {
             if (upsellRequested) {
-              logger.warn(PRICE_MISMATCH_LOG, {
+              logger.warn(CHECKOUT_ORDER_PRICE_LOG.mismatch, {
                 leadId: lead.id,
                 expected: e.details.expectedTotalCents,
                 computed: e.details.computedTotalCents,

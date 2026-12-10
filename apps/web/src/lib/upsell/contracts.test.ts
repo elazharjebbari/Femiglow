@@ -612,3 +612,14 @@ describe('contrats — dépendances du fichier', () => {
     }
   });
 });
+
+describe('contrats — journal du total refusé (CO-32)', () => {
+  it('checkout.order.price_mismatch est nommé ici, en fin de fichier, et la route de commande le lit ici', () => {
+    expect(contracts.CHECKOUT_ORDER_PRICE_LOG).toEqual({ mismatch: 'checkout.order.price_mismatch' });
+    // Ajouté sans toucher à l'existant : après le dernier bloc du lot 2.
+    expect(SOURCE.indexOf('CHECKOUT_ORDER_PRICE_LOG')).toBeGreaterThan(SOURCE.indexOf('UPSELL_ADMIN_ROUTE_LOG'));
+    const route = readFileSync(resolve(process.cwd(), 'src/app/api/checkout/order/route.ts'), 'utf8');
+    expect(route).toContain('CHECKOUT_ORDER_PRICE_LOG.mismatch');
+    expect(route).not.toContain("'checkout.order.price_mismatch'");
+  });
+});
