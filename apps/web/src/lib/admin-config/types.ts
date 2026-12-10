@@ -34,7 +34,8 @@ export type RbacResource =
   | 'app-config'
   | 'legal'
   | 'content-studio'
-  | 'coupons';
+  | 'coupons'
+  | 'upsell';
 
 export type RbacMatrix = Record<string, Record<RbacResource, RbacAction[]>>;
 

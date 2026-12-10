@@ -72,6 +72,7 @@ export const rbacDefault: RbacConfig = {
       legal: ['read', 'write', 'publish', 'delete'],
       'content-studio': ['read', 'write', 'publish', 'delete'],
       coupons: ['read', 'write', 'publish', 'delete'],
+      upsell: ['read', 'write', 'publish', 'delete'],
     },
     admin: {
       components: ['read', 'write', 'publish'],
@@ -83,6 +84,7 @@ export const rbacDefault: RbacConfig = {
       legal: ['read', 'write', 'publish'],
       'content-studio': ['read', 'write', 'publish'],
       coupons: ['read', 'write', 'publish'],
+      upsell: ['read', 'write', 'publish'],
     },
     editor: {
       components: ['read', 'write'],
@@ -94,6 +96,7 @@ export const rbacDefault: RbacConfig = {
       legal: ['read', 'write'],
       'content-studio': ['read', 'write'],
       coupons: ['read', 'write'],
+      upsell: ['read', 'write'],
     },
     viewer: {
       components: ['read'],
@@ -105,6 +108,7 @@ export const rbacDefault: RbacConfig = {
       legal: ['read'],
       'content-studio': ['read'],
       coupons: ['read'],
+      upsell: ['read'],
     },
   },
 };

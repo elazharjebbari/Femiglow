@@ -31,6 +31,11 @@ const ACTION_TITLE: Record<RbacAction, string> = {
   delete: 'Supprimer',
 };
 
+/** Libellé d'en-tête d'une ressource ; à défaut, sa clé. */
+const RESOURCE_LABEL: Partial<Record<RbacResource, string>> = {
+  upsell: 'Upsell',
+};
+
 function emptyResources(): Record<RbacResource, RbacAction[]> {
   return {
     components: [],
@@ -42,6 +47,7 @@ function emptyResources(): Record<RbacResource, RbacAction[]> {
     legal: [],
     'content-studio': [],
     coupons: [],
+    upsell: [],
   };
 }
 
@@ -181,7 +187,7 @@ export function RbacEditor({
               <th className="px-3 py-2">Rôle</th>
               {RBAC_RESOURCES.map((r) => (
                 <th key={r} role="columnheader" className="px-3 py-2">
-                  {r}
+                  {RESOURCE_LABEL[r] ?? r}
                 </th>
               ))}
               <th className="px-3 py-2 text-right">Actions</th>
