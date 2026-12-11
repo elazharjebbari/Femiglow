@@ -1618,7 +1618,7 @@ taches:
   - 'axe : aucune violation sérieuse ou critique sur l''étape 2 avec la carte'
   - Le serveur local est le sien (port 3220, NEXT_DIST_DIR=.next-upsell-e2e), arrêté à la fin
   test_cible: PLAYWRIGHT_BASE_URL=http://127.0.0.1:3220 E2E_DATABASE_URL=postgres://femiglow:test@127.0.0.1:55432/femiglow_test pnpm exec playwright test e2e/upsell-step2.spec.ts --project=chromium --no-deps
-  etat: a_faire
+  etat: fait
 - id: UPS-055
   titre: Parcours de bout en bout de l'atelier
   lot: 4
@@ -1646,7 +1646,7 @@ taches:
   - Une présentation avec un point d'exclamation ne se publie pas
   - 'Interrupteur général coupé depuis l''admin : /kit n''affiche plus la carte au rechargement'
   test_cible: PLAYWRIGHT_BASE_URL=http://127.0.0.1:3220 E2E_DATABASE_URL=postgres://femiglow:test@127.0.0.1:55432/femiglow_test pnpm exec playwright test e2e/upsell-admin.spec.ts --project=chromium
-  etat: a_faire
+  etat: fait
 - id: UPS-056
   titre: Script de déploiement bin/deployer-upsell.sh (écrit, jamais lancé)
   lot: 4
@@ -1669,7 +1669,7 @@ taches:
   - Essai sur le port 8019 avant toute bascule ; retour automatique à .next-prev si /kit ou /ar/kit ne répond pas 200
   - 'Le script n''est PAS exécuté par l''agent : seule sa syntaxe est contrôlée'
   test_cible: bash -n ../../bin/deployer-upsell.sh
-  etat: a_faire
+  etat: fait
 - id: UPS-057
   titre: Non-régression ciblée du tunnel existant
   lot: 4
@@ -1695,7 +1695,7 @@ taches:
   - Aucun test existant modifié hors de ceux que taches.yaml nomme ; aucun test supprimé ou affaibli
   - La suite complète n'est PAS lancée ici
   test_cible: pnpm exec vitest run src/components/checkout/wizard src/lib/checkout src/app/api/checkout src/lib/webhooks/outbound src/lib/tracking src/lib/admin-config src/lib/reset src/lib/db/queries src/lib/analytics/queries/checkout.test.ts src/components/admin/AdminShell.test.tsx src/components/admin/AdminShell.nav.test.tsx src/components/sections/KitCommanderSection.sheet.test.tsx
-  etat: a_faire
+  etat: fait
 - id: UPS-058
   titre: Revue indépendante avant la suite complète
   lot: 4
@@ -1722,7 +1722,7 @@ taches:
   - 'git diff --stat b51660cb..HEAD comparé à arborescence.txt : aucun fichier hors liste'
   - Chaque constat a une correction commitée ou une ligne « reste à faire » avec son propriétaire
   test_cible: pnpm exec vitest run src/lib/upsell src/components/checkout/upsell
-  etat: a_faire
+  etat: fait
 - id: UPS-059
   titre: 'Pré-fusion : suite complète, types, lint, Playwright — UNE seule fois'
   lot: 4
@@ -1744,7 +1744,7 @@ taches:
   - node scripts/_validate-migrations.mjs vert
   - 'Après une correction : seuls les fichiers en échec sont relancés, pas la suite'
   test_cible: pnpm typecheck && pnpm lint && pnpm exec vitest run && node scripts/_validate-migrations.mjs && PLAYWRIGHT_BASE_URL=http://127.0.0.1:3220 E2E_DATABASE_URL=postgres://femiglow:test@127.0.0.1:55432/femiglow_test pnpm exec playwright test e2e/upsell-step2.spec.ts e2e/upsell-admin.spec.ts e2e/checkout-step2-v2.spec.ts e2e/kit-etape2-accuse.spec.ts e2e/checkout-wizard-kit.spec.ts --project=chromium
-  etat: a_faire
+  etat: fait
 - id: UPS-060
   titre: Accord de fusion et fusion de la branche
   lot: 4
