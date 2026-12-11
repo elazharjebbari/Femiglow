@@ -39,6 +39,15 @@ La conséquence acceptée à l'origine (« quelqu'un qui devine `?upsell=a` voit
 
 Si cette règle est refusée : la recette interne se fait sur un serveur local seulement, et P2 commence sans essai en production. Non recommandé : l'essai Baiti et Trello (Q5) demande la production.
 
+### 1 ter. Avant d'ouvrir le service à un autre compte que le propriétaire
+
+Deux constats de la revue indépendante (`revue-independante.md`, I2 et I7) ne sont **pas** corrigés par cette branche. Ils ne gênent pas la recette du propriétaire seul ; ils doivent être levés, ou acceptés par écrit, avant qu'un autre compte d'admin travaille dans l'atelier.
+
+| Constat | Ce qui se passe aujourd'hui | Ce qu'il faut faire avant |
+|---|---|---|
+| **I2 — tout admin connecté est `superadmin`** (antérieur à l'upsell : coupons, pages légales) | `getAdminRole` (`src/lib/legal/permissions.ts`) rend `superadmin` quand `admin_users.role` est vide, quand la colonne n'existe pas (aucune migration du dépôt ne l'ajoute) et quand la lecture échoue (décision CO-09). Les droits `upsell` (`read`, `write`, `publish`, `delete`, D17) ne filtrent donc rien : n'importe quel compte d'admin peut ouvrir l'interrupteur, lancer ou arrêter une expérience, changer le prix d'une offre, supprimer. La variable `CHECKOUT_UPSELL` (§1 bis) reste la seule barrière qu'un compte d'admin ne lève pas. | Soit ajouter la colonne `role` et donner à chaque compte son rôle, et lire un rôle inconnu ou illisible comme `viewer` pour l'upsell ; soit acter par écrit que tous les comptes d'admin ont tous les droits sur l'upsell. Décision du propriétaire. |
+| **I7 — contrôle de même origine des routes d'admin** | `checkSameOrigin` (`src/lib/legal/csrf.ts`) refuse (403) toute écriture dont l'en-tête `Origin` n'est pas exactement `NEXT_PUBLIC_SITE_URL`. L'admin est servi sur `admin.femiglow-maroc.com` ; si `NEXT_PUBLIC_SITE_URL` désigne le site public, toutes les écritures de l'atelier (offre, présentation, expérience, réglages, interrupteur) répondraient 403. Sans effet sur les clientes. Non essayé : les parcours locaux tournent sans `NEXT_PUBLIC_SITE_URL`, où le contrôle laisse tout passer. | À essayer au palier P1, sur `admin.femiglow-maroc.com` : enregistrer un réglage sans effet (par exemple la part témoin par défaut, remise ensuite) et constater 200 et une ligne d'audit. En cas de 403 `origin_mismatch` : rien n'est cassé côté cliente ; corriger le contrôle (liste des origines admises) dans une tâche dédiée avant d'aller plus loin. |
+
 ## 2. Avant d'ouvrir chaque palier
 
 | Palier | À constater avant |

@@ -147,7 +147,7 @@ Limite : au-delà de 40 caractères rendus, le titre peut passer à 3 lignes à 
 └───────────────────────────────────────────────┘
 ```
 
-Grille : `24px 1fr 56px`, écart 10 px. Marge intérieure 6 px (haut, bas), 12 px (côtés), bordure de 1 px comprise.
+Grille : `24px 1fr 56px`, écart 10 px. Marge intérieure 6 px (haut, bas), 12 px (côtés), bordure de 1 px comprise. **Depuis la mesure du 10/12/2026 (`91b15de4`), à toutes les largeurs** : marges du haut et du bas de 3 px plus la bordure (4 px en tout au lieu de 6), écart entre les rangées de 1 px (au lieu de 2), soit une carte de **81 px** au lieu de 86. Raison : en arabe à 360 × 640, l'étape 2 dépassait de 3,2 px la place disponible avec 86 px (410,3 pour 407,1) ; avec 81 px, 405,3 pour 407,1 en arabe et 400,1 pour 409,7 en français. Vignette (56 px), zone tactile, corps de texte et couleurs inchangés.
 
 | Zone | Contenu |
 |---|---|
@@ -158,12 +158,12 @@ Grille : `24px 1fr 56px`, écart 10 px. Marge intérieure 6 px (haut, bas), 12 p
 
 | Largeur utile | Hauteur |
 |---|---|
-| 270 px | 6 + (38 + 18 = 56, hauteur de la vignette) + 2 + 16 + 6 = **86 px** (plafond 88) ; mesuré 86 à 87 |
-| ≥ 480 px | Titre sur 1 ligne : 6 + 56 (la vignette commande) + 2 + 16 + 6 = 86 px ; mesuré 86 |
+| 270 px | 4 + (38 + 18 = 56, hauteur de la vignette) + 1 + 16 + 4 = **81 px**, bordure comprise (plafond 88) ; mesuré 81 dans le navigateur. Ancienne valeur, 86 px : trop haute en arabe à 360 × 640 |
+| ≥ 480 px | Titre sur 1 ligne : 4 + 56 (la vignette commande) + 1 + 16 + 4 = 81 px (86 avant `91b15de4`) |
 
 Vignette (D9, `regles.yaml` > `D9-image`) : carrée, 168 px de côté à la source, 40 Ko au plus, deux kits ou une main qui offre, jamais un visage plein cadre. `alt=""` par défaut : le titre dit déjà ce que montre l'image. `loading="lazy"` interdit ici : l'image doit être là quand la carte s'ouvre ; elle est préchargée dès l'entrée à l'étape 2. Si l'image ne charge pas, la colonne se referme et le gabarit se comporte comme `carte_case` (journal `upsell.media_failed`).
 
-Marge de 1 à 2 px à 270 px : un titre de plus de 36 caractères rendus passe à 3 lignes et dépasse 88 px.
+Marge de 7 px à 270 px (81 pour un plafond de 88) ; un titre de plus de 36 caractères rendus passe pourtant à 3 lignes et dépasse 88 px.
 
 ## 5. `bascule_duo`
 
@@ -215,9 +215,9 @@ Pas de cadre, pas de fond (style forcé : `ivoire`, `aucune`). Une rangée : cas
 | Contrôle | case | case | 2 radios | case |
 | Blocs obligatoires | titre, prix, assurance, titre_coche, detail_coche | les mêmes + média | option_un, option_deux, option_un_detail, option_deux_detail, option_legende, prix | titre, prix, titre_coche |
 | Bloc facultatif | prix_reference | prix_reference, image_alt | prix_reference | prix_reference |
-| Hauteur à 270 px (mesurée dans la maquette) | 76 | 86–87 | 74–75 | 56 |
+| Hauteur à 270 px (mesurée dans la maquette ; `carte_photo` : dans le navigateur, après `91b15de4`) | 76 | 81 | 74–75 | 56 |
 | Plafond (A3) | 76 | 88 | 76 | 76 |
-| Hauteur ≥ 480 px (mesurée dans la maquette) | 62 | 86 | 74–75 | 56 |
+| Hauteur ≥ 480 px (mesurée dans la maquette ; `carte_photo` : calculée après `91b15de4`) | 62 | 81 | 74–75 | 56 |
 | Styles permis | les deux familles | les deux familles | les deux familles | `ivoire` + `aucune` |
 | Détail dépliable (`upsell_details_open`) | non | non | non | non |
 

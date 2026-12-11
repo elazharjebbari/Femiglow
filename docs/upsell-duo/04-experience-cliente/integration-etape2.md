@@ -106,7 +106,15 @@ Estimation à partir des classes, clavier fermé, mode page, accusé replié, ad
 | Barre d'action (total, bouton, réassurance, marges) | ≈ 158 px |
 | **Total** | **≈ 510 px** |
 
-Il resterait ≈ 130 px sur 640, moins ce que prend l'en-tête du site au-dessus du formulaire. Avec `carte_photo` (86 px) : 10 px de moins. **[à mesurer]** par le test Playwright `chromium-mobile` du lot 11, en mode page et en mode panneau, en français et en arabe. Dans la maquette, à 360 × 640 et sans l'en-tête du site, la carte entière est visible au-dessus de la barre une fois la ville choisie ; cela ne remplace pas la mesure. Si la mesure échoue, l'ordre des renoncements est : réassurance de la barre masquée quand la carte est ouverte, puis `ligne_discrete` imposée sous 600 px de haut.
+Il resterait ≈ 130 px sur 640, moins ce que prend l'en-tête du site au-dessus du formulaire. Avec `carte_photo` (81 px depuis `91b15de4`, 86 px auparavant) : 5 px de moins. **[à mesurer]** par le test Playwright `chromium-mobile` du lot 11, en mode page et en mode panneau, en français et en arabe. Dans la maquette, à 360 × 640 et sans l'en-tête du site, la carte entière est visible au-dessus de la barre une fois la ville choisie ; cela ne remplace pas la mesure. Si la mesure échoue, l'ordre des renoncements est : réassurance de la barre masquée quand la carte est ouverte, puis `ligne_discrete` imposée sous 600 px de haut.
+
+**Mesuré le 10/12/2026** (lot 4, `12-plans/captures/mesures-a3.json`) :
+
+- **Mode page** : la carte entière tient au-dessus de la barre dès la ville choisie, dans les quatre gabarits, en français et en arabe, une fois `carte_photo` ramenée de 86 à **81 px** (`91b15de4` : en arabe, 86 px dépassaient de 3,2 px ; 81 px laissent 1,8 px en arabe, 9,6 px en français). Aucun renoncement en mode page.
+- **Mode panneau** : la carte s'ouvrait sous la barre d'action (93 px cachés en français avec `carte_case`, 106 px en arabe avec `carte_photo`). Corrigé par une feuille à part, **`src/components/checkout/upsell/upsell-panel.css`** (`930cc737`), chargée avec la carte ; chacune de ses règles exige la carte OUVERTE dans le panneau (`:has()` sur `wizard-upsell` en état `idle` ou `selected`), sans quoi le panneau est celui d'aujourd'hui (service coupé, témoin, carte repliée, navigateur sans `:has()`). Aucun composant du formulaire n'est modifié, rien ne s'anime, rien ne défile :
+  - à toute hauteur (moins de 640 px de large) : les 40 px vides sous la barre collante et 24 px de marge haute du corps du panneau sont repris ;
+  - sous 690 px de haut : écart au-dessus de la ligne d'avancement à 8 px, haut de la barre à 8 px, et **réassurance de la barre masquée** quand la carte est ouverte dans le panneau. C'est le **premier renoncement** de la liste ci-dessus, appliqué au panneau seulement ; le second (`ligne_discrete` imposée sous 600 px) n'a pas été nécessaire.
+  - Les quatre gabarits sont mesurés dans le navigateur en français et en arabe à 360 × 640 : la carte est entière au-dessus de la barre sans défilement.
 
 ## 5. Panneau (`BottomSheet`) contre page
 
