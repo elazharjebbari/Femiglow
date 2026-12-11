@@ -606,6 +606,20 @@ describe('le bras écrit sur la fiche fait autorité (AR01)', () => {
     expect(order.upsellCents).toBe(9900);
   });
 
+  it.each([
+    ['prix sans code sous le plancher (59 centimes)', { unitPriceCents: 59, unitPriceWithCodeCents: null }, 19959],
+    ['prix avec code sous le plancher (59 centimes)', { unitPriceCents: 9900, unitPriceWithCodeCents: 59 }, 29800],
+    ['prix avec code au-dessus du prix sans code', { unitPriceCents: 5900, unitPriceWithCodeCents: 9900 }, 25800],
+    ['prix non entier', { unitPriceCents: 9900.5, unitPriceWithCodeCents: null }, 29800],
+  ])('[revue I5] offre en base dont les prix sont incohérents (%s) : la ligne est retirée (upsell_unavailable), jamais vendue à ce prix', async (_label, prices, expectedTotalCents) => {
+    // Écrite directement en base : le schéma des routes d'admin la refuse (test des routes).
+    await q(`UPDATE upsell_offer SET lines = $2::jsonb WHERE id = $1`, [OFFER, JSON.stringify([{ ...offerLine(), ...prices }])]);
+    const error = await caught(() => orderRepo.createOrder(orderInput({ items: [kitItem(), upsellItem()], expectedTotalCents })));
+    expect(error).toBeInstanceOf(UpsellUnavailableError);
+    expect((error as UpsellUnavailableError).details).toEqual({ reason: 'offer_inactive', expectedTotalWithoutUpsellCents: 19900 });
+    expect(await orderCount()).toBe(0);
+  });
+
   it('SKU de la ligne d\'upsell absent de l\'offre : sku_unknown', async () => {
     await q(`INSERT INTO product_variants (id, product_id, sku, label, price_cents, currency) VALUES ('pvar_serum000000000001', 'p_serum', $1, 'Sérum', 12900, 'MAD')`, [SERUM]);
     const error = await caught(() => orderRepo.createOrder(orderInput({ items: [kitItem(), upsellItem({ sku: SERUM })], expectedTotalCents: 29800 })));

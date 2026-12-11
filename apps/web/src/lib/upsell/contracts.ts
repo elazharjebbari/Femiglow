@@ -258,6 +258,14 @@ const centsPositive = z.number().int().positive();
  * signé quand la page la sert. Deux prix (AR28) : `unitPriceCents` SANS code
  * promo, `unitPriceWithCodeCents` AVEC un code promo valide (nul = même prix).
  */
+/**
+ * Plancher d'un prix d'offre, en centimes (revue indépendante, constat I5) :
+ * 100 = 1,00 MAD. Une faute de frappe (59 au lieu de 5900) est refusée par le
+ * serveur, à l'écriture de l'offre (routes d'admin) comme à sa lecture (page
+ * servie, commande) : ce schéma est le même partout.
+ */
+export const UPSELL_MIN_UNIT_PRICE_CENTS = 100;
+
 export const upsellOfferLineSchema = z
   .object({
     sku: z.string().min(1).max(80),
@@ -271,6 +279,20 @@ export const upsellOfferLineSchema = z
   })
   .strict()
   .superRefine((line, ctx) => {
+    // Plancher (I5) : les deux prix sont des entiers d'au moins 100 centimes.
+    for (const key of ['unitPriceCents', 'unitPriceWithCodeCents'] as const) {
+      const value = line[key];
+      if (value !== null && value < UPSELL_MIN_UNIT_PRICE_CENTS) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.too_small,
+          minimum: UPSELL_MIN_UNIT_PRICE_CENTS,
+          type: 'number',
+          inclusive: true,
+          path: [key],
+          message: `Le prix doit être d'au moins ${UPSELL_MIN_UNIT_PRICE_CENTS} centimes (1,00). Un prix se saisit en centimes : 5900 pour 59,00.`,
+        });
+      }
+    }
     if (line.unitPriceWithCodeCents !== null && line.unitPriceWithCodeCents > line.unitPriceCents) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

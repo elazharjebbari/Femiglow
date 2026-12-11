@@ -237,6 +237,28 @@ describe('POST /offers', () => {
     expect(await count('audit_events')).toBe(0);
   });
 
+  it('[revue I5] plancher et cohérence des prix : 59 au lieu de 5900, 99 centimes, prix non entier, prix avec code au-dessus du prix — 422, rien n\'est écrit', async () => {
+    as('admin');
+    for (const [line, field] of [
+      [{ ...LINE, unitPriceCents: 59, unitPriceWithCodeCents: null }, 'lines.0.unitPriceCents'],
+      [{ ...LINE, unitPriceCents: 99, unitPriceWithCodeCents: null }, 'lines.0.unitPriceCents'],
+      [{ ...LINE, unitPriceWithCodeCents: 59 }, 'lines.0.unitPriceWithCodeCents'],
+      [{ ...LINE, unitPriceCents: 9900.5 }, 'lines.0.unitPriceCents'],
+      [{ ...LINE, unitPriceWithCodeCents: LINE.unitPriceCents + 1 }, 'lines.0.unitPriceWithCodeCents'],
+    ] as const) {
+      const response = await POST(req('POST', BASE, offerBody({ lines: [line] })));
+      expect(response.status, field).toBe(422);
+      const text = JSON.stringify(await response.json());
+      expect(text).toContain('validation_failed');
+      expect(text, field).toContain(field.split('.').at(-1));
+    }
+    expect(await count('upsell_offer')).toBe(0);
+    expect(await count('audit_events')).toBe(0);
+    // Le plancher lui-même passe.
+    const ok = await POST(req('POST', BASE, offerBody({ lines: [{ ...LINE, unitPriceCents: 100, unitPriceWithCodeCents: 100 }] })));
+    expect(ok.status).toBe(201);
+  });
+
   it('DC4 : crm_label égal au titre du produit principal — refusé, à la casse et aux espaces près', async () => {
     as('admin');
     for (const crmLabel of ['Pack FemiGlow', '  pack   femiglow ']) {
@@ -317,6 +339,21 @@ describe('PATCH /offers/[id]', () => {
     }
     const missing = await PATCH(req('PATCH', `${BASE}/uof_inconnue00000`, { name: 'B' }), ctx('uof_inconnue00000'));
     expect(missing.status).toBe(404);
+  });
+
+  it('[revue I5] modifier un prix sous le plancher, ou un prix avec code au-dessus du prix : 422, l\'offre garde ses prix', async () => {
+    const offer = await createOffer();
+    for (const line of [
+      { ...LINE, unitPriceCents: 59, unitPriceWithCodeCents: null },
+      { ...LINE, unitPriceWithCodeCents: 59 },
+      { ...LINE, unitPriceWithCodeCents: LINE.unitPriceCents + 100 },
+    ]) {
+      const response = await PATCH(req('PATCH', `${BASE}/${offer.id}`, { lines: [line] }), ctx(offer.id));
+      expect(response.status).toBe(422);
+      expect(await errorCode(response)).toBe('validation_failed');
+    }
+    const stored = await bench.client.query<{ lines: Array<Record<string, unknown>> }>(`SELECT lines FROM upsell_offer WHERE id = $1`, [offer.id]);
+    expect(stored.rows[0]?.lines[0]).toMatchObject({ unitPriceCents: LINE.unitPriceCents, unitPriceWithCodeCents: LINE.unitPriceWithCodeCents });
   });
 
   it('version périmée : 409 upsell_stale_version, rien n\'est écrit', async () => {

@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as contracts from './contracts';
 import {
+  UPSELL_MIN_UNIT_PRICE_CENTS,
   CHECKOUT_ORDER_UPSELL_LOG,
   COMPOSE_REASONS,
   UPSELL_BLOCK_KEYS,
@@ -105,6 +106,32 @@ describe('contrats — offre et lignes', () => {
     ['référence fixe pas au-dessus du prix', { compareAtSource: 'fixed', compareAtUnitPriceCents: 9900 }],
   ])('refuse une ligne : %s', (_nom, patch) => {
     expect(upsellOfferLineSchema.safeParse({ ...ligneDuo, ...patch }).success).toBe(false);
+  });
+
+  // Revue I5 — plancher et cohérence des prix, jugés par le serveur.
+  it.each([
+    ['faute de frappe : 59 au lieu de 5900 (prix sans code)', { unitPriceCents: 59, unitPriceWithCodeCents: null }, 'unitPriceCents'],
+    ['99 centimes, juste sous le plancher', { unitPriceCents: 99, unitPriceWithCodeCents: null }, 'unitPriceCents'],
+    ['faute de frappe sur le prix avec code : 59 au lieu de 5900', { unitPriceWithCodeCents: 59 }, 'unitPriceWithCodeCents'],
+    ['prix avec code à 99 centimes', { unitPriceWithCodeCents: 99 }, 'unitPriceWithCodeCents'],
+    ['prix avec code non entier', { unitPriceWithCodeCents: 5900.5 }, 'unitPriceWithCodeCents'],
+    ['prix avec code au-dessus du prix sans code', { unitPriceWithCodeCents: 9901 }, 'unitPriceWithCodeCents'],
+    ['prix en texte', { unitPriceCents: '9900' }, 'unitPriceCents'],
+  ])('[revue I5] refuse : %s', (_nom, patch, field) => {
+    const parsed = upsellOfferLineSchema.safeParse({ ...ligneDuo, ...patch });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) expect(parsed.error.issues.map((issue) => issue.path.join('.'))).toContain(field);
+  });
+
+  it('[revue I5] accepte le plancher lui-même (100 centimes), un prix avec code égal au prix sans code, et un prix avec code nul', () => {
+    expect(UPSELL_MIN_UNIT_PRICE_CENTS).toBe(100);
+    expect(upsellOfferLineSchema.safeParse({ ...ligneDuo, unitPriceCents: 100, unitPriceWithCodeCents: 100 }).success).toBe(true);
+    expect(upsellOfferLineSchema.safeParse({ ...ligneDuo, unitPriceCents: 9900, unitPriceWithCodeCents: 9900 }).success).toBe(true);
+    expect(upsellOfferLineSchema.safeParse({ ...ligneDuo, unitPriceCents: 100, unitPriceWithCodeCents: null }).success).toBe(true);
+  });
+
+  it('[revue I5] le même plancher vaut pour ce que la page sert : une offre sous le plancher n\'est pas une offre publique valide', () => {
+    expect(upsellOfferPublicSchema.safeParse({ ...offreDuo, lines: [{ ...ligneDuo, unitPriceCents: 59, unitPriceWithCodeCents: null }] }).success).toBe(false);
   });
 
   it('accepte une référence fixe strictement au-dessus du prix', () => {
