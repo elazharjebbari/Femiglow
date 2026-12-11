@@ -404,8 +404,11 @@ chown -R --reference=.next .next-build
 ecoute_8019() { ss -Hltnp 'sport = :8019' 2>/dev/null | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2 || true; }
 [ -z "$(ecoute_8019)" ] || { rm -rf .next-build; refus "le port 8019 est déjà occupé : rien n'est arrêté, à regarder d'abord."; }
 log "essai sur le port 8019, le site en ligne n'est pas touché"
+# Revue M14 : journal de l'essai à nom aléatoire, lisible par son seul
+# propriétaire (mktemp crée le fichier en 0600), au lieu d'un nom fixe.
+ESSAI_LOG=$(mktemp /tmp/essai-8019.XXXXXX)
 sudo -u nodeapp env NODE_ENV=production NEXT_DIST_DIR=.next-build PORT=8019 \
-  node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8019 > /tmp/essai-8019.log 2>&1 9>&- &
+  node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8019 > "$ESSAI_LOG" 2>&1 9>&- &
 # Jamais de pkill par nom : next devient « next-server », comme le site en ligne.
 # Seul le processus à l'écoute sur 8019 est visé.
 arreter() {
@@ -462,10 +465,11 @@ ENABLED=$(interrupteur || echo "?")
 log "  upsell_settings.enabled après l'essai = $ENABLED (attendu : f)"; [ "$ENABLED" = f ] || OK=0
 arreter; trap - EXIT
 if [ "$OK" != 1 ]; then
-  log "ESSAI EN ECHEC : aucune bascule, le site n'a pas changé"; tail -15 /tmp/essai-8019.log | masque || true
+  log "ESSAI EN ECHEC : aucune bascule, le site n'a pas changé (journal : $ESSAI_LOG)"; tail -15 "$ESSAI_LOG" | masque || true
   rm -rf .next-build; exit 4
 fi
 
+rm -f "$ESSAI_LOG"
 log "essai réussi : bascule"
 # Revue B1 : les fichiers statiques de la version en ligne restent servis par la nouvelle (copie
 # sans écrasement, après l'essai : l'essai a porté sur la compilation telle qu'envoyée). En cas

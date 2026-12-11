@@ -151,3 +151,15 @@ describe('[revue B2] variable CHECKOUT_UPSELL — dite posée ou non, jamais pos
     expect(source).not.toMatch(/set-environment|systemctl edit/);
   });
 });
+
+describe('[revue M14] journal de l’essai sur le port 8019', () => {
+  it('nom aléatoire créé par mktemp (0600), plus de /tmp/essai-8019.log fixe ; supprimé après un essai réussi', () => {
+    const code = distant();
+    expect(code).not.toContain('/tmp/essai-8019.log');
+    expect(code).toMatch(/ESSAI_LOG=\$\(mktemp \/tmp\/essai-8019\.XXXXXX\)/u);
+    expect(code).toContain('> "$ESSAI_LOG" 2>&1');
+    expect(code).toContain('tail -15 "$ESSAI_LOG"');
+    expect(code.indexOf('rm -f "$ESSAI_LOG"')).toBeGreaterThan(code.indexOf('ESSAI EN ECHEC'));
+    expect(code.indexOf('rm -f "$ESSAI_LOG"')).toBeLessThan(code.indexOf('essai réussi : bascule'));
+  });
+});
