@@ -9,7 +9,8 @@
  *    ivoire ; l'or poudré n'est qu'un décor (filet, anneau de vignette), jamais
  *    un texte ni un contour de case.
  *  - AR14 : seule la carte s'anime (coche, texte, appui). Rien ne boucle.
- *    Durées de 200 à 400 ms ; aucune avec prefers-reduced-motion.
+ *    Durées de 200 à 400 ms, sauf le fondu simple du texte (deux temps de
+ *    120 ms, sans recouvrement) ; aucune avec prefers-reduced-motion.
  *  - RTL : propriétés logiques seulement.
  *
  * Le style vient de trois attributs posés par le gabarit : data-fond,

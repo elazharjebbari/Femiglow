@@ -273,14 +273,46 @@ describe('upsell.css — animation (AR14) et mouvement réduit', () => {
     }
   });
 
-  it('durées de 200 à 400 ms, rien ne boucle, rien ne pulse', () => {
-    const durations = [...RULES.matchAll(/(\d+)ms/gu)].map((m) => Number(m[1]));
+  it('durées : fondu simple et court du texte (sans recouvrement), 200 à 400 ms ailleurs, rien ne boucle, rien ne pulse', () => {
+    // Fondu simple du texte (12658b07) : règles `.upsell-swap …`, jugées à part.
+    const blocks = [...RULES.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map((m) => ({ selector: String(m[1]).trim(), body: String(m[2]) }));
+    const swap = blocks.filter((b) => b.selector.includes('.upsell-swap'));
+    const others = blocks.filter((b) => !b.selector.includes('.upsell-swap'));
+
+    // Ailleurs : 200 à 400 ms ; 100 ms seulement pour le délai du tracé de la coche.
+    const durations = others.flatMap((b) => [...b.body.matchAll(/(\d+)ms/gu)].map((m) => Number(m[1])));
     expect(durations.length).toBeGreaterThan(5);
     for (const ms of durations) {
-      // 100 ms : seul délai, celui du tracé de la coche après le remplissage de la case.
       expect(ms === 100 || (ms >= 200 && ms <= 400), `${ms} ms`).toBe(true);
     }
     expect(RULES).toMatch(/transition-delay:\s*100ms/u);
+
+    // Fondu : une seule durée, courte (au plus 200 ms).
+    const fade = swap.flatMap((b) => [...b.body.matchAll(/(?:opacity|transform)\s+(\d+)ms/gu)].map((m) => Number(m[1])));
+    expect(fade.length).toBeGreaterThan(0);
+    const fadeMs = fade[0] ?? 0;
+    expect(new Set(fade)).toEqual(new Set([fadeMs]));
+    expect(fadeMs).toBeGreaterThan(0);
+    expect(fadeMs).toBeLessThanOrEqual(200);
+
+    // Pas de recouvrement, dans les deux sens : le texte qui part s'efface sans
+    // attendre (délai 0), celui qui arrive attend au moins la durée du fondu.
+    const delayOf = (selector: string): number => {
+      const block = swap.find((b) => b.selector === selector);
+      const match = block?.body.match(/transition-delay:\s*(\d+)ms/u);
+      if (!match) throw new Error(`délai absent : ${selector}`);
+      return Number(match[1]);
+    };
+    // Décoché : « off » visible (arrive), « on » caché (part).
+    expect(delayOf('.upsell-swap > span')).toBeGreaterThanOrEqual(fadeMs);
+    expect(delayOf('.upsell-swap > .upsell-swap-on')).toBe(0);
+    // Coché : « off » part, « on » arrive.
+    expect(delayOf('.is-selected .upsell-swap > .upsell-swap-off')).toBe(0);
+    expect(delayOf('.is-selected .upsell-swap > .upsell-swap-on')).toBeGreaterThanOrEqual(fadeMs);
+    // Le texte caché est entièrement transparent.
+    expect(swap.find((b) => b.selector === '.upsell-swap > .upsell-swap-on')?.body).toMatch(/opacity:\s*0;/u);
+    expect(swap.find((b) => b.selector === '.is-selected .upsell-swap > .upsell-swap-off')?.body).toMatch(/opacity:\s*0;/u);
+
     expect(RULES).not.toMatch(/@keyframes|animation-iteration-count|infinite/u);
     expect(RULES).not.toMatch(/animation:(?!\s*none)/u);
   });
