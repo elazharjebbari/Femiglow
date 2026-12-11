@@ -5,7 +5,9 @@
  *   ADMIN_TEST_EMAIL=… ADMIN_TEST_PASSWORD=… PLAYWRIGHT_BASE_URL=http://127.0.0.1:3220 \
  *   E2E_DATABASE_URL=<base de test> pnpm exec playwright test e2e/upsell-admin.spec.ts --project=chromium
  *
- * Le serveur est lancé avec `ADMIN_BOOTSTRAP_*` (les mêmes valeurs), `CHECKOUT_UPSELL=on`
+ * Le serveur est lancé avec `ADMIN_BOOTSTRAP_*` (les mêmes valeurs), `CHECKOUT_UPSELL=on`,
+ * `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3220` (sans elle, le contrôle de même origine des routes
+ * d'admin compare à `http://localhost:3000` et refuse toute écriture : 403, revue I7)
  * et `PRICE_QUOTE_SECRET` — cette dernière variable est aussi donnée à Playwright, avec la
  * même valeur : le bras se choisit par un lien de recette signé (`recipeQuery`, revue I3). Le projet `setup` ouvre la session (`.auth/admin.json`).
  *

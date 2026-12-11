@@ -3,9 +3,14 @@
  * Vrai navigateur (mobile 360 × 640), serveur local, vraie base PostgreSQL de test.
  *
  *   CHECKOUT_UPSELL=on DATABASE_URL=<base de test> I18N_ENABLED=true NEXT_DIST_DIR=.next-upsell-e2e \
- *     pnpm exec next dev -p 3220
+ *     PRICE_QUOTE_SECRET=<secret de test> pnpm exec next dev -p 3220
  *   PLAYWRIGHT_BASE_URL=http://127.0.0.1:3220 E2E_DATABASE_URL=<base de test> \
+ *     PRICE_QUOTE_SECRET=<le même secret de test> \
  *     pnpm exec playwright test e2e/upsell-step2.spec.ts --project=chromium --no-deps
+ *
+ * Le bras se choisit par un lien de recette signé (`recipe`, revue I3) : le
+ * secret de test (32 caractères au moins, jamais celui d'un `.env*`) est donné
+ * en ligne de commande, le même au serveur et à Playwright.
  *
  * Couvre COUPE-08, E2E-01 à E2E-06, RTL-04, A11Y-06 de la matrice
  * (docs/upsell-duo/11-qualite-tests/matrice-tests.csv) et mesure la règle A3.
@@ -37,6 +42,7 @@ import {
   prepareShop,
   PROMO_CODE,
   randomPhone,
+  recipeQuery,
   recordRequests,
   resetUpsellData,
   restoreShop,
@@ -68,6 +74,13 @@ function newPhone(): string {
 }
 
 const slot = (page: Page): Locator => page.getByTestId('wizard-upsell');
+
+/**
+ * Lien de recette signé d'un bras (revue I3) : `upsell=<clé>&k=<jeton>`.
+ * `?upsell=<clé>` seul ne force plus rien. Jeton calculé par la fonction du
+ * serveur (`upsellRecipeQuery`), avec le même `PRICE_QUOTE_SECRET`.
+ */
+const recipe = (arm: E2eArmKey): string => recipeQuery(E2E_UPSELL.experimentId, arm);
 const total = (page: Page): Locator => page.getByTestId('wizard-action-total-amount');
 
 /**
@@ -430,9 +443,9 @@ test.describe('service coupé (COUPE-08)', () => {
     await capture(page, 'coupe-ar-etape2-ville');
   });
 
-  test('?upsell=a n’a aucun effet quand le service est coupé', async ({ page }) => {
+  test('un lien de recette signé n’a aucun effet quand le service est coupé', async ({ page }) => {
     const requests = recordRequests(page);
-    await openStep2(page, { query: 'upsell=a', expectCard: false });
+    await openStep2(page, { query: recipe('a'), expectCard: false });
     await chooseCity(page);
     await page.waitForTimeout(1_000);
     await expect(slot(page)).toHaveCount(0);
@@ -442,7 +455,7 @@ test.describe('service coupé (COUPE-08)', () => {
 
 test.describe('service en marche, expérience de test', () => {
   test('fiche du témoin (E2E-06) : pas de carte, même arbre des rôles que service coupé, commande d’un kit mesurée', async ({ page }) => {
-    const phone = await openStep2(page, { query: 'upsell=temoin', expectCard: false, expectAssign: true });
+    const phone = await openStep2(page, { query: recipe('temoin'), expectCard: false, expectAssign: true });
     await chooseCity(page);
     await page.waitForTimeout(1_000);
     await expect(slot(page)).toHaveCount(0);
@@ -469,7 +482,7 @@ test.describe('service en marche, expérience de test', () => {
   });
 
   test('sans code (E2E-01, E2E-03, E2E-04) : carte à la ville, +99 / 199 barré, 298 + livraison, décoche, commande à 2 kits, puis doublon D15', async ({ page }) => {
-    const phone = await openStep2(page, { query: 'upsell=a', expectCard: true });
+    const phone = await openStep2(page, { query: recipe('a'), expectCard: true });
     // Avant la ville : conteneur replié, hors de l'arbre d'accessibilité.
     await expect(slot(page)).toHaveAttribute('data-upsell-state', 'hidden');
     await expect(slot(page)).toHaveAttribute('aria-hidden', 'true');
@@ -528,7 +541,7 @@ test.describe('service en marche, expérience de test', () => {
     });
 
     // D15 — même téléphone, même kit, dans la demi-heure, case non cochée : la même commande.
-    await openStep2(page, { query: 'upsell=a', phone, expectCard: false });
+    await openStep2(page, { query: recipe('a'), phone, expectCard: false });
     await chooseCity(page);
     await confirmOrder(page);
     await capture(page, 'doublon-fr-remerciement');
@@ -539,7 +552,7 @@ test.describe('service en marche, expérience de test', () => {
   });
 
   test('avec code (?code=GLOW99) : +59 / 99 barré, 158 + livraison ; base : upsell_cents 5900, deux lignes, affectation liée', async ({ page }) => {
-    const phone = await openStep2(page, { query: `upsell=a&code=${PROMO_CODE}`, expectCard: true });
+    const phone = await openStep2(page, { query: `${recipe('a')}&code=${PROMO_CODE}`, expectCard: true });
     await chooseCity(page);
     await expect(slot(page)).toHaveAttribute('data-upsell-price', 'with_code');
     await expect(slot(page).locator('.upsell-offer')).toHaveText(amount(DUO_WITH_CODE));
@@ -580,7 +593,7 @@ test.describe('service en marche, expérience de test', () => {
   });
 
   test('code saisi à l’étape 2, case déjà cochée : prix et total suivent, la case reste cochée', async ({ page }) => {
-    await openStep2(page, { query: 'upsell=a', expectCard: true });
+    await openStep2(page, { query: recipe('a'), expectCard: true });
     await chooseCity(page);
     await toggle(page, true);
     await expect(total(page)).toHaveText(amount(KIT + DUO + SHIPPING));
@@ -603,7 +616,7 @@ test.describe('service en marche, expérience de test', () => {
   });
 
   test('route de la coche en panne (E2E-05) : la commande passe quand même, avec le 2e kit', async ({ page }) => {
-    const phone = await openStep2(page, { query: 'upsell=a', expectCard: true });
+    const phone = await openStep2(page, { query: recipe('a'), expectCard: true });
     await chooseCity(page);
     await expect(slot(page)).toHaveAttribute('data-upsell-state', 'idle');
     await page.route('**/api/checkout/lead/*/upsell', (route) => route.abort());
@@ -619,7 +632,7 @@ test.describe('service en marche, expérience de test', () => {
   });
 
   test('coche : fondu simple, jamais deux textes lisibles ensemble, fini en moins de 400 ms ; mouvement réduit : immédiat', async ({ page }) => {
-    await openStep2(page, { query: 'upsell=a', expectCard: true });
+    await openStep2(page, { query: recipe('a'), expectCard: true });
     await chooseCity(page);
     await cardSettled(page);
     const coche = await sampleSwap(page);
@@ -647,7 +660,7 @@ test.describe('service en marche, expérience de test', () => {
     for (const arm of CARD_ARMS) {
       const template = E2E_UPSELL.arms[arm as E2eArmKey].template!;
       for (const withCode of [false, true]) {
-        await openStep2(page, { query: `upsell=${arm}${withCode ? `&code=${PROMO_CODE}` : ''}`, expectCard: true });
+        await openStep2(page, { query: `${recipe(arm)}${withCode ? `&code=${PROMO_CODE}` : ''}`, expectCard: true });
         await chooseCity(page);
         await expect(slot(page)).toHaveAttribute('data-template', template);
         await expect(slot(page)).toHaveAttribute('data-upsell-price', withCode ? 'with_code' : 'no_code');
@@ -668,7 +681,7 @@ test.describe('service en marche, expérience de test', () => {
 
   test('/ar/kit (RTL-04, A11Y-06) : carte de droite à gauche, montants de gauche à droite, « +59 درهم », pas de débordement à 360 px', async ({ page }) => {
     test.setTimeout(600_000);
-    await openStep2(page, { prefix: '/ar', query: `upsell=a&code=${PROMO_CODE}`, firstName: 'سلمى', expectCard: true });
+    await openStep2(page, { prefix: '/ar', query: `${recipe('a')}&code=${PROMO_CODE}`, firstName: 'سلمى', expectCard: true });
     await chooseCity(page);
     await expect(slot(page)).toHaveAttribute('data-upsell-price', 'with_code');
     expect(await slot(page).evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
@@ -739,7 +752,7 @@ test.describe('service en marche, expérience de test', () => {
     await expectStep2Accessible(page, 'étape 2, carte cochée (ar)');
 
     // Sans code, en arabe : +99 / 199 barré.
-    await openStep2(page, { prefix: '/ar', query: 'upsell=a', firstName: 'سلمى', expectCard: true });
+    await openStep2(page, { prefix: '/ar', query: recipe('a'), firstName: 'سلمى', expectCard: true });
     await chooseCity(page);
     await expect(slot(page).locator('.upsell-offer bdi')).toHaveText(/^\+99\s*درهم$/);
     await expect(slot(page).locator('s.upsell-ref bdi')).toHaveText(/^199\s*درهم$/);
@@ -748,7 +761,7 @@ test.describe('service en marche, expérience de test', () => {
     // Les trois autres gabarits, en arabe, pour la mesure et l'œil.
     for (const arm of ['b', 'c', 'd'] as const) {
       const template = E2E_UPSELL.arms[arm].template;
-      await openStep2(page, { prefix: '/ar', query: `upsell=${arm}`, firstName: 'سلمى', expectCard: true });
+      await openStep2(page, { prefix: '/ar', query: recipe(arm), firstName: 'سلمى', expectCard: true });
       await chooseCity(page);
       const row = await measureStep2(page, `${template} · ar · sans code · page · décochée`);
       expect(row.horizontalOverflowPx as number).toBeLessThanOrEqual(0);
@@ -776,7 +789,7 @@ test.describe('service en marche, expérience de test', () => {
       });
       await page.request.post('/api/checkout/lead', { data: {}, failOnStatusCode: false });
       await page.request.patch('/api/checkout/lead/cl_reveil000000000000/upsell', { data: {}, failOnStatusCode: false });
-      await page.goto('/kit?cta=sheet&upsell=a');
+      await page.goto(`/kit?cta=sheet&${recipe('a')}`);
       await page
         .getByRole('button', { name: /tout refuser/i })
         .first()
@@ -836,7 +849,7 @@ test.describe('service en marche, expérience de test', () => {
         });
         await page.request.post('/api/checkout/lead', { data: {}, failOnStatusCode: false });
         await page.request.patch('/api/checkout/lead/cl_reveil000000000000/upsell', { data: {}, failOnStatusCode: false });
-        await page.goto(`${prefix}/kit?cta=sheet&upsell=${arm}`);
+        await page.goto(`${prefix}/kit?cta=sheet&${recipe(arm)}`);
         await page
           .getByRole('button', { name: /tout refuser|رفض/i })
           .first()
