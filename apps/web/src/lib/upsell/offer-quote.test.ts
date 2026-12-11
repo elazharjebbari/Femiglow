@@ -16,6 +16,7 @@ import {
   UPSELL_QUOTE_TTL_MS,
   signUpsellQuote,
   upsellQuoteMatchesOffer,
+  upsellQuotedUnitPriceCents,
   verifyUpsellQuote,
   type UpsellQuoteInput,
 } from './offer-quote';
@@ -183,7 +184,7 @@ describe('sans secret (P16)', () => {
   });
 });
 
-describe('DP3 — le devis ne peut pas imposer un prix', () => {
+describe('D04 (revue I6) — un devis valide fixe le prix ; sans devis valide, l\'offre en base', () => {
   beforeEach(() => {
     vi.stubEnv('PRICE_QUOTE_SECRET', SECRET);
   });
@@ -201,13 +202,29 @@ describe('DP3 — le devis ne peut pas imposer un prix', () => {
     expect(upsellQuoteMatchesOffer(devis(), offre())).toBe(true);
   });
 
-  it('P15 — devis valable mais prix avec code passé à 55 MAD : devis écarté, le prix reste celui de l\'offre', () => {
+  it('P15 — devis valable mais prix avec code passé à 55 MAD : le devis fixe le prix montré (59 MAD), le journal dit que l\'offre a changé', () => {
     const enBase = offre({ unitPriceWithCodeCents: 5500 });
     const quote = devis();
     expect(quote.unitc).toBe(5900);
     expect(upsellQuoteMatchesOffer(quote, enBase)).toBe(false);
-    // Le prix facturé se lit sur l'offre, jamais sur le devis.
-    expect(upsellUnitPriceCents(enBase.line, true)).toBe(5500);
+    expect(upsellQuotedUnitPriceCents(quote, enBase, true)).toBe(5900);
+    expect(upsellQuotedUnitPriceCents(quote, enBase, false)).toBe(9900);
+    // Prix sans code augmenté depuis : le devis tient aussi.
+    expect(upsellQuotedUnitPriceCents(quote, offre({ unitPriceCents: 10900 }), false)).toBe(9900);
+  });
+
+  it('devis sans prix avec code (même prix) : avec un code, son prix sans code', () => {
+    const quote = verifyUpsellQuote(sign({ ...base, unitc: null }), ATTENDU, NOW);
+    if (quote === null) throw new Error('devis attendu');
+    expect(upsellQuotedUnitPriceCents(quote, offre(), true)).toBe(9900);
+  });
+
+  it.each([
+    ['autre offre', { offerId: 'uof_autre000000000000001', line: ligne }],
+    ['autre SKU', { offerId: UPSELL_TEST_IDS.offer, line: { ...ligne, sku: 'FEMI-SERUM-30' } }],
+    ['autre quantité', { offerId: UPSELL_TEST_IDS.offer, line: { ...ligne, quantity: 2 } }],
+  ])('%s : le devis ne fixe rien (null), l\'offre en base chiffre', (_nom, cible) => {
+    expect(upsellQuotedUnitPriceCents(devis(), cible, true)).toBeNull();
   });
 
   it.each([
@@ -230,11 +247,12 @@ describe('DP3 — le devis ne peut pas imposer un prix', () => {
     expect(upsellUnitPriceCents(offre({ unitPriceWithCodeCents: 5500 }).line, true)).toBe(5500);
   });
 
-  it('le module n\'expose aucune fonction qui rende un prix à facturer', () => {
+  it('une seule fonction rend un prix à facturer, et seulement depuis un devis vérifié', () => {
     expect(Object.keys(offerQuote).sort()).toEqual([
       'UPSELL_QUOTE_TTL_MS',
       'signUpsellQuote',
       'upsellQuoteMatchesOffer',
+      'upsellQuotedUnitPriceCents',
       'verifyUpsellQuote',
     ]);
   });

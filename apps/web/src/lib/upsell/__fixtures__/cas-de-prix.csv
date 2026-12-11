@@ -13,7 +13,7 @@ P11,"P03, offre archivée ou interrupteur admin coupé pendant la session",19900
 P12,"P03, CHECKOUT_UPSELL=off posé pendant la session",19900,1,GLOW99,promo,10000,oui,active,9900,5900,1,valide,5900,3500,15800,409,upsell_unavailable,,,,,13400,details.reason = off
 P13,"P03, devis d'offre expiré, offre toujours active aux mêmes prix",19900,1,GLOW99,promo,10000,oui,active,9900,5900,1,expire,5900,3500,15800,201,,15800,10000,5900,19300,,
 P14,"P03, devis expiré, prix avec code passé de 59 à 55 MAD entre-temps",19900,1,GLOW99,promo,10000,oui,active,9900,5500,1,expire,5900,3500,15800,422,price_mismatch,15400,,,,13400,
-P15,"P03, devis valable mais prix avec code passé à 55 MAD : devis écarté",19900,1,GLOW99,promo,10000,oui,active,9900,5500,1,valide_ancien_prix,5900,3500,15800,422,price_mismatch,15400,,,,13400,
+P15,"P03, devis valable mais prix avec code passé à 55 MAD : le devis signé fixe le prix montré (59 MAD, D04, revue I6)",19900,1,GLOW99,promo,10000,oui,active,9900,5500,1,valide_ancien_prix,5900,3500,15800,201,,15800,10000,5900,19300,,
 P16,"P03 sans secret serveur : pas de devis, recalcul depuis l'offre",19900,1,GLOW99,promo,10000,oui,active,9900,5900,1,absent,5900,3500,15800,201,,15800,10000,5900,19300,,
 P17,"2 kits principaux, GLOW99, 2e kit coché",19900,2,GLOW99,promo,10000,oui,active,9900,5900,1,valide,5900,3500,35700,201,,35700,10000,5900,39200,,Impossible sur /kit aujourd'hui ; admis par le schéma
 P18,Ligne d'upsell en quantité 2 alors que l'offre dit 1,19900,1,GLOW99,promo,10000,oui,active,9900,5900,2,valide,5900,3500,21700,400,invalid_input,,,,,,details.reason = upsell_quantity

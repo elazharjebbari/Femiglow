@@ -698,10 +698,11 @@ export const orderRepo = {
     }
     const discountCents = creditAppliedCents + promoAppliedCents;
 
-    // Lignes d'upsell : prix de l'offre EN BASE, choisi d'après le code promo
-    // réellement validé ci-dessus (AR28 : avec code 5900, sinon 9900 ; un crédit
-    // de fidélité ne compte pas). Le prix reçu du navigateur n'est jamais lu, et
-    // un devis d'offre ne fixe aucun prix (D04).
+    // Lignes d'upsell : prix choisi d'après le code promo réellement validé
+    // ci-dessus (AR28 : avec code 5900, sinon 9900 ; un crédit de fidélité ne
+    // compte pas). Un devis signé encore valide de cette offre fixe le prix
+    // (D04, revue I6), même si l'offre a changé depuis ; sinon, prix de l'offre
+    // EN BASE. Le prix reçu du navigateur n'est jamais lu.
     const upsellMatches: Array<{
       variantId: string;
       sku: string;
@@ -737,7 +738,9 @@ export const orderRepo = {
       }
 
       const { upsellUnitPriceCents, resolveUpsellReference } = await import('@/lib/upsell/compose-cart');
-      const { verifyUpsellQuote, upsellQuoteMatchesOffer } = await import('@/lib/upsell/offer-quote');
+      const { verifyUpsellQuote, upsellQuoteMatchesOffer, upsellQuotedUnitPriceCents } = await import(
+        '@/lib/upsell/offer-quote'
+      );
       // Prix de référence vu par la cliente (affichage seulement) : même règle
       // que la carte, sur les lignes principales et la remise réelles.
       const mainOnly: ComposedCart = {
@@ -759,14 +762,16 @@ export const orderRepo = {
       };
       for (const { item, line, variant } of lines) {
         const quote = verifyUpsellQuote(item.priceQuote, { sku: variant.sku, currency: variant.currency });
+        const quoted = quote ? upsellQuotedUnitPriceCents(quote, { offerId: offer.id, line }, promoCodeApplied) : null;
         if (quote && !upsellQuoteMatchesOffer(quote, { offerId: offer.id, line })) {
           await logOrderUpsell('info', 'quoteStale', {
             offerId: offer.id,
             quoted: { offerId: quote.off, unit: quote.unit, unitc: quote.unitc },
             current: { unit: line.unitPriceCents, unitc: line.unitPriceWithCodeCents },
+            honored: quoted !== null,
           });
         }
-        const unitPriceCents = upsellUnitPriceCents(line, promoCodeApplied);
+        const unitPriceCents = quoted ?? upsellUnitPriceCents(line, promoCodeApplied);
         upsellCents += unitPriceCents * line.quantity;
         upsellMatches.push({
           variantId: variant.id,

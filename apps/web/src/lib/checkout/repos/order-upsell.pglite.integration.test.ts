@@ -289,7 +289,11 @@ function totalCompose(cas: UpsellPriceCase): number {
     totalCents: cas.prixKitCents * cas.qteKit,
     currency: 'MAD',
   };
-  const ligne = ligneOffreDuCas(cas);
+  // P15 : le navigateur compose avec le prix que la page a servi, celui du
+  // devis encore valide, qui fixe le prix (D04, revue I6).
+  const enBase = ligneOffreDuCas(cas);
+  const ligne =
+    cas.devisOffre === 'valide_ancien_prix' ? { ...enBase, unitPriceWithCodeCents: cas.prixUpsellEnvoyeCents } : enBase;
   const offre: UpsellOfferPublic = {
     offerId: OFFER,
     key: 'duo-maman',
@@ -624,5 +628,67 @@ describe('le bras écrit sur la fiche fait autorité (AR01)', () => {
     await q(`INSERT INTO product_variants (id, product_id, sku, label, price_cents, currency) VALUES ('pvar_serum000000000001', 'p_serum', $1, 'Sérum', 12900, 'MAD')`, [SERUM]);
     const error = await caught(() => orderRepo.createOrder(orderInput({ items: [kitItem(), upsellItem({ sku: SERUM })], expectedTotalCents: 29800 })));
     expect((error as UpsellUnavailableError).details.reason).toBe('sku_unknown');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Revue I6 (D04) : un devis signé encore valide fixe le prix du 2e kit
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('[revue I6] le devis signé valide fixe le prix (D04)', () => {
+  const servi = { off: OFFER, sku: KIT, unit: 9900, unitc: 5900, qty: 1, cmp: null, cur: 'MAD' };
+
+  it('offre modifiée après l\'affichage (59 → 55 avec code, 99 → 109 sans) : la commande garde le prix du devis', async () => {
+    const priceQuote = signUpsellQuote(servi) ?? undefined;
+    expect(priceQuote).toBeTypeOf('string');
+    await setOffer({ lines: [offerLine({ unitPriceCents: 10900, unitPriceWithCodeCents: 5500 })] });
+
+    const avecCode = await orderRepo.createOrder(
+      orderInput({ items: [kitItem(), upsellItem({ priceQuote })], expectedTotalCents: 15800, couponCode: 'GLOW99' }),
+    );
+    expect(avecCode).toMatchObject({ upsellCents: 5900, totalCents: 19300, upsellArmId: ARM_A });
+    expect(avecCode.items.find((line) => line.lineKind === 'upsell')).toMatchObject({ unitPriceCents: 5900, upsellOfferId: OFFER });
+
+    const sansCode = await orderRepo.createOrder(
+      orderInput({ chatLeadId: await newLead(), items: [kitItem(), upsellItem({ priceQuote, unitPriceCents: 9900 })], expectedTotalCents: 29800 }),
+    );
+    expect(sansCode).toMatchObject({ upsellCents: 9900, totalCents: 33300 });
+  });
+
+  it.each(['draft', 'archived'])('offre passée en %s après l\'affichage : la ligne est retirée (upsell_unavailable), devis valide ou non', async (status) => {
+    const priceQuote = signUpsellQuote(servi) ?? undefined;
+    await setOffer({ status });
+    const error = await caught(() =>
+      orderRepo.createOrder(orderInput({ items: [kitItem(), upsellItem({ priceQuote })], expectedTotalCents: 15800, couponCode: 'GLOW99' })),
+    );
+    expect(error).toBeInstanceOf(UpsellUnavailableError);
+    expect((error as UpsellUnavailableError).details).toEqual({ reason: 'offer_inactive', expectedTotalWithoutUpsellCents: 9900 });
+    expect(await orderCount()).toBe(0);
+    expect(await stock()).toEqual({ available: 500, reserved: 0 });
+    const order = await orderRepo.createOrder(orderInput({ items: [kitItem()], expectedTotalCents: 9900, couponCode: 'GLOW99' }));
+    expect(order).toMatchObject({ upsellCents: 0, totalCents: 13400 });
+  });
+
+  it('devis expiré et offre modifiée : le prix de l\'offre en base s\'applique (ancien prix refusé en 422, nouveau prix accepté)', async () => {
+    const priceQuote = signUpsellQuote(servi, Date.now() - UPSELL_QUOTE_TTL_MS - 60_000) ?? undefined;
+    expect(priceQuote).toBeTypeOf('string');
+    await setOffer({ lines: [offerLine({ unitPriceWithCodeCents: 5500 })] });
+    const ancien = await caught(() =>
+      orderRepo.createOrder(orderInput({ items: [kitItem(), upsellItem({ priceQuote })], expectedTotalCents: 15800, couponCode: 'GLOW99' })),
+    );
+    expect(ancien).toBeInstanceOf(PriceMismatchError);
+    expect((ancien as PriceMismatchError).details).toMatchObject({ expectedTotalCents: 15800, computedTotalCents: 15400 });
+    const order = await orderRepo.createOrder(
+      orderInput({ items: [kitItem(), upsellItem({ priceQuote })], expectedTotalCents: 15400, couponCode: 'GLOW99' }),
+    );
+    expect(order).toMatchObject({ upsellCents: 5500, totalCents: 18900 });
+  });
+
+  it('devis valide d\'une autre quantité que l\'offre : il ne fixe rien, l\'offre chiffre', async () => {
+    const priceQuote = signUpsellQuote({ ...servi, qty: 2, unitc: 3000 }) ?? undefined;
+    const order = await orderRepo.createOrder(
+      orderInput({ items: [kitItem(), upsellItem({ priceQuote })], expectedTotalCents: 15800, couponCode: 'GLOW99' }),
+    );
+    expect(order.upsellCents).toBe(5900);
   });
 });

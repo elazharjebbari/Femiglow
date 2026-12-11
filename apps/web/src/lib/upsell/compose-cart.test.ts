@@ -421,12 +421,18 @@ const CAS = loadUpsellPriceCases();
 /** Un code promo (pas un crédit de fidélité) est-il validé pour ce cas ? (AR28, AR31) */
 const promoValide = (cas: UpsellPriceCase): boolean => cas.natureCode.split('+').includes('promo');
 
+/**
+ * Offre que le navigateur a reçue. P15 (`valide_ancien_prix`) : la page a servi
+ * l'ancien prix avec code, celui du devis encore valide, qui fixe le prix
+ * (D04, revue I6) ; l'offre en base a changé depuis.
+ */
 function offreDuCas(cas: UpsellPriceCase): UpsellOfferPublic {
+  const avecCode = cas.devisOffre === 'valide_ancien_prix' ? cas.prixUpsellEnvoyeCents : cas.prixOffreAvecCodeCents;
   return offre({
     lines: [
       upsellOfferLineFactory.build({
         unitPriceCents: cas.prixOffreSansCodeCents ?? 9900,
-        unitPriceWithCodeCents: cas.prixOffreAvecCodeCents,
+        unitPriceWithCodeCents: avecCode,
       }),
     ],
   });
@@ -454,9 +460,9 @@ describe('cas-de-prix.csv — les 36 cas', () => {
     return found;
   };
 
-  it('le fichier porte 36 cas, dont 22 en 201', () => {
+  it('le fichier porte 36 cas, dont 23 en 201 (P15 depuis la revue I6)', () => {
     expect(CAS).toHaveLength(36);
-    expect(cas201).toHaveLength(22);
+    expect(cas201).toHaveLength(23);
   });
 
   it.each(cas201.map((c) => [c.id, c.description, c] as const))(

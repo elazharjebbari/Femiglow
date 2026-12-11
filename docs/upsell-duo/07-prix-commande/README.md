@@ -28,7 +28,7 @@ Sans code promo : `19900 + 9900 = 29800` hors livraison, `total_cents = 33300`, 
 |---|---|---|
 | DP1 | La remise d'un code est plafonnée au total des **lignes principales**, sur le serveur et dans le navigateur. Aujourd'hui elle est plafonnée au total de toutes les lignes | Applique AR06 ; change deux endroits du code existant |
 | DP2 | Un 2e kit invendable donne 409 `upsell_unavailable` ; le navigateur le retire et **renvoie une fois** la commande sans lui. Même relance sur 422 quand la demande portait un 2e kit | Confirmé par AR10 pour le 409 ; l'extension au 422 est une décision de ce volet |
-| DP3 | Le prix facturé d'une ligne d'upsell est toujours celui de l'offre en base. Le devis signé sert à retrouver l'offre et à journaliser un prix changé ; il ne peut pas imposer un prix | Précise D04 |
+| DP3 | **Remplacée le 11/12/2026 (revue indépendante I6, retour à D04)** : un devis signé encore valide (6 h) de l'offre du bras fixe le prix de la ligne d'upsell, même si l'offre a été modifiée entre-temps. Offre désactivée ou archivée : ligne retirée (`upsell_unavailable`). Devis absent, expiré ou d'une autre offre : prix de l'offre en base | Précise D04 |
 | DP4 | Le bras est tiré par le serveur (`PATCH …/upsell`, action `assign`) ; le bras enregistré sur la fiche fait autorité à la commande ; une fiche du témoin ne peut pas commander de 2e kit | Confirmé par AR01 |
 | DP5 | Prix de référence « au lieu de » : celui du kit que la cliente paie (`compareAtSource: main_net`) | Réponse par défaut à Q2 (AR19), nouveau champ |
 | DP6 | `composeCart` garde trois arguments et ne connaît pas la remise ; elle expose `mainSubtotalCents` pour que les appelants plafonnent correctement | Précise D05 |

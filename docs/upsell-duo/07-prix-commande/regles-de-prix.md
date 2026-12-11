@@ -90,7 +90,7 @@ Colonnes en centimes. « Attendu » = `expectedTotalCents`. Livraison : 3500 = v
 | P12 | P03, CHECKOUT_UPSELL=off posé pendant la session | — | — | — | — | — | — | 409 `upsell_unavailable`, puis commande d'un kit : **13400** |
 | P13 | P03, devis d'offre expiré, offre toujours active aux mêmes prix | 19900 | 10000 | 5900 | 15800 | 3500 | **19300** | 201 |
 | P14 | P03, devis expiré, prix avec code passé de 59 à 55 MAD entre-temps | 19900 | 10000 | 5500 | 15400 ≠ 15800 | — | — | 422 `price_mismatch`, puis commande d'un kit : **13400** |
-| P15 | P03, devis valable mais prix avec code passé à 55 MAD : devis écarté | 19900 | 10000 | 5500 | 15400 ≠ 15800 | — | — | 422 `price_mismatch`, puis commande d'un kit : **13400** |
+| P15 | P03, devis valable mais prix avec code passé à 55 MAD : le devis fixe le prix montré (D04, revue I6) | 19900 | 10000 | 5900 (devis ; offre en base : 5500) | 15800 | 3500 | **19300** | 201 |
 | P16 | P03 sans secret serveur : pas de devis, recalcul depuis l'offre | 19900 | 10000 | 5900 | 15800 | 3500 | **19300** | 201 |
 | P17 | 2 kits principaux, GLOW99, 2e kit coché | 39800 | 10000 | 5900 | 35700 | 3500 | **39200** | 201 |
 | P18 | Ligne d'upsell en quantité 2 alors que l'offre dit 1 | — | — | — | — | — | — | 400 `invalid_input` |

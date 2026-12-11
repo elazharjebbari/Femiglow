@@ -150,7 +150,8 @@ describe('cas-de-prix.csv', () => {
       expect(c.codeErreur === null).toBe(c.httpAttendu === 200 || c.httpAttendu === 201);
     }
     expect(cas.filter((c) => c.upsellEnvoye)).toHaveLength(31);
-    expect(cas.filter((c) => c.httpAttendu === 201)).toHaveLength(22);
+    // 23 depuis la revue I6 : P15 (devis valable, prix changé) est honoré au prix du devis.
+    expect(cas.filter((c) => c.httpAttendu === 201)).toHaveLength(23);
   });
 
   it('les cas du brief : P03 (99 + 59 = 158) et P04 (199 + 99 = 298)', () => {

@@ -6,12 +6,16 @@
  * valide dit seulement : « cette offre a bien été proposée par le serveur il
  * y a moins de 6 heures ».
  *
- * Règle de fond (DP3) : le devis n'impose JAMAIS un prix. Avec ou sans devis,
- * le prix facturé est celui de l'offre active en base, pour le cas en cours.
- * Le devis sert à retrouver l'offre (`off`) quand l'affectation n'a pas pu
- * être écrite, et à journaliser qu'un prix a changé pendant la session
- * (`upsellQuoteMatchesOffer` faux → `checkout.order.upsell_quote_stale`).
- * Ce module n'expose donc aucune fonction qui rende un prix à facturer.
+ * Règle de fond (D04, revue indépendante I6 ; remplace DP3) : un devis signé
+ * ENCORE VALIDE (6 h) fixe le prix de la ligne d'upsell, même si l'offre a été
+ * modifiée entre-temps : la cliente paie ce que la carte lui a montré. Il ne
+ * fixe que le prix : l'offre est toujours celle du bras écrit sur la fiche
+ * (revue I4), elle doit être encore `active` (sinon la ligne est retirée,
+ * `upsell_unavailable`), et le devis doit nommer cette offre, ce SKU et cette
+ * quantité (`upsellQuotedUnitPriceCents`). Devis absent, expiré, d'une autre
+ * offre ou d'une autre quantité : prix de l'offre en base, au moment de la
+ * commande. Un devis honoré dont les prix ne sont plus ceux de l'offre laisse
+ * le journal `checkout.order.upsell_quote_stale` (`upsellQuoteMatchesOffer`).
  *
  * Secret : `PRICE_QUOTE_SECRET` (32 caractères au moins), le même que le devis
  * du kit, avec une clé dérivée distincte : un devis du kit rejoué sur une
@@ -124,4 +128,23 @@ export function upsellQuoteMatchesOffer(
     quote.unit === offer.line.unitPriceCents &&
     quote.unitc === (offer.line.unitPriceWithCodeCents ?? null)
   );
+}
+
+/**
+ * Prix unitaire que fixe un devis VALIDE pour la ligne d'offre (D04, revue I6),
+ * ou `null` quand le devis ne vaut pas pour elle (autre offre, autre SKU, autre
+ * quantité) : le prix de l'offre en base s'applique alors. Même règle de choix
+ * que `upsellUnitPriceCents` : avec un code promo validé, le prix avec code du
+ * devis s'il en porte un, sinon son prix sans code. Le devis doit avoir été
+ * vérifié (`verifyUpsellQuote`, qui écarte un devis expiré) ; un prix venu du
+ * navigateur n'est jamais lu.
+ */
+export function upsellQuotedUnitPriceCents(
+  quote: UpsellQuote,
+  offer: { offerId: string; line: Pick<UpsellOfferLine, 'sku' | 'quantity'> },
+  promoCodeApplied: boolean,
+): number | null {
+  if (quote.off !== offer.offerId || quote.sku !== offer.line.sku || quote.qty !== offer.line.quantity) return null;
+  if (promoCodeApplied && quote.unitc !== null) return quote.unitc;
+  return quote.unit;
 }
