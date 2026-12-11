@@ -417,8 +417,8 @@ export const UPSELL_ADMIN_TEXTS = {
   // La variable se lit dans le sens « la carte peut-elle être servie » : jamais « coupe-circuit : actif », qui se lit à l'envers.
   "upsell.reglages.serveur": "Variable du serveur",
   "upsell.reglages.serveur.autorise": "service autorisé",
-  "upsell.reglages.serveur.coupe": "service coupé par le serveur (off)",
-  "upsell.reglages.serveur.bandeau": "La variable du serveur (CHECKOUT_UPSELL) est sur off : le service est coupé. L'interrupteur ci-dessous n'a pas d'effet tant que la variable n'est pas remise.",
+  "upsell.reglages.serveur.coupe": "service coupé par le serveur (la variable ne vaut pas on)",
+  "upsell.reglages.serveur.bandeau": "La variable du serveur CHECKOUT_UPSELL ne vaut pas on : le service est coupé. L'interrupteur ci-dessous n'a pas d'effet tant qu'elle n'est pas posée à on sur le serveur.",
   "upsell.reglages.temoin": "Part témoin gardée après une bascule",
   "upsell.reglages.temoin.bornes": "Entre 5 et 50.",
   "upsell.reglages.gardefou": "Garde-fou : baisse tolérée du taux de commande",

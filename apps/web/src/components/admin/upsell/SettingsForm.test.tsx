@@ -125,12 +125,12 @@ describe('SettingsForm — interrupteur général', () => {
     expect(await screen.findByTestId('reglages-echec')).toHaveTextContent('Cet objet a été modifié ailleurs. Rechargez pour voir sa version.');
   });
 
-  it('coupe-circuit du serveur sur off : bandeau et état en lecture seule', async () => {
+  it('variable du serveur qui ne vaut pas on : bandeau et état en lecture seule', async () => {
     serve(result({}, 'off'));
     show();
     await toggle();
-    expect(screen.getByTestId('reglages-serveur-off')).toHaveTextContent('La variable du serveur (CHECKOUT_UPSELL) est sur off : le service est coupé. L\'interrupteur ci-dessous n\'a pas d\'effet tant que la variable n\'est pas remise.');
-    expect(screen.getByTestId('reglages-serveur')).toHaveTextContent('Variable du serveur (CHECKOUT_UPSELL) : service coupé par le serveur (off)');
+    expect(screen.getByTestId('reglages-serveur-off')).toHaveTextContent('La variable du serveur CHECKOUT_UPSELL ne vaut pas on : le service est coupé. L\'interrupteur ci-dessous n\'a pas d\'effet tant qu\'elle n\'est pas posée à on sur le serveur.');
+    expect(screen.getByTestId('reglages-serveur')).toHaveTextContent('Variable du serveur (CHECKOUT_UPSELL) : service coupé par le serveur (la variable ne vaut pas on)');
   });
 
   it('variable du serveur permise : le libellé dit que le service est autorisé, sans le mot « actif »', async () => {

@@ -375,7 +375,7 @@ upsell.assistant.relecture.arabe,assistant,"L'arabe se lit de droite à gauche, 
 upsell.assistant.relecture.bouton,assistant,L'encadré ne prend pas le pas sur le bouton
 upsell.assistant.relecture.coche,assistant,L'état coché dit clairement que le 2e kit est ajouté
 upsell.assistant.sans_droit,assistant,Demandez à un administrateur de publier cette présentation.
-upsell.assistant.controle.serveur,assistant,Coupe-circuit du serveur actif
+upsell.assistant.controle.serveur,assistant,Service autorisé par la variable du serveur (CHECKOUT_UPSELL)
 upsell.assistant.controle.unique,assistant,Aucune autre expérience en cours sur l'étape 2
 upsell.assistant.controle.stock,assistant,"Offre valide, variante en stock"
 upsell.assistant.controle.presentations,assistant,Présentations publiées et conformes
@@ -391,10 +391,10 @@ upsell.assistant.echec,assistant,Le lancement n'a pas abouti. Rien n'est affich�
 upsell.reglages.titre,réglages,Réglages
 upsell.reglages.service,réglages,Upsell en service
 upsell.reglages.service.aide,réglages,"Coupé, le formulaire est strictement identique à celui d'avant."
-upsell.reglages.serveur,réglages,Coupe-circuit du serveur
-upsell.reglages.serveur.actif,réglages,actif
-upsell.reglages.serveur.off,réglages,coupé (off)
-upsell.reglages.serveur.bandeau,réglages,Le coupe-circuit du serveur est sur off. L'interrupteur ci-dessous n'a pas d'effet tant que la variable n'est pas remise.
+upsell.reglages.serveur,réglages,Variable du serveur
+upsell.reglages.serveur.autorise,réglages,service autorisé
+upsell.reglages.serveur.coupe,réglages,service coupé par le serveur (la variable ne vaut pas on)
+upsell.reglages.serveur.bandeau,réglages,La variable du serveur CHECKOUT_UPSELL ne vaut pas on : le service est coupé. L'interrupteur ci-dessous n'a pas d'effet tant qu'elle n'est pas posée à on sur le serveur.
 upsell.reglages.temoin,réglages,Part témoin gardée après une bascule
 upsell.reglages.temoin.bornes,réglages,Entre 5 et 50.
 upsell.reglages.gardefou,réglages,Garde-fou : baisse tolérée du taux de commande
