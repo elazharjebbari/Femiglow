@@ -7,3 +7,4 @@ export { CheckoutFormErrors } from './CheckoutFormErrors';
 export { CheckoutFunnelStepper } from './CheckoutFunnelStepper';
 export { CheckoutKpiGrid } from './CheckoutKpiGrid';
 export { CheckoutTimeToSubmit } from './CheckoutTimeToSubmit';
+export { CheckoutUpsellSteps } from './CheckoutUpsellSteps';

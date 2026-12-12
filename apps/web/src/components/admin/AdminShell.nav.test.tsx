@@ -19,9 +19,11 @@ const EXPECTED_KEYS = [
   'tracking', 'analytics', 'coupons', 'audit', 'settings',
 ];
 
-function renderShell(active: Parameters<typeof AdminShell>[0]['active'] = 'dashboard') {
+type ShellProps = Parameters<typeof AdminShell>[0];
+
+function renderShell(active: ShellProps['active'] = 'dashboard', upsellNav?: ShellProps['upsellNav']) {
   return render(
-    <AdminShell adminEmail="op@femiglow.ma" active={active}>
+    <AdminShell adminEmail="op@femiglow.ma" active={active} upsellNav={upsellNav}>
       <p>contenu</p>
     </AdminShell>,
   );
@@ -110,5 +112,62 @@ describe('N04 AdminShell — a11y, responsive, déconnexion', () => {
     renderShell();
     const list = within(screen.getByRole('navigation', { name: /navigation principale/i })).getAllByRole('listitem')[0]!.parentElement!;
     expect(list.className).toContain('lg:flex-col');
+  });
+});
+
+/**
+ * UPS-048 — entrée « Upsell » (docs/upsell-duo/05-back-office/navigation.md §1) :
+ * après « Coupons », avant « Audit », seulement pour un rôle qui a `upsell: read`.
+ */
+describe('UPS-048 AdminShell — entrée Upsell', () => {
+  const navKeys = () =>
+    within(screen.getByRole('navigation', { name: /navigation principale/i }))
+      .getAllByRole('link')
+      .map((l) => l.getAttribute('data-testid'));
+
+  it('sans upsell:read : entrée masquée, les 19 onglets restent tels quels', () => {
+    renderShell('dashboard', { visible: false });
+    expect(screen.queryByTestId('admin-nav-upsell')).toBeNull();
+    expect(navKeys()).toEqual(EXPECTED_KEYS.map((k) => `admin-nav-${k}`));
+  });
+
+  it('droit non transmis par la page, hors rendu serveur : entrée absente (jamais affichée par défaut)', () => {
+    renderShell();
+    expect(screen.queryByTestId('admin-nav-upsell')).toBeNull();
+  });
+
+  it('avec upsell:read : entrée après Coupons, avant Audit, vers /admin/upsell', () => {
+    renderShell('dashboard', { visible: true });
+    const upsell = screen.getByTestId('admin-nav-upsell');
+    expect(upsell).toHaveTextContent('Upsell');
+    expect(upsell).toHaveAttribute('href', '/admin/upsell');
+    const keys = navKeys();
+    expect(keys).toHaveLength(EXPECTED_KEYS.length + 1);
+    expect(keys.indexOf('admin-nav-upsell')).toBe(keys.indexOf('admin-nav-coupons') + 1);
+    expect(keys.indexOf('admin-nav-upsell')).toBe(keys.indexOf('admin-nav-audit') - 1);
+  });
+
+  it('active=upsell : seule cette entrée porte aria-current et le fond stone-900', () => {
+    renderShell('upsell', { visible: true });
+    const upsell = screen.getByTestId('admin-nav-upsell');
+    expect(upsell).toHaveAttribute('aria-current', 'page');
+    expect(upsell.className).toContain('bg-stone-900');
+    const current = within(screen.getByRole('navigation', { name: /navigation principale/i }))
+      .getAllByRole('link')
+      .filter((l) => l.getAttribute('aria-current') === 'page');
+    expect(current).toHaveLength(1);
+  });
+
+  it('pastille ambre seulement quand une alerte est ouverte, avec un texte lu', () => {
+    const { unmount } = renderShell('dashboard', { visible: true });
+    expect(screen.queryByTestId('admin-nav-upsell-alert')).toBeNull();
+    unmount();
+    renderShell('dashboard', { visible: true, alert: true });
+    expect(screen.getByTestId('admin-nav-upsell-alert')).toHaveTextContent('Alertes');
+  });
+
+  it('aucune violation axe avec l’entrée et sa pastille', async () => {
+    const { container } = renderShell('upsell', { visible: true, alert: true });
+    await expectNoAxeViolations(container);
   });
 });

@@ -36,12 +36,14 @@ export const navDefault: NavConfig = {
     { key: 'webhooks', label: 'Webhooks', href: '/admin/webhooks', icon: 'webhook', position: 7 },
     { key: 'audit', label: 'Audit', href: '/admin/audit', icon: 'list', position: 8 },
     { key: 'coupons', label: 'Coupons', href: '/admin/coupons', icon: 'tag', position: 9 },
+    // L'atelier de l'upsell : après « Coupons » (05-back-office/navigation.md §1).
+    { key: 'upsell', label: 'Upsell', href: '/admin/upsell', icon: 'layers', position: 10 },
     {
       key: 'settings',
       label: 'Réglages',
       href: '/admin/settings',
       icon: 'gear',
-      position: 10,
+      position: 11,
       requiresRole: 'admin',
     },
   ],
@@ -72,6 +74,7 @@ export const rbacDefault: RbacConfig = {
       legal: ['read', 'write', 'publish', 'delete'],
       'content-studio': ['read', 'write', 'publish', 'delete'],
       coupons: ['read', 'write', 'publish', 'delete'],
+      upsell: ['read', 'write', 'publish', 'delete'],
     },
     admin: {
       components: ['read', 'write', 'publish'],
@@ -83,6 +86,7 @@ export const rbacDefault: RbacConfig = {
       legal: ['read', 'write', 'publish'],
       'content-studio': ['read', 'write', 'publish'],
       coupons: ['read', 'write', 'publish'],
+      upsell: ['read', 'write', 'publish'],
     },
     editor: {
       components: ['read', 'write'],
@@ -94,6 +98,7 @@ export const rbacDefault: RbacConfig = {
       legal: ['read', 'write'],
       'content-studio': ['read', 'write'],
       coupons: ['read', 'write'],
+      upsell: ['read', 'write'],
     },
     viewer: {
       components: ['read'],
@@ -105,6 +110,7 @@ export const rbacDefault: RbacConfig = {
       legal: ['read'],
       'content-studio': ['read'],
       coupons: ['read'],
+      upsell: ['read'],
     },
   },
 };

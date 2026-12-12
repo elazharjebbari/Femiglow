@@ -1,0 +1,100 @@
+# Règles vérifiables par une machine. Source : principes.md. Utilisé par src/lib/upsell/content-lint.ts
+# (éditeur de présentation de l'admin) et par les tests. niveau: bloquant = publication refusée ; avertissement = signalé.
+
+contenu:
+  - id: C6-exclamation
+    niveau: bloquant
+    regle: "aucun point d'exclamation (! ou ！) dans un bloc de texte"
+  - id: C6-emoji
+    niveau: bloquant
+    regle: "aucun emoji ni pictogramme Unicode dans un bloc de texte"
+  - id: C6-majuscules
+    niveau: bloquant
+    regle: "aucun mot de 4 lettres ou plus entièrement en majuscules (hors sigle autorisé : MAD)"
+  - id: AR12-devise
+    niveau: bloquant
+    regle: "aucune devise écrite en dur dans un bloc de texte (MAD, dirham, درهم, et l'ancien sigle du brief) : les montants viennent des variables de prix, déjà formatées par le formateur du formulaire"
+  - id: C6-mots-interdits
+    niveau: bloquant
+    regle: "mots interdits, insensible à la casse"
+    liste_fr: ["promo", "deal", "discount", "exclusif", "exclusive", "vip", "dernière chance", "vite", "dépêchez", "gratuit*", "offre limitée", "stock limité", "plus que"]
+    liste_ar: ["عرض محدود", "آخر فرصة", "سارعي", "بلاش*"]
+    note: "* « gratuit » / « بلاش » : autorisé seulement dans l'expression « livraison du 2e kit offerte » ; préférer « offerte »"
+  - id: C3-cadeau-remise
+    niveau: avertissement
+    regle: "le titre ne contient pas à la fois un mot de cadeau (cadeau, offrir, هدية) et un mot de remise (moitié prix, -x %, réduction)"
+  - id: C5-negatif
+    niveau: bloquant
+    regle: "le libellé de la case ne commence pas par « Non », « Ne pas », « Je ne »"
+  - id: C7-longueur-titre
+    niveau: bloquant
+    regle: "titre ≤ 60 caractères (variables remplacées par des valeurs d'exemple)"
+  - id: C7-longueur-sous-texte
+    niveau: bloquant
+    regle: "sous-texte ≤ 70 caractères"
+  - id: B1-supplement
+    niveau: avertissement
+    regle: "le bloc titre ou le bloc prix contient {{prix}} (le supplément) ; {{total}} n'apparaît que dans les blocs de l'état coché (titre_coche, detail_coche)"
+  - id: B2-reference
+    niveau: avertissement
+    regle: "si l'offre a un prix de référence, {{prix_reference}} (bloc prix_reference, distinct du bloc prix : AR11) ou {{economie}} apparaît dans la présentation"
+  - id: B9-assurances
+    niveau: avertissement
+    regle: "le sous-texte mentionne au moins une assurance : colis, livraison, paiement à la livraison"
+  - id: C9-preuve-sociale
+    niveau: bloquant
+    regle: "{{taux_prise}} n'est autorisé que si le taux mesuré sur 30 jours est ≥ 20 % avec au moins 200 commandes"
+  - id: R3-rarete
+    niveau: bloquant
+    regle: "aucune mention de durée ou de quantité restante (« aujourd'hui seulement », « plus que 3 »)"
+  - id: LANGUES
+    niveau: bloquant
+    regle: "chaque bloc obligatoire est rempli en fr et en ar avant publication"
+  - id: VARIABLES
+    niveau: bloquant
+    regle: "toute variable {{…}} utilisée figure dans referentiel.yaml > variables_de_texte (plus taux_prise)"
+
+forme:
+  - id: D1-style
+    niveau: bloquant
+    regle: "style choisi dans la liste fermée : fond ∈ {ivoire, sable, sauge_pale, rose_poudre} ; bordure ∈ {aucune, fine, pointilles}, et bordure = aucune si le fond n'est pas ivoire (un seul trait distinctif) ; accent ∈ {sauge_profond, or_poudre, encre} ; or_poudre : décor seulement, jamais du texte ; prix barré jamais en gris_sauge (AR17)"
+  - id: D2-grenat
+    niveau: bloquant
+    regle: "aucune couleur hors charte dans la carte (src/styles/tokens.css fait foi) ; le grenat et tout rouge y sont refusés ; le total existant n'est pas concerné (AR13)"
+  - id: D3-cible
+    niveau: bloquant
+    regle: "zone tactile ≥ 56 px de haut ; case visible ≥ 24 px"
+  - id: D4-contraste
+    niveau: bloquant
+    regle: "contraste texte ≥ 4.5 ; contour de case ≥ 3.0 ; calculé sur les jetons de tokens.css pour chaque combinaison fond × accent autorisée"
+  - id: A3-hauteur
+    niveau: avertissement
+    regle: "hauteur repliée estimée ≤ 76 px à 360 px de large (carte_photo : ≤ 88 px)"
+  - id: D9-image
+    niveau: avertissement
+    regle: "image carrée, ≥ 168 px de côté à la source (56 px × 3), poids ≤ 40 Ko"
+
+offre:
+  - id: B10-seuil
+    niveau: avertissement
+    regle: "dans chaque cas de prix (avec code : 99 + 59 = 158 ; sans code : 199 + 99 = 298), le total à deux kits ne franchit pas un multiple de 100 de plus que le kit seul sans que ce soit voulu"
+  - id: PRIX-COHERENT
+    niveau: bloquant
+    regle: "unitPriceCents > 0 (prix sans code) ; unitPriceWithCodeCents nul ou compris entre 1 et unitPriceCents (prix avec code promo, AR28) ; compareAtUnitPriceCents nul ou strictement supérieur à unitPriceCents"
+  - id: SKU-EXISTE
+    niveau: bloquant
+    regle: "chaque ligne de l'offre vise une variante de produit existante et active"
+
+experience:
+  - id: F2-temoin
+    niveau: bloquant
+    regle: "exactement un bras témoin, sans présentation, de poids ≥ holdout_pct"
+  - id: F3-nombre-de-bras
+    niveau: avertissement
+    regle: "plus de 4 bras : afficher la durée estimée d'après le trafic des 14 derniers jours"
+  - id: F8-fige
+    niveau: bloquant
+    regle: "un bras d'une expérience en cours vise une présentation publiée et figée (version) ; la modifier exige un nouveau bras"
+  - id: UNE-SEULE
+    niveau: bloquant
+    regle: "une seule expérience en cours par emplacement"

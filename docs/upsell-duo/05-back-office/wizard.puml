@@ -1,0 +1,80 @@
+@startuml wizard-upsell
+title Mise en place guidée — /admin/upsell/setup
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #A8A29E
+skinparam ActivityDiamondBackgroundColor #FAFAF9
+skinparam ActivityDiamondBorderColor #78716C
+skinparam ArrowColor #57534E
+skinparam NoteBackgroundColor #FEF3C7
+skinparam NoteBorderColor #D97706
+
+start
+
+if (Brouillons de l'assistant\ndéjà en base ?) then (oui)
+  :Proposer « Reprendre à l'étape n »\nou « Recommencer »;
+else (non)
+endif
+
+partition "1 — Offre" {
+  :Formulaire prérempli\nDuo maman · 59 MAD avec code, 99 MAD sans;
+  while (PRIX-COHERENT, SKU-EXISTE,\nclé libre, stock > 0 ?) is (non)
+    :Message sous le champ fautif;
+  endwhile (oui)
+  :POST /api/admin/upsell/offers\n(brouillon);
+}
+
+partition "2 — Présentation" {
+  :Gabarit carte_case\ntextes de départ FR et AR;
+  while (Règles bloquantes de regles.yaml\net LANGUES respectées ?) is (non)
+    :Panneau de conformité :\nerreurs à corriger;
+  endwhile (oui)
+  :POST /api/admin/upsell/presentations\n(brouillon);
+}
+
+partition "3 — Aperçu" {
+  :Planche des 8 combinaisons\nFR/AR × décochée/cochée × 360/390;
+  :Relecture : 4 cases à cocher;
+  if (Droit upsell:publish ?) then (non)
+    :« Demandez à un administrateur\nde publier cette présentation »;
+    stop
+  else (oui)
+  endif
+  :POST /api/admin/upsell/preview;
+  :POST …/presentations/[id]/publish;
+  note right
+    Seule action irréversible
+    avant le lancement :
+    la présentation est figée.
+  end note
+}
+
+partition "4 — Expérience" {
+  :Témoin 50 % · A 50 %\nparts fixes · 7 jours · 400 fiches par bras\nbascule automatique : non;
+  :Durée estimée d'après\nle trafic des 14 derniers jours;
+  while (F2-temoin, F8-fige,\nparts = 100, seuils ≥ 7 j et 400 ?) is (non)
+    :Message à côté du champ;
+  endwhile (oui)
+  :POST /api/admin/upsell/experiments\n(brouillon);
+}
+
+partition "5 — Lancement" {
+  :Récapitulatif + liste de contrôle;
+  while (Serveur actif, aucune autre expérience,\nstock, test CRM et équipe confirmés ?) is (non)
+    :Contrôle en échec affiché\navec le lien pour le corriger;
+  endwhile (oui)
+  :Confirmation « Lancer l'expérience ? »;
+  :PATCH /offers/[id] {status: active};
+  :PATCH /settings {enabled: true}\n(si demandé);
+  :POST /experiments/[id]/start;
+  if (Lancement réussi ?) then (oui)
+    :Écran de fin\n« Premiers chiffres demain »;
+  else (non)
+    :État sûr : rien n'est affiché\nsans expérience en cours.\n« Réessayer le lancement »;
+  endif
+}
+
+stop
+@enduml

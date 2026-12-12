@@ -45,20 +45,111 @@ function buildUserData(ctx: DispatchContext): Record<string, unknown> {
   };
 }
 
+/**
+ * AR20 — liste blanche des paramètres d'un achat recopiés dans `custom_data`.
+ * Ce sont les clés envoyées avant l'upsell par les émetteurs de `purchase`
+ * (formulaire /kit, /commander, page de remerciement) et de `purchase_server`
+ * (Stripe). `upsell_selected`, `upsell_value` et `upsell_arm` n'y figurent
+ * pas : ils restent dans le `dataLayer` et dans les événements internes (D12).
+ * Une clé nouvelle n'atteint Meta que si on l'ajoute ici.
+ */
+export const META_CUSTOM_DATA_KEYS = [
+  'form_id',
+  'form_mode',
+  'step_name',
+  'variant_key',
+  'lead_id',
+  'schema_version',
+  'transaction_id',
+  'currency',
+  'value',
+  'items',
+  'tax',
+  'shipping',
+  'coupon',
+  'payment_type',
+  'meta_purchase_eid',
+  'step2_variant',
+  'payment_intent_id',
+  'stripe_event_type',
+] as const;
+
+const META_CUSTOM_DATA_KEY_SET: ReadonlySet<string> = new Set(META_CUSTOM_DATA_KEYS);
+
+type TrackedItem = Record<string, unknown>;
+
+/** Unités d'une ligne : sa quantité si elle est valide, sinon 1. */
+function itemUnits(item: TrackedItem): number {
+  return typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 1;
+}
+
+/**
+ * `contents`, `content_ids` et `num_items` (D12, AR20). Une entrée par produit :
+ * deux lignes du même identifiant (kit + kit duo) sont réunies, au prix moyen.
+ * Une ligne seule de son identifiant est rendue comme avant l'upsell.
+ */
+function buildContents(rawItems: unknown[]): {
+  contents: Array<Record<string, unknown>>;
+  contentIds: unknown[];
+  numItems: number;
+} {
+  const groups: Array<{ id: unknown; lines: TrackedItem[] }> = [];
+  const byId = new Map<string, { id: unknown; lines: TrackedItem[] }>();
+  let numItems = 0;
+  for (const raw of rawItems) {
+    const item: TrackedItem = raw && typeof raw === 'object' ? (raw as TrackedItem) : {};
+    numItems += itemUnits(item);
+    const id = item.item_id;
+    const key = typeof id === 'string' || typeof id === 'number' ? String(id) : null;
+    const existing = key === null ? undefined : byId.get(key);
+    if (existing) {
+      existing.lines.push(item);
+      continue;
+    }
+    const group = { id, lines: [item] };
+    groups.push(group);
+    if (key !== null) byId.set(key, group);
+  }
+  const contents = groups.map((group) => {
+    const first = group.lines[0];
+    if (group.lines.length === 1 && first) {
+      return { id: first.item_id, quantity: first.quantity ?? 1, item_price: first.price };
+    }
+    const quantity = group.lines.reduce((n, line) => n + itemUnits(line), 0);
+    const priced = group.lines.some((line) => typeof line.price === 'number');
+    const amount = group.lines.reduce(
+      (n, line) => n + (typeof line.price === 'number' ? line.price : 0) * itemUnits(line),
+      0,
+    );
+    return {
+      id: group.id,
+      quantity,
+      item_price: priced ? Math.round((amount / quantity) * 100) / 100 : undefined,
+    };
+  });
+  return { contents, contentIds: groups.map((group) => group.id), numItems };
+}
+
 function buildCustomData(eventName: string, params: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...params };
+  let out: Record<string, unknown>;
+  if (PURCHASE_EVENT_NAMES.has(eventName)) {
+    // Liste blanche (AR20), dans l'ordre des paramètres reçus.
+    out = {};
+    for (const [key, value] of Object.entries(params)) {
+      if (META_CUSTOM_DATA_KEY_SET.has(key)) out[key] = value;
+    }
+  } else {
+    out = { ...params };
+  }
   if (eventName === 'purchase' && params.transaction_id) {
     out.order_id = String(params.transaction_id);
   }
   if (Array.isArray(params.items)) {
-    out.contents = (params.items as Array<Record<string, unknown>>).map((item) => ({
-      id: item.item_id,
-      quantity: item.quantity ?? 1,
-      item_price: item.price,
-    }));
-    out.content_ids = (params.items as Array<Record<string, unknown>>).map((item) => item.item_id);
+    const { contents, contentIds, numItems } = buildContents(params.items as unknown[]);
+    out.contents = contents;
+    out.content_ids = contentIds;
     out.content_type = 'product';
-    out.num_items = (params.items as unknown[]).length;
+    out.num_items = numItems; // unités, pas lignes (D12)
   }
   return out;
 }

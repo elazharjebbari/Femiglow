@@ -41,12 +41,14 @@ describe('LeadCaptureStep — numéro pré-rempli', () => {
     ['espaces insécables', '+212 612 345 678'],
     ['chiffres arabes', '٠٦١٢٣٤٥٦٧٨'],
     ['indicatif en chiffres arabes', '+٢١٢٦١٢٣٤٥٦٧٨'],
-  ])('%s', async (_name, value) => {
+  ])('%s', async (name, value) => {
     render(<LeadCaptureStep />);
     fireEvent.change(phoneInput(), { target: { value } });
-    await waitFor(() => expect(phoneInput().value).toBe('06 12 34 56 78'));
+    // La forme choisie est gardée : locale (06…) ou internationale (+212…).
+    const local = /^(local|national|chiffres arabes)/u.test(name);
+    await waitFor(() => expect(phoneInput().value).toBe(local ? '06 12 34 56 78' : '+212 6 12 34 56 78'));
     expect(useWizardStore.getState().leadDraft.phone.replace(/\D/g, '')).toBe('0612345678');
-    expect(screen.queryByText(/Numéro à 9 chiffres/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Numéro à 9 chiffres|incomplet|étranger|marocain \(/)).not.toBeInTheDocument();
     expect(phoneInput()).not.toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -60,12 +62,23 @@ describe('LeadCaptureStep — numéro pré-rempli', () => {
   it('un numéro vraiment invalide reste refusé', async () => {
     render(<LeadCaptureStep />);
     fireEvent.change(phoneInput(), { target: { value: '0112345678' } });
-    expect(await screen.findByText(/Numéro à 9 chiffres/)).toBeInTheDocument();
+    expect(await screen.findByText(/ne ressemble pas à un numéro marocain/)).toBeInTheDocument();
   });
 
   it('un numéro étranger reste refusé', async () => {
     render(<LeadCaptureStep />);
     fireEvent.change(phoneInput(), { target: { value: '+33612345678' } });
-    expect(await screen.findByText(/Numéro à 9 chiffres/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ce numéro est étranger \(\+33\)/)).toBeInTheDocument();
+    // Affiché en entier : plus jamais « 33 61 23 45 67 ».
+    expect(phoneInput().value).toBe('+33 6 12 34 56 78');
+  });
+
+  it('numéro incomplet : pas de reproche pendant la frappe, message une fois le champ quitté', async () => {
+    render(<LeadCaptureStep />);
+    fireEvent.change(phoneInput(), { target: { value: '0612' } });
+    await waitFor(() => expect(phoneInput().value).toBe('06 12'));
+    expect(screen.queryByText(/incomplet/)).not.toBeInTheDocument();
+    fireEvent.blur(phoneInput());
+    expect(await screen.findByText(/Numéro incomplet/)).toBeInTheDocument();
   });
 });

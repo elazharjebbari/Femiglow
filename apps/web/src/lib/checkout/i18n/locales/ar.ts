@@ -154,7 +154,12 @@ export const dictionaryAr: WizardDictionary = {
     // La séquence latine du numéro est encadrée par des isolats bidi
     // (U+2066 LRI … U+2069 PDI) pour garder l'ordre +212 6 XX… intact dans
     // un contexte RTL, sinon les groupes de chiffres sont ré-ordonnés.
-    phoneHint: 'رقم هاتف محمول مغربي. الصيغة ⁦+212 6 XX XX XX XX⁩.',
+    phoneHint: 'رقم مغربي: ⁦06…⁩ أو ⁦07…⁩ أو ⁦05…⁩ أو ⁦+212…⁩',
+    phoneErrorRequired: 'رقم هاتفكِ، من أجل التوصيل.',
+    phoneErrorIncomplete: 'الرقم غير مكتمل: 10 أرقام، مثلًا ⁦06 12 34 56 78⁩.',
+    phoneErrorInvalid: 'هذا لا يبدو رقمًا مغربيًا (⁦06⁩ أو ⁦07⁩ أو ⁦05⁩).',
+    phoneErrorForeign: (cc) =>
+      `هذا رقم أجنبي${cc ? ` (⁦+${cc}⁩)` : ''}. عامل التوصيل واتصال التأكيد يحتاجان رقمًا مغربيًا: ⁦06…⁩ أو ⁦07…⁩ أو ⁦+212…⁩`,
     // Kolenda §5 W1 (P2) — le CTA porte la réassurance « paiement à la
     // livraison » (désamorce la peur du paiement upfront), comme l'override FR.
     ctaDefault: 'متابعة · الدفع عند الاستلام',
@@ -244,5 +249,14 @@ export const dictionaryAr: WizardDictionary = {
     notifyErrorDefault: 'تعذر التسجيل. أعد المحاولة لاحقاً.',
     notifyErrorUnexpected: 'خطأ غير متوقع.',
     unavailable: 'المخزون غير متاح.',
+  },
+  upsell: {
+    announceAdded: 'أُضيف الكيت الثاني.',
+    announceRemoved: 'أُزيل الكيت الثاني.',
+    announcePriceChanged: 'تم تحديث سعر الكيت الثاني.',
+    // Le duel « كيتان » porte le nombre : `kits` n'est pas repris (textes.csv).
+    thankYouContent: (_kits, total) => `كيتان · ${total} + التوصيل`,
+    thankYouUnavailable: 'كيت واحد. الكيت الثاني لم يعد متوفرًا.',
+    recapDuoLine: (price) => `منها الكيت الثاني ${price}`,
   },
 };

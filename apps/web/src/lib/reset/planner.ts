@@ -19,6 +19,10 @@ const DOMAIN_TABLES: Record<string, string[]> = {
     'products', 'product_variants', 'product_snapshots', 'product_stock', 'product_stock_movements',
     'form_config', 'form_config_history', 'form_variant_assignment',
     'checkout_idempotency', 'delivery_cities', 'coupons', 'coupon_events', 'coupon_grants',
+    // Upsell « 2e kit » (migration 0089) : des dépendantes vers les parentes.
+    // `upsell_settings` (une seule ligne, posée par la migration) n'est pas purgée.
+    'upsell_assignment', 'upsell_decision_log', 'upsell_arm', 'upsell_experiment',
+    'upsell_presentation', 'upsell_offer',
   ],
   content: [
     'site_components', 'component_field_bindings', 'component_field_history',

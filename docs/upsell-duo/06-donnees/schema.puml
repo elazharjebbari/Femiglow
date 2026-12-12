@@ -1,0 +1,198 @@
+@startuml schema-upsell
+' Diagramme entité-relation de l'upsell « 2e kit ».
+' Les tables existantes (orders, order_items, chat_lead, media, admin_users)
+' ne montrent que les colonnes utiles ; les colonnes ajoutées sont marquées « + ».
+hide circle
+hide methods
+skinparam linetype ortho
+skinparam shadowing false
+skinparam class {
+  BackgroundColor White
+  BorderColor #555555
+  ArrowColor #555555
+}
+skinparam class<<existante>> {
+  BackgroundColor #F3F0EA
+}
+
+title Upsell « 2e kit » — tables et relations (migration 0089_upsell_init)
+
+entity "upsell_settings" as settings {
+  * id : text <<PK>> = 'default'
+  --
+  * enabled : boolean = false
+  * holdout_default_pct : integer = 10
+  * guardrail_drop_bp : integer = 150
+  * updated_at : timestamptz
+  updated_by : text <<FK admin_users>>
+}
+
+entity "upsell_offer" as offer {
+  * id : text <<PK>>  (uof_)
+  --
+  * key : text <<unique>>
+  * name : text
+  * type : text  (extra_unit | other_product)
+  * status : text  (draft | active | archived)
+  * lines : jsonb
+  * eligibility : jsonb
+  * crm_label : text
+  * max_per_order : integer = 1
+  * created_at, updated_at : timestamptz
+  created_by : text <<FK admin_users>>
+}
+
+entity "upsell_presentation" as presentation {
+  * id : text <<PK>>  (upr_)
+  --
+  * offer_id : text <<FK>>
+  * name : text
+  * template : text
+  * placement : text = 'step2_inline'
+  * content : jsonb
+  * style : jsonb
+  media_id : text <<FK media>>
+  * status : text  (draft | published | archived)
+  * version : integer = 1
+  source_presentation_id : text <<FK upsell_presentation>>
+  published_at : timestamptz
+  * created_at, updated_at : timestamptz
+  created_by : text <<FK admin_users>>
+}
+
+entity "upsell_experiment" as experiment {
+  * id : text <<PK>>  (uex_)
+  --
+  * key : text <<unique>>
+  * name : text
+  * status : text  (draft | running | paused | completed)
+  * placement : text
+  * strategy : text  (fixed | test_and_roll | thompson)
+  * strategy_config : jsonb
+  * holdout_pct : integer = 10
+  * auto_switch : boolean = false
+  * min_days : integer = 7
+  * min_per_arm : integer = 400
+  started_at, ended_at : timestamptz
+  winner_arm_id : text <<FK>>
+  weights_updated_at : timestamptz
+  * created_at, updated_at : timestamptz
+  created_by : text <<FK admin_users>>
+}
+
+entity "upsell_arm" as arm {
+  * id : text <<PK>>  (uar_)
+  --
+  * experiment_id : text <<FK>>
+  * key : text
+  * label : text
+  * is_control : boolean
+  presentation_id : text <<FK>>  (nul pour le témoin)
+  * base_weight_bp : integer
+  * weight_bp : integer
+  * status : text  (active | paused | winner | stopped)
+  * created_at, updated_at : timestamptz
+}
+
+entity "upsell_assignment" as assignment {
+  * id : text <<PK>>  (uas_)
+  --
+  * experiment_id : text <<FK>>
+  * arm_id : text <<FK>>
+  * chat_lead_id : text <<FK>>
+  anonymous_id : text
+  * locale : text  (fr | ar | en)
+  device : text
+  * assigned_at : timestamptz
+  exposed_at : timestamptz
+  selected_at : timestamptz
+  unselected_at : timestamptz
+  * selected_final : boolean = false
+  order_id : text <<FK>>
+  order_net_cents : integer
+  * upsell_cents : integer = 0
+  * forced : boolean = false
+  * updated_at : timestamptz
+}
+
+entity "upsell_decision_log" as decision {
+  * id : text <<PK>>  (udl_)
+  --
+  * experiment_id : text <<FK>>
+  * at : timestamptz
+  * kind : text  (weights | pause_arm | winner | manual | rollback | alert)
+  * detail : jsonb
+  * actor : text = 'system'
+}
+
+entity "chat_lead" as lead <<existante>> {
+  * id : text <<PK>>  (cl_)
+  --
+  phone_e164, first_name, shipping_city, …
+  cart_snapshot : jsonb
+  cart_total_cents : integer
+  purchased_at : timestamptz
+  + upsell_state : jsonb
+}
+
+entity "orders" as orders <<existante>> {
+  * id : text <<PK>>  (o_)
+  --
+  chat_lead_id : text  (sans clé étrangère)
+  * total_cents : integer
+  coupon_code : text
+  * discount_cents : integer
+  * shipping_cents : integer
+  + upsell_cents : integer = 0
+  + upsell_arm_id : text <<FK>>
+}
+
+entity "order_items" as items <<existante>> {
+  * id : text <<PK>>  (oi_)
+  --
+  * order_id : text <<FK>>
+  * sku : text
+  * name : text
+  * quantity : integer
+  * unit_price_cents : integer
+  + line_kind : text = 'main'
+  + upsell_offer_id : text <<FK>>
+  + compare_at_unit_price_cents : integer
+}
+
+entity "media" as media <<existante>> {
+  * id : text <<PK>>
+}
+
+offer ||--o{ presentation : "offer_id\nRESTRICT"
+media |o--o{ presentation : "media_id\nSET NULL"
+experiment ||--o{ arm : "experiment_id\nCASCADE"
+presentation |o--o{ arm : "presentation_id\nRESTRICT"
+arm |o--o{ experiment : "winner_arm_id\nSET NULL"
+experiment ||--o{ assignment : "experiment_id\nRESTRICT"
+arm ||--o{ assignment : "arm_id\nRESTRICT"
+lead ||--o{ assignment : "chat_lead_id\nCASCADE"
+orders |o--o{ assignment : "order_id\nSET NULL"
+experiment ||--o{ decision : "experiment_id\nCASCADE"
+orders ||--o{ items : "order_id\nCASCADE (existant)"
+offer |o--o{ items : "upsell_offer_id\nSET NULL"
+arm |o--o{ orders : "upsell_arm_id\nSET NULL"
+lead |o..o{ orders : "chat_lead_id\n(lien logique)"
+
+note bottom of assignment
+  Unique (chat_lead_id, experiment_id) :
+  une fiche garde son bras.
+  Créée à l'entrée à l'étape 2, témoin compris.
+end note
+
+note bottom of arm
+  Unique partiel : un seul témoin par expérience.
+  CHECK : témoin sans présentation,
+  autres bras avec présentation.
+end note
+
+note top of experiment
+  Unique partiel sur placement
+  quand status = 'running'.
+end note
+@enduml

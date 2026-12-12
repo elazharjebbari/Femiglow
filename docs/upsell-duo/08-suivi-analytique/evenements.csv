@@ -1,0 +1,46 @@
+evenement,statut,declencheur,parametre,type,obligatoire,exemple,portee,fichier_a_modifier
+upsell_view,nouveau,"L'encadré est visible à 50 % au moins pendant 1 s d'affilée (IntersectionObserver, seuil 0.5, minuterie 1000 ms). Une seule fois par fiche : le hook garde l'envoi en mémoire et dans le store (upsell.viewSent). Jamais émis pour le témoin.",upsell_experiment,"chaîne, ^uex_[a-z0-9]{8,32}$",oui,uex_k3v9m2c8x1p0q7w4t6za,interne,"src/lib/upsell/tracking-events.ts ; src/lib/tracking/schemas.ts ; src/lib/tracking/first-party-events.ts ; src/components/checkout/upsell/use-upsell.ts"
+upsell_view,nouveau,idem,upsell_arm,"chaîne, ^uar_[a-z0-9]{8,32}$",oui,uar_b7n4x0s2k9d1f6h3j5lq,interne,idem
+upsell_view,nouveau,idem,upsell_offer,"chaîne, ^uof_[a-z0-9]{8,32}$",oui,uof_duo0maman0v1a2b3c4d5,interne,idem
+upsell_view,nouveau,idem,upsell_presentation,"chaîne, ^upr_[a-z0-9]{8,32}$",oui,upr_carte0case0v1x2y3z4a,interne,idem
+upsell_view,nouveau,idem,upsell_placement,"énumération : step2_inline | after_confirm | thank_you",oui,step2_inline,interne,idem
+upsell_view,nouveau,idem,upsell_price,"nombre ≥ 0, en MAD (pas en centimes), plafonné à 100000. Prix du cas en cours : 59 avec un code promo, 99 sans (AR28)",oui,59,interne,idem
+upsell_view,nouveau,idem,locale,"énumération : fr | ar | en (langue d'affichage)",oui,ar,interne,idem
+upsell_view,nouveau,idem,ms_since_step_view,"entier ≥ 0, plafonné à 3600000 : temps entre l'arrivée à l'étape 2 et la vue",non,4200,interne,idem
+upsell_select,nouveau,"Changement de la case de décochée à cochée (événement change de l'input, clavier compris). Émis à chaque coche, sans fenêtre anti-doublon.",upsell_experiment,"chaîne, ^uex_[a-z0-9]{8,32}$",oui,uex_k3v9m2c8x1p0q7w4t6za,interne,"src/lib/upsell/tracking-events.ts ; src/lib/tracking/schemas.ts ; src/lib/tracking/first-party-events.ts ; src/components/checkout/upsell/use-upsell.ts"
+upsell_select,nouveau,idem,upsell_arm,"chaîne, ^uar_[a-z0-9]{8,32}$",oui,uar_b7n4x0s2k9d1f6h3j5lq,interne,idem
+upsell_select,nouveau,idem,upsell_offer,"chaîne, ^uof_[a-z0-9]{8,32}$",oui,uof_duo0maman0v1a2b3c4d5,interne,idem
+upsell_select,nouveau,idem,upsell_presentation,"chaîne, ^upr_[a-z0-9]{8,32}$",oui,upr_carte0case0v1x2y3z4a,interne,idem
+upsell_select,nouveau,idem,upsell_placement,"énumération : step2_inline | after_confirm | thank_you",oui,step2_inline,interne,idem
+upsell_select,nouveau,idem,upsell_price,"nombre ≥ 0, en MAD",oui,59,interne,idem
+upsell_select,nouveau,idem,locale,"énumération : fr | ar | en",oui,fr,interne,idem
+upsell_select,nouveau,idem,ms_since_view,"entier ≥ 0, plafonné à 3600000 : temps entre la vue et cette coche",non,2600,interne,idem
+upsell_select,nouveau,idem,toggle_count,"entier de 1 à 50 : rang de ce changement sur la fiche (1 = première coche)",oui,1,interne,idem
+upsell_unselect,nouveau,"Changement de la case de cochée à décochée. Émis à chaque décoche.",upsell_experiment,"chaîne, ^uex_[a-z0-9]{8,32}$",oui,uex_k3v9m2c8x1p0q7w4t6za,interne,"src/lib/upsell/tracking-events.ts ; src/lib/tracking/schemas.ts ; src/lib/tracking/first-party-events.ts ; src/components/checkout/upsell/use-upsell.ts"
+upsell_unselect,nouveau,idem,upsell_arm,"chaîne, ^uar_[a-z0-9]{8,32}$",oui,uar_b7n4x0s2k9d1f6h3j5lq,interne,idem
+upsell_unselect,nouveau,idem,upsell_offer,"chaîne, ^uof_[a-z0-9]{8,32}$",oui,uof_duo0maman0v1a2b3c4d5,interne,idem
+upsell_unselect,nouveau,idem,upsell_presentation,"chaîne, ^upr_[a-z0-9]{8,32}$",oui,upr_carte0case0v1x2y3z4a,interne,idem
+upsell_unselect,nouveau,idem,upsell_placement,"énumération : step2_inline | after_confirm | thank_you",oui,step2_inline,interne,idem
+upsell_unselect,nouveau,idem,upsell_price,"nombre ≥ 0, en MAD",oui,59,interne,idem
+upsell_unselect,nouveau,idem,locale,"énumération : fr | ar | en",oui,fr,interne,idem
+upsell_unselect,nouveau,idem,ms_since_select,"entier ≥ 0, plafonné à 3600000 : temps resté coché",non,8100,interne,idem
+upsell_unselect,nouveau,idem,toggle_count,"entier de 1 à 50 : rang de ce changement sur la fiche",oui,2,interne,idem
+upsell_details_open,nouveau,"Première ouverture du détail dépliable, pour les gabarits qui en ont un. Une fois par fiche.",upsell_experiment,"chaîne, ^uex_[a-z0-9]{8,32}$",oui,uex_k3v9m2c8x1p0q7w4t6za,interne,"src/lib/upsell/tracking-events.ts ; src/lib/tracking/schemas.ts ; src/lib/tracking/first-party-events.ts ; gabarits de src/components/checkout/upsell/templates/"
+upsell_details_open,nouveau,idem,upsell_arm,"chaîne, ^uar_[a-z0-9]{8,32}$",oui,uar_b7n4x0s2k9d1f6h3j5lq,interne,idem
+upsell_details_open,nouveau,idem,upsell_offer,"chaîne, ^uof_[a-z0-9]{8,32}$",oui,uof_duo0maman0v1a2b3c4d5,interne,idem
+upsell_details_open,nouveau,idem,upsell_presentation,"chaîne, ^upr_[a-z0-9]{8,32}$",oui,upr_carte0case0v1x2y3z4a,interne,idem
+upsell_details_open,nouveau,idem,upsell_placement,"énumération : step2_inline | after_confirm | thank_you",oui,step2_inline,interne,idem
+upsell_details_open,nouveau,idem,upsell_price,"nombre ≥ 0, en MAD",oui,59,interne,idem
+upsell_details_open,nouveau,idem,locale,"énumération : fr | ar | en",oui,ar,interne,idem
+purchase,modifié,"Inchangé : réponse 2xx de POST /api/checkout/order, avant le passage au remerciement.",value,"nombre > 0, en MAD. Formule inchangée (total du serveur, livraison comprise) ; le total contient désormais le 2e kit s'il est commandé.",oui,193 (exemple : 99 +59 + 35 de livraison),"relayé (Meta, TikTok, Google Ads et GA4 par GTM)",src/lib/checkout/state/use-wizard-mutations.ts
+purchase,modifié,idem,items,"tableau de lignes (itemSchema strict). Vient du panier composé par composeCart(), plus du panier du store. La ligne d'upsell : item_id = SKU du kit, item_name = « Kit duo », price = 59 (99 sans code promo), quantity = 1, item_variant = « upsell ».",non,"[{item_id:FEMI-KIT-100,price:99,quantity:1},{item_id:FEMI-KIT-100,item_name:Kit duo,item_variant:upsell,price:60,quantity:1}]","relayé (Meta et TikTok par le serveur ; les balises GTM de l'export du 03/06/2026 ne lisent pas items)",src/lib/checkout/state/use-wizard-mutations.ts
+purchase,modifié,idem,upsell_selected,"booléen. Présent seulement si la fiche est dans une expérience (témoin compris : false). Absent quand l'upsell est coupé.",non,true,"dataLayer seulement (paramètre libre) ; non relayé dans custom_data de Meta : liste blanche (AR20)","src/lib/tracking/checkout-events.ts ; src/lib/tracking/schemas.ts ; src/lib/checkout/state/use-wizard-mutations.ts"
+purchase,modifié,idem,upsell_value,"nombre ≥ 0, en MAD : montant des lignes d'upsell de la commande (réponse du serveur). 0 si non coché.",non,59,idem,idem
+purchase,modifié,idem,upsell_arm,"chaîne, ^uar_[a-z0-9]{8,32}$ : bras de la fiche",non,uar_b7n4x0s2k9d1f6h3j5lq,idem,idem
+purchase (envoi à Meta),modifié,Envoi par l'API de conversions.,num_items,"entier : somme des quantités (aujourd'hui : nombre de lignes). contents et content_ids regroupés par identifiant de produit.",—,2,relayé (Meta),src/lib/tracking/providers/meta.ts
+address_completed,modifié,"Inchangé : réponse 2xx de PATCH …/address.",value,"nombre ≥ 0, en MAD : total du panier composé (2e kit compris s'il est coché), hors livraison et hors remise, comme aujourd'hui. Aucun paramètre ajouté : le schéma est strict.",non,158,"relayé (GA4 par GTM : add_shipping_info)",src/lib/checkout/state/use-wizard-mutations.ts
+add_payment_info,modifié,"Inchangé : réponse 2xx de PATCH …/payment.",value,"nombre ≥ 0, en MAD : total du panier composé, comme address_completed. Aucun paramètre ajouté.",non,158,"relayé (Meta AddPaymentInfo, TikTok, GA4)",src/lib/checkout/state/use-wizard-mutations.ts
+lead_capture,inchangé,Étape 1 : la fiche est créée avant que l'encadré existe.,value,"nombre : panier de l'étape 1, sans 2e kit",non,99,relayé,aucun
+generate_lead,inchangé,Étape 1.,value,"nombre : panier de l'étape 1, sans 2e kit",non,99,"relayé (compté comme achat par Meta si le drapeau lead-achat est actif, voir valeur-achat-pixels.md)",aucun
+address_step_view,inchangé,Schéma strict : aucun paramètre d'upsell n'y est ajouté.,—,—,—,—,interne,aucun
+address_step_abandon,inchangé,Schéma strict : aucun paramètre d'upsell n'y est ajouté. L'abandon avec 2e kit coché se lit sur la fiche (upsell_assignment.selected_final).,—,—,—,—,interne,aucun

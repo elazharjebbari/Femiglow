@@ -1,0 +1,449 @@
+cle,ecran,texte
+upsell.commun.menu,commun,Upsell
+upsell.commun.onglet.vue,commun,Vue d'ensemble
+upsell.commun.onglet.offres,commun,Offres
+upsell.commun.onglet.presentations,commun,Présentations
+upsell.commun.onglet.experiences,commun,Expériences
+upsell.commun.onglet.reglages,commun,Réglages
+upsell.commun.bouton.assistant,commun,Mise en place guidée
+upsell.commun.fil.racine,commun,Upsell
+upsell.commun.action.enregistrer,commun,Enregistrer
+upsell.commun.action.annuler,commun,Annuler
+upsell.commun.action.reessayer,commun,Réessayer
+upsell.commun.action.ouvrir,commun,Ouvrir
+upsell.commun.action.dupliquer,commun,Dupliquer
+upsell.commun.action.archiver,commun,Archiver
+upsell.commun.action.supprimer,commun,Supprimer
+upsell.commun.action.continuer,commun,Continuer
+upsell.commun.action.retour,commun,Retour
+upsell.commun.action.en_cours,commun,En cours…
+upsell.commun.etat.brouillon,commun,Brouillon
+upsell.commun.etat.active,commun,Active
+upsell.commun.etat.publiee,commun,Publiée
+upsell.commun.etat.archivee,commun,Archivée
+upsell.commun.etat.en_cours,commun,En cours
+upsell.commun.etat.en_pause,commun,En pause
+upsell.commun.etat.terminee,commun,Terminée
+upsell.commun.exemple,commun,Chiffres d'exemple
+upsell.commun.trop_tot,commun,Trop tôt pour conclure
+upsell.commun.indicatif,commun,indicatif
+upsell.commun.devise,commun,MAD
+upsell.commun.erreur.chargement,commun,La liste n'a pas pu être chargée.
+upsell.commun.erreur.chiffres,commun,Chiffres indisponibles
+upsell.commun.erreur.droit,commun,Votre rôle ne permet pas cette action.
+upsell.commun.erreur.modifie_ailleurs,commun,Cet objet a été modifié ailleurs. Rechargez pour voir sa version.
+upsell.commun.erreur.introuvable,commun,Cet objet n'existe plus.
+upsell.commun.enregistre_a,commun,Enregistré à {heure}
+upsell.commun.non_enregistre,commun,Modifications non enregistrées
+upsell.vue.titre,vue d'ensemble,Upsell
+upsell.vue.service.actif,vue d'ensemble,En service
+upsell.vue.service.coupe_admin,vue d'ensemble,Coupé dans les réglages
+upsell.vue.service.coupe_serveur,vue d'ensemble,Coupé par le serveur
+upsell.vue.service.coupe_detail,vue d'ensemble,L'upsell est coupé. Le formulaire est identique à celui d'avant.
+upsell.vue.periode,vue d'ensemble,Période
+upsell.vue.periode.7,vue d'ensemble,7 jours
+upsell.vue.periode.14,vue d'ensemble,14 jours
+upsell.vue.periode.30,vue d'ensemble,30 jours
+upsell.vue.periode.tout,vue d'ensemble,Depuis le début
+upsell.vue.tuile.revenu,vue d'ensemble,Revenu par fiche
+upsell.vue.tuile.revenu.aide,vue d'ensemble,"Revenu commandé hors livraison, divisé par les fiches entrées à l'étape 2"
+upsell.vue.tuile.prise,vue d'ensemble,Taux de prise
+upsell.vue.tuile.prise.aide,vue d'ensemble,Commandes avec 2e kit sur les commandes des bras qui montrent un encadré
+upsell.vue.tuile.commande,vue d'ensemble,Taux de commande de l'étape 2
+upsell.vue.tuile.panier,vue d'ensemble,Panier moyen
+upsell.vue.tuile.panier.aide,vue d'ensemble,Hors livraison
+upsell.vue.tuile.temoin,vue d'ensemble,témoin {valeur}
+upsell.vue.tuile.sur,vue d'ensemble,{n} sur {total}
+upsell.vue.gardefou.respecte,vue d'ensemble,Garde-fou respecté
+upsell.vue.gardefou.surveiller,vue d'ensemble,Garde-fou à surveiller
+upsell.vue.gardefou.franchi,vue d'ensemble,Garde-fou franchi
+upsell.vue.carte.experience,vue d'ensemble,Expérience en cours
+upsell.vue.carte.experience.tete,vue d'ensemble,En tête : {bras} · {p} % d'être le meilleur
+upsell.vue.carte.experience.ouvrir,vue d'ensemble,Ouvrir l'expérience
+upsell.vue.carte.decisions,vue d'ensemble,Dernières décisions
+upsell.vue.carte.hors_site,vue d'ensemble,À suivre hors site
+upsell.vue.carte.hors_site.texte,vue d'ensemble,Retrait du 2e kit à l'appel et livraison des commandes à 2 kits : à relever dans Trello.
+upsell.vue.alertes,vue d'ensemble,Alertes
+upsell.vue.alertes.aucune,vue d'ensemble,Rien à signaler.
+upsell.vue.depuis_visite,vue d'ensemble,"Depuis votre dernière visite ({date}) : {n} décisions du système, {m} alertes."
+upsell.vue.vide.offre,vue d'ensemble,Aucune offre pour l'instant. La mise en place guidée crée la première en cinq étapes.
+upsell.vue.vide.offre.bouton,vue d'ensemble,Commencer
+upsell.vue.vide.experience,vue d'ensemble,"Aucune expérience en cours. Sans expérience, aucun encadré n'est affiché."
+upsell.vue.vide.demain,vue d'ensemble,Premiers chiffres demain.
+upsell.offres.titre,offres,Offres
+upsell.offres.nouvelle,offres,Nouvelle offre
+upsell.offres.col.offre,offres,Offre
+upsell.offres.col.type,offres,Type
+upsell.offres.col.prix,offres,Prix
+upsell.offres.col.conditions,offres,Conditions
+upsell.offres.col.presentations,offres,Présentations
+upsell.offres.col.service,offres,En service dans
+upsell.offres.col.etat,offres,État
+upsell.offres.type.extra_unit,offres,Unité supplémentaire
+upsell.offres.type.other_product,offres,Autre produit
+upsell.offres.conditions.toutes,offres,Toutes
+upsell.offres.rupture,offres,Produit en rupture
+upsell.offres.vide,offres,Aucune offre. Une offre dit ce qui est ajouté à la commande et à quel prix.
+upsell.offres.vide.filtre,offres,Aucune offre dans cet état.
+upsell.offres.confirmer.archiver,offres,Archiver {nom} ? Elle ne pourra plus être choisie dans une nouvelle expérience. Ses commandes passées restent lisibles.
+upsell.offres.confirmer.supprimer,offres,Supprimer définitivement le brouillon {nom} ?
+upsell.offres.erreur.utilisee,offres,Cette offre est utilisée par l'expérience {experience}. Arrêtez l'expérience d'abord.
+upsell.offre.champ.nom,offre,Nom
+upsell.offre.champ.cle,offre,Clé
+upsell.offre.champ.cle.aide,offre,Elle part dans la note de la commande au CRM. Figée après activation.
+upsell.offre.champ.type,offre,Type
+upsell.offre.champ.variante,offre,Produit et variante
+upsell.offre.champ.nom_ligne,offre,Nom de la ligne
+upsell.offre.champ.quantite,offre,Quantité
+upsell.offre.champ.prix,offre,Prix sans code promo
+upsell.offre.champ.prix_avec_code,offre,Prix avec code promo
+upsell.offre.champ.prix_avec_code.aide,offre,Appliqué quand un code promo valide est saisi. Vide : même prix. Un crédit de fidélité ne compte pas.
+upsell.offre.champ.prix_reference,offre,Prix de référence
+upsell.offre.champ.crm,offre,Libellé CRM
+upsell.offre.champ.max,offre,Maximum par commande
+upsell.offre.conditions,offre,Conditions
+upsell.offre.conditions.langues,offre,Langues
+upsell.offre.conditions.appareils,offre,Appareils
+upsell.offre.conditions.villes,offre,Villes
+upsell.offre.conditions.code,offre,Code promo
+upsell.offre.conditions.code.indifferent,offre,Indifférent
+upsell.offre.conditions.code.avec,offre,Avec code
+upsell.offre.conditions.code.sans,offre,Sans code
+upsell.offre.panneau.paiera,offre,Ce que la cliente paiera
+upsell.offre.panneau.economie,offre,Économie affichée
+upsell.offre.panneau.controles,offre,Contrôles
+upsell.offre.panneau.stock,offre,Stock
+upsell.offre.panneau.presentations,offre,Présentations de cette offre
+upsell.offre.panneau.experiences,offre,Expériences qui l'utilisent
+upsell.offre.panneau.aucune,offre,Aucune pour l'instant.
+upsell.offre.controle.prix,offre,Prix cohérent
+upsell.offre.controle.variante,offre,Variante active
+upsell.offre.controle.seuil,offre,Seuil rond non franchi
+upsell.offre.activer,offre,Activer
+upsell.offre.confirmer.activer,offre,Activer {nom} ? L'offre pourra être servie dès qu'une expérience en cours l'utilise.
+upsell.offre.erreur.prix_verrouille,offre,Le prix est verrouillé pendant l'expérience {experience}. Dupliquez l'offre pour tester un autre prix.
+upsell.offre.erreur.variante,offre,La variante choisie n'existe plus ou n'est plus active.
+upsell.offre.erreur.prix,offre,Le prix de référence doit être supérieur au prix.
+upsell.presentations.titre,présentations,Présentations
+upsell.presentations.nouvelle,présentations,Nouvelle présentation
+upsell.presentations.col.apercu,présentations,Aperçu
+upsell.presentations.col.presentation,présentations,Présentation
+upsell.presentations.col.offre,présentations,Offre
+upsell.presentations.col.gabarit,présentations,Gabarit
+upsell.presentations.col.langues,présentations,Langues
+upsell.presentations.col.conformite,présentations,Conformité
+upsell.presentations.col.utilisee,présentations,Utilisée par
+upsell.presentations.col.etat,présentations,État
+upsell.presentations.conforme,présentations,Conforme
+upsell.presentations.erreurs,présentations,{n} erreur(s)
+upsell.presentations.avertissements,présentations,{n} avertissement(s)
+upsell.presentations.versions_precedentes,présentations,{n} version(s) précédente(s)
+upsell.presentations.vide,présentations,Aucune présentation. Choisissez un gabarit pour composer la première.
+upsell.presentations.vide.sans_offre,présentations,Créez d'abord une offre : une présentation montre une offre.
+upsell.presentations.erreur.utilisee,présentations,Cette présentation est servie par le bras {bras} de {experience}. Arrêtez ou mettez en pause ce bras d'abord.
+upsell.editeur.contenu,éditeur,Contenu
+upsell.editeur.apercu,éditeur,Aperçu
+upsell.editeur.conformite,éditeur,Conformité
+upsell.editeur.gabarit,éditeur,Gabarit
+upsell.editeur.gabarit.carte_case,éditeur,Carte à cocher
+upsell.editeur.gabarit.carte_case.aide,éditeur,"Une carte, une case, deux lignes. Le point de départ."
+upsell.editeur.gabarit.carte_photo,éditeur,Carte avec photo
+upsell.editeur.gabarit.carte_photo.aide,éditeur,"La même, avec une vignette."
+upsell.editeur.gabarit.bascule_duo,éditeur,Bascule duo
+upsell.editeur.gabarit.bascule_duo.aide,éditeur,"Deux pastilles : 1 kit, 2 kits."
+upsell.editeur.gabarit.ligne_discrete,éditeur,Ligne discrète
+upsell.editeur.gabarit.ligne_discrete.aide,éditeur,"Une ligne avec case, sans cadre."
+upsell.editeur.emplacement,éditeur,"Étape 2, avant le bouton"
+upsell.editeur.textes,éditeur,Textes
+upsell.editeur.langue.fr,éditeur,Français
+upsell.editeur.langue.ar,éditeur,العربية
+upsell.editeur.deux_langues,éditeur,Voir les deux langues
+upsell.editeur.bloc.titre,éditeur,Titre
+upsell.editeur.bloc.prix,éditeur,Prix
+upsell.editeur.bloc.prix_reference,éditeur,Prix de référence
+upsell.editeur.bloc.assurance,éditeur,Assurance
+upsell.editeur.bloc.titre_coche,éditeur,Titre une fois coché
+upsell.editeur.bloc.detail_coche,éditeur,Détail une fois coché
+upsell.editeur.bloc.option_un,éditeur,Option 1 kit
+upsell.editeur.bloc.option_deux,éditeur,Option 2 kits
+upsell.editeur.bloc.option_un_detail,éditeur,Sous l'option 1 kit
+upsell.editeur.bloc.option_deux_detail,éditeur,Sous l'option 2 kits
+upsell.editeur.bloc.option_legende,éditeur,Nom du groupe (lecteur d'écran)
+upsell.editeur.bloc.image_alt,éditeur,Texte de remplacement de l'image
+upsell.editeur.variables,éditeur,Variables
+upsell.editeur.variable.prix,éditeur,Supplément
+upsell.editeur.variable.prix_reference,éditeur,Prix de référence
+upsell.editeur.variable.economie,éditeur,Économie
+upsell.editeur.variable.total,éditeur,Total hors livraison
+upsell.editeur.variable.prix_par_kit,éditeur,Prix par kit
+upsell.editeur.variable.nb_kits,éditeur,Nombre de kits
+upsell.editeur.variable.ville,éditeur,Ville
+upsell.editeur.variable.prenom,éditeur,Prénom
+upsell.editeur.variable.taux_prise.indisponible,éditeur,Taux mesuré : {taux} % sur 30 jours ; il faut 20 % et 200 commandes.
+upsell.editeur.darija.rappel,éditeur,L'arabe est à faire relire par une personne native avant la mise en ligne.
+upsell.editeur.darija.relu,éditeur,Relu par une personne native
+upsell.editeur.image,éditeur,Image
+upsell.editeur.image.choisir,éditeur,Choisir dans la médiathèque
+upsell.editeur.image.aide,éditeur,Deux kits ou une main qui offre. Pas de visage plein cadre.
+upsell.editeur.style,éditeur,Style
+upsell.editeur.style.fond,éditeur,Fond
+upsell.editeur.style.fond.ivoire,éditeur,Ivoire
+upsell.editeur.style.fond.sable,éditeur,Sable
+upsell.editeur.style.fond.sauge_pale,éditeur,Sauge pâle
+upsell.editeur.style.fond.rose_poudre,éditeur,Rose poudré
+upsell.editeur.style.bordure,éditeur,Bordure
+upsell.editeur.style.bordure.aucune,éditeur,Aucune
+upsell.editeur.style.bordure.fine,éditeur,Fine
+upsell.editeur.style.bordure.pointilles,éditeur,Pointillés
+upsell.editeur.style.accent,éditeur,Accent
+upsell.editeur.style.accent.sauge_profond,éditeur,Sauge profond
+upsell.editeur.style.accent.or_poudre,éditeur,Or poudré
+upsell.editeur.style.accent.encre,éditeur,Encre
+upsell.editeur.style.un_trait,éditeur,Fond et bordure ensemble : un seul trait suffit.
+upsell.editeur.apercu.langue,éditeur,Langue
+upsell.editeur.apercu.decochee,éditeur,Décochée
+upsell.editeur.apercu.cochee,éditeur,Cochée
+upsell.editeur.apercu.avec_code,éditeur,Avec code
+upsell.editeur.apercu.sans_code,éditeur,Sans code
+upsell.editeur.apercu.tout_voir,éditeur,Tout voir
+upsell.editeur.apercu.exemple,éditeur,Valeurs d'exemple. Le total réel dépend de la ville et du code de la cliente.
+upsell.editeur.apercu.hauteur,éditeur,Hauteur repliée : {n} px sur {max}
+upsell.editeur.apercu.serveur,éditeur,Vérifier avec le serveur
+upsell.editeur.conf.erreurs,éditeur,{n} erreur(s) — publication impossible
+upsell.editeur.conf.avertissements,éditeur,{n} avertissement(s)
+upsell.editeur.conf.respectees,éditeur,{n} règles respectées
+upsell.editeur.conf.aller,éditeur,Aller au champ
+upsell.editeur.conf.tout_bon,éditeur,Conforme aux principes. Prête à publier.
+upsell.editeur.regle.C6-exclamation,éditeur,Pas de point d'exclamation.
+upsell.editeur.regle.C6-emoji,éditeur,Pas d'emoji ni de pictogramme.
+upsell.editeur.regle.C6-majuscules,éditeur,Pas de mot entier en majuscules.
+upsell.editeur.regle.C6-mots-interdits,éditeur,Le mot « {mot} » n'est pas dans la voix de la maison.
+upsell.editeur.regle.C5-negatif,éditeur,Le libellé de la case doit être affirmatif.
+upsell.editeur.regle.C7-longueur-titre,éditeur,{n} caractères ; 60 au plus.
+upsell.editeur.regle.C7-longueur-sous-texte,éditeur,{n} caractères ; 70 au plus.
+upsell.editeur.regle.C9-preuve-sociale,éditeur,Le taux de prise mesuré ne permet pas encore de l'afficher.
+upsell.editeur.regle.R3-rarete,éditeur,Pas de durée ni de quantité restante.
+upsell.editeur.regle.LANGUES,éditeur,Le bloc {bloc} est vide en {langue}.
+upsell.editeur.regle.VARIABLES,éditeur,La variable {variable} n'existe pas.
+upsell.editeur.regle.D3-cible,éditeur,Zone tactile de {n} px ; 56 au moins.
+upsell.editeur.regle.D4-contraste,éditeur,"Contraste de {x} ; 4,5 au moins."
+upsell.editeur.regle.C3-cadeau-remise,éditeur,Le titre parle à la fois de cadeau et de remise : la remise dévalue le geste.
+upsell.editeur.regle.B1-supplement,éditeur,Le titre ou le bloc prix n'affiche pas le supplément.
+upsell.editeur.regle.AR12-devise,éditeur,N'écrivez pas la devise : elle vient avec le montant.
+upsell.editeur.regle.B2-reference,éditeur,L'offre a un prix de référence : montrez-le ou montrez l'économie.
+upsell.editeur.regle.B9-assurances,éditeur,"Citez le colis, la livraison ou le paiement à la livraison."
+upsell.editeur.regle.A3-hauteur,éditeur,Hauteur repliée de {n} px ; 76 au plus.
+upsell.editeur.regle.D9-image,éditeur,"Image carrée, 168 px au moins, 40 Ko au plus."
+upsell.editeur.publier,éditeur,Publier
+upsell.editeur.publier.bloque,éditeur,{n} erreur(s) à corriger
+upsell.editeur.confirmer.publier,éditeur,"Publier {nom} v{n} ? Une fois publiée, elle ne se modifie plus. Pour la changer, vous créerez une nouvelle version."
+upsell.editeur.nouvelle_version,éditeur,Créer la version {n}
+upsell.editeur.dupliquer_variante,éditeur,Dupliquer en variante
+upsell.editeur.variante.bandeau,éditeur,Variante de {nom} v{n}. Les blocs modifiés sont marqués.
+upsell.editeur.variante.conseil,éditeur,"Une variante utile change une seule chose, et la change nettement."
+upsell.editeur.versions,éditeur,Versions
+upsell.editeur.figee,éditeur,Une présentation publiée ne se modifie pas. Créez une nouvelle version.
+upsell.editeur.non_remplacee,éditeur,"L'expérience en cours continue de servir la v{n}. Pour servir la nouvelle version, ajoutez un bras."
+upsell.editeur.echec_auto,éditeur,Non enregistré. Nouvel essai dans 10 s.
+upsell.experiences.titre,expériences,Expériences
+upsell.experiences.nouvelle,expériences,Nouvelle expérience
+upsell.experiences.col.experience,expériences,Expérience
+upsell.experiences.col.etat,expériences,État
+upsell.experiences.col.strategie,expériences,Stratégie
+upsell.experiences.col.bras,expériences,Bras
+upsell.experiences.col.depuis,expériences,Depuis
+upsell.experiences.col.fiches,expériences,Fiches
+upsell.experiences.col.resultat,expériences,Résultat
+upsell.experiences.jour,expériences,jour {n}
+upsell.experiences.temoin_plus,expériences,témoin + {n}
+upsell.experiences.sans_gagnant,expériences,sans gagnant
+upsell.experiences.vide,expériences,"Aucune expérience. Sans expérience en cours, aucun encadré n'est affiché sur le site."
+upsell.experiences.vide.sans_presentation,expériences,Une expérience met en concurrence des présentations publiées. Publiez-en une d'abord.
+upsell.experience.onglet.resultats,expérience,Résultats
+upsell.experience.onglet.reglage,expérience,Réglage
+upsell.experience.onglet.journal,expérience,Journal
+upsell.experience.seuils.titre,expérience,Trop tôt pour conclure.
+upsell.experience.seuils.texte,expérience,Jour {jour} sur {jours} · plus petit bras : {n} fiches sur {min}. Les écarts ci-dessous bougeront encore. Décision au plus tôt le {date}.
+upsell.experience.seuils.atteints,expérience,Seuils atteints le {date}.
+upsell.experience.seuils.conditions,expérience,"Le bras {bras} remplit les conditions : {p} % d'être le meilleur, garde-fou respecté."
+upsell.experience.seuils.aucun,expérience,"Aucun bras ne se détache. Vous pouvez continuer, ou arrêter sans gagnant."
+upsell.experience.col.bras,expérience,Bras
+upsell.experience.col.part,expérience,Part
+upsell.experience.col.fiches,expérience,Fiches
+upsell.experience.col.vues,expérience,Vues
+upsell.experience.col.coches,expérience,Coches
+upsell.experience.col.commandes,expérience,Commandes
+upsell.experience.col.prise,expérience,Taux de prise
+upsell.experience.col.revenu,expérience,Revenu par fiche
+upsell.experience.col.ecart,expérience,Écart au témoin
+upsell.experience.col.proba,expérience,Probabilité d'être le meilleur
+upsell.experience.col.gardefou,expérience,Garde-fou
+upsell.experience.col.etat,expérience,État
+upsell.experience.temoin,expérience,Témoin — aucun encadré
+upsell.experience.ecart.nul,expérience,pas de différence établie
+upsell.experience.gardefou.reference,expérience,référence
+upsell.experience.gardefou.respecte,expérience,Respecté ({ecart} pt)
+upsell.experience.gardefou.surveiller,expérience,À surveiller ({ecart} pt)
+upsell.experience.gardefou.franchi,expérience,Franchi ({ecart} pt) : bras mis en pause
+upsell.experience.bras.actif,expérience,Actif
+upsell.experience.bras.en_pause,expérience,En pause
+upsell.experience.bras.gagnant,expérience,Gagnant
+upsell.experience.bras.arrete,expérience,Arrêté
+upsell.experience.bras.commandes,expérience,voir les commandes
+upsell.experience.decoupe,expérience,"Une découpe divise les fiches : les seuils ne s'appliquent plus, lecture indicative."
+upsell.experience.vues_basses,expérience,"Sur le bras {bras}, {n} fiches sur 10 n'ont pas vu l'encadré. Le revenu par fiche les compte quand même : c'est voulu."
+upsell.experience.srm.titre,expérience,Répartition anormale.
+upsell.experience.srm.texte,expérience,"Les bras n'ont pas reçu les parts prévues (attendu {attendu}, observé {observe}). Les résultats ne sont pas fiables tant que la cause n'est pas trouvée. Ne déclarez pas de gagnant."
+upsell.experience.strategie,expérience,Stratégie de trafic
+upsell.experience.strategie.fixed,expérience,Parts fixes
+upsell.experience.strategie.fixed.aide,expérience,Chaque bras garde sa part jusqu'à l'arrêt. Lecture simple.
+upsell.experience.strategie.test_and_roll,expérience,Essai puis bascule
+upsell.experience.strategie.test_and_roll.aide,expérience,"Parts égales pendant une durée fixée à l'avance, puis tout le trafic, moins le témoin, au meilleur. Choix par défaut."
+upsell.experience.strategie.thompson,expérience,Bandit
+upsell.experience.strategie.thompson.aide,expérience,"Chaque heure, la part de chaque bras suit sa probabilité d'être le meilleur. 10 % au moins par bras. Sous 400 fiches par jour, il n'apporte rien de plus."
+upsell.experience.strategie.verrou,expérience,La stratégie ne se change pas en cours d'expérience.
+upsell.experience.reglage.jours,expérience,Jours minimum
+upsell.experience.reglage.fiches,expérience,Fiches minimum par bras
+upsell.experience.reglage.bascule,expérience,Bascule automatique
+upsell.experience.reglage.temoin,expérience,Part témoin gardée après bascule
+upsell.experience.reglage.parts_egales,expérience,Parts égales
+upsell.experience.reglage.ajouter_bras,expérience,Ajouter un bras
+upsell.experience.reglage.duree,expérience,"Environ {j} jours pour {n} fiches par bras, au trafic des 14 derniers jours."
+upsell.experience.reglage.duree_inconnue,expérience,Trafic non lu : durée inconnue.
+upsell.experience.reglage.trop_de_bras,expérience,Plus de trois encadrés : la décision prendra environ {j} jours.
+upsell.experience.lancer,expérience,Lancer
+upsell.experience.pause,expérience,Mettre en pause
+upsell.experience.reprendre,expérience,Reprendre
+upsell.experience.arreter,expérience,Arrêter
+upsell.experience.gagnant,expérience,Déclarer un gagnant
+upsell.experience.retour_arriere,expérience,Revenir en arrière
+upsell.experience.confirmer.lancer,expérience,"Lancer {nom} ? Dès maintenant, {pct} % des visiteuses de l'étape 2 verront un encadré, {temoin} % n'en verront pas (témoin). Décision au plus tôt le {date}."
+upsell.experience.confirmer.pause,expérience,Mettre en pause ? Plus aucune cliente ne verra d'encadré. Les chiffres sont gardés. Vous pourrez reprendre.
+upsell.experience.confirmer.reprendre,expérience,Reprendre ? Les encadrés seront de nouveau affichés avec les mêmes parts.
+upsell.experience.confirmer.arreter,expérience,Arrêter définitivement ? Plus aucun encadré ne sera affiché. Une expérience arrêtée ne se relance pas.
+upsell.experience.confirmer.gagnant,expérience,"Déclarer {bras} gagnant ? {bras} recevra {pct} % des visiteuses, le témoin {temoin} %. Les autres bras seront arrêtés. Réversible par « Revenir en arrière »."
+upsell.experience.confirmer.gagnant_tot,expérience,"Les seuils ne sont pas atteints (jour {jour} sur {jours}, {n} fiches sur {min}). À ce stade, un écart de cette taille apparaît souvent par hasard."
+upsell.experience.confirmer.gagnant_tot.case,expérience,"Je décide avant les seuils, en connaissance de cause"
+upsell.experience.confirmer.gagnant_tot.bouton,expérience,Déclarer quand même
+upsell.experience.confirmer.gagnant_refus,expérience,Ce bras fait baisser les commandes de plus de {seuil} point. Il ne peut pas être déclaré gagnant.
+upsell.experience.confirmer.retour,expérience,Annuler la décision du {date} ? Les parts d'avant seront rétablies.
+upsell.experience.confirmer.pause_bras,expérience,Mettre {bras} en pause ? Sa part sera répartie sur les autres bras. Ses chiffres sont gardés.
+upsell.experience.motif,expérience,Motif
+upsell.experience.journal.col.date,expérience,Date
+upsell.experience.journal.col.decision,expérience,Décision
+upsell.experience.journal.col.par,expérience,Par
+upsell.experience.journal.col.detail,expérience,Détail
+upsell.experience.journal.weights,expérience,Parts mises à jour
+upsell.experience.journal.pause_arm,expérience,Bras mis en pause
+upsell.experience.journal.winner,expérience,Gagnant déclaré
+upsell.experience.journal.rollback,expérience,Retour en arrière
+upsell.experience.journal.manual,expérience,Action manuelle
+upsell.experience.journal.systeme,expérience,Système
+upsell.experience.journal.auto,expérience,auto
+upsell.experience.journal.vide,expérience,Aucune décision pour l'instant.
+upsell.experience.journal.exporter,expérience,Exporter
+upsell.experience.livraison.encadre,expérience,Décision prise sur le revenu commandé. À confirmer sur le revenu livré le {date} (14 jours).
+upsell.experience.livraison.rappel,expérience,"Comparez dans Trello la livraison des commandes à 2 kits et à 1 kit, et les 2e kits retirés à l'appel."
+upsell.experience.livraison.saisir,expérience,Saisir la vérification
+upsell.experience.livraison.confirme,expérience,Je confirme le gagnant
+upsell.experience.livraison.annule,expérience,Je reviens en arrière
+upsell.experience.livraison.source,expérience,Chiffres saisis par vous d'après Trello.
+upsell.experience.erreur.conflit,expérience,Une autre expérience est déjà en cours sur l'étape 2 : {nom}. Arrêtez-la ou mettez-la en pause.
+upsell.experience.erreur.transition,expérience,Cette action n'est plus possible : l'expérience est {etat}.
+upsell.experience.coupe,expérience,L'upsell est coupé dans les réglages. L'expérience est en cours mais aucun encadré n'est servi.
+upsell.experience.vide.fiches,expérience,Aucune fiche pour l'instant. Les premières arrivent dès qu'une visiteuse atteint l'étape 2.
+upsell.experience.vide.bras,expérience,Ajoutez au moins un bras : une présentation publiée à comparer au témoin.
+upsell.assistant.titre,assistant,Mise en place guidée
+upsell.assistant.bandeau,assistant,Rien n'est visible par les clientes avant le lancement.
+upsell.assistant.etape,assistant,Étape {n} sur 5
+upsell.assistant.etape.1,assistant,Offre
+upsell.assistant.etape.2,assistant,Présentation
+upsell.assistant.etape.3,assistant,Aperçu
+upsell.assistant.etape.4,assistant,Expérience
+upsell.assistant.etape.5,assistant,Lancement
+upsell.assistant.q.1,assistant,"Qu'ajoute-t-on à la commande, et à quel prix ?"
+upsell.assistant.q.2,assistant,Comment est-ce montré ?
+upsell.assistant.q.3,assistant,Regardez-la comme la cliente la verra.
+upsell.assistant.q.4,assistant,"Contre quoi la compare-t-on, et quand décide-t-on ?"
+upsell.assistant.q.5,assistant,"Dernière vérification, puis mise en ligne."
+upsell.assistant.reprendre,assistant,Reprendre à l'étape {n}
+upsell.assistant.recommencer,assistant,Recommencer
+upsell.assistant.quitter,assistant,Quitter
+upsell.assistant.plus_reglages,assistant,Plus de réglages
+upsell.assistant.relecture.total,assistant,Le total affiché est juste : {total} MAD hors livraison
+upsell.assistant.relecture.arabe,assistant,"L'arabe se lit de droite à gauche, les montants restent lisibles"
+upsell.assistant.relecture.bouton,assistant,L'encadré ne prend pas le pas sur le bouton
+upsell.assistant.relecture.coche,assistant,L'état coché dit clairement que le 2e kit est ajouté
+upsell.assistant.sans_droit,assistant,Demandez à un administrateur de publier cette présentation.
+upsell.assistant.controle.serveur,assistant,Service autorisé par la variable du serveur (CHECKOUT_UPSELL)
+upsell.assistant.controle.unique,assistant,Aucune autre expérience en cours sur l'étape 2
+upsell.assistant.controle.stock,assistant,"Offre valide, variante en stock"
+upsell.assistant.controle.presentations,assistant,Présentations publiées et conformes
+upsell.assistant.controle.crm,assistant,Commande de test passée au CRM avec 2 kits
+upsell.assistant.controle.equipe,assistant,"Équipe prévenue : annonce « 2 kits, 158 MAD plus la livraison », étiquette Trello « 2e kit retiré »"
+upsell.assistant.controle.darija,assistant,Arabe relu par une personne native
+upsell.assistant.controle.service,assistant,Mettre l'upsell en service au lancement
+upsell.assistant.regle_arret,assistant,"Décision au plus tôt le {date}, quand chaque bras aura {n} fiches."
+upsell.assistant.lancer,assistant,Lancer l'expérience
+upsell.assistant.fin,assistant,"L'expérience est lancée. Premiers chiffres demain, décision au plus tôt le {date}."
+upsell.assistant.fin.rappel,assistant,"D'ici là, relevez dans Trello les retraits du 2e kit à l'appel."
+upsell.assistant.echec,assistant,Le lancement n'a pas abouti. Rien n'est affiché aux clientes.
+upsell.reglages.titre,réglages,Réglages
+upsell.reglages.service,réglages,Upsell en service
+upsell.reglages.service.aide,réglages,"Coupé, le formulaire est strictement identique à celui d'avant."
+upsell.reglages.serveur,réglages,Variable du serveur
+upsell.reglages.serveur.autorise,réglages,service autorisé
+upsell.reglages.serveur.coupe,réglages,service coupé par le serveur (la variable ne vaut pas on)
+upsell.reglages.serveur.bandeau,réglages,La variable du serveur CHECKOUT_UPSELL ne vaut pas on : le service est coupé. L'interrupteur ci-dessous n'a pas d'effet tant qu'elle n'est pas posée à on sur le serveur.
+upsell.reglages.temoin,réglages,Part témoin gardée après une bascule
+upsell.reglages.temoin.bornes,réglages,Entre 5 et 50.
+upsell.reglages.gardefou,réglages,Garde-fou : baisse tolérée du taux de commande
+upsell.reglages.gardefou.bornes,réglages,"Entre 0,5 et 5 points."
+upsell.reglages.modifie,réglages,Modifié le {date} par {qui}
+upsell.reglages.confirmer.couper,réglages,"Couper l'upsell ? Plus aucune cliente ne verra d'encadré, dès maintenant. Les commandes déjà passées ne changent pas."
+upsell.reglages.couper,réglages,Couper
+upsell.reglages.confirmer.remettre,réglages,Remettre l'upsell en service ? L'expérience {nom} recommencera à recevoir des fiches.
+upsell.reglages.confirmer.remettre_vide,réglages,Aucune expérience n'est en cours : rien ne sera affiché tant que vous n'en lancez pas une.
+upsell.reglages.erreur,réglages,Le réglage n'a pas été enregistré. L'état en service n'a pas changé.
+upsell.leads.col.panier,leads,Panier
+upsell.leads.pastille.duo,leads,Duo
+upsell.leads.pastille.duo_coche,leads,Duo coché
+upsell.leads.pastille.autre,leads,+1 produit
+upsell.leads.pastille.upsell,leads,Upsell
+upsell.leads.filtre,leads,Upsell
+upsell.leads.filtre.tous,leads,— Tous —
+upsell.leads.filtre.with,leads,Commande avec 2e kit
+upsell.leads.filtre.checked,leads,"2e kit coché, sans commande"
+upsell.leads.filtre.bras,leads,Bras : {bras}
+upsell.leads.fiche.dont,leads,dont 2e kit : {montant}
+upsell.leads.fiche.unites,leads,Unités : {n}
+upsell.leads.fiche.origine,leads,Offre : {offre} · Bras {bras} · Expérience : {experience}
+upsell.leads.fiche.appel.titre,leads,À l'appel
+upsell.leads.fiche.appel,leads,"Annoncer {n} kits, {total} MAD plus la livraison. Si la cliente retire le 2e kit, poser l'étiquette Trello « 2e kit retiré »."
+upsell.leads.fiche.abandon.coche,leads,2e kit coché · panier à {total} MAD · bras {bras}
+upsell.leads.fiche.abandon.vu,leads,"Encadré vu, non coché · bras {bras}"
+upsell.leads.fiche.temoin,leads,Témoin : aucun encadré affiché
+upsell.analytique.marche.vu,analytique,Encadré vu
+upsell.analytique.marche.coche,analytique,Encadré coché
+upsell.analytique.tuile.panier,analytique,Panier moyen
+upsell.analytique.tuile.unites,analytique,Unités par commande
+upsell.analytique.ligne.duo,analytique,Commandes avec 2e kit : {n} sur {total}
+upsell.analytique.avertissement,analytique,Ces deux chiffres viennent des événements : ils ne comptent que les visiteuses qui ont accepté les cookies. Les chiffres de l'atelier Upsell sont lus en base et comptent toutes les fiches.
+upsell.analytique.lien,analytique,Résultats par bras dans l'atelier Upsell
+upsell.analytique.vide,analytique,Aucun événement reçu : voir les chiffres en base dans l'atelier.
+upsell.alerte.gravite.action,alertes,Action requise
+upsell.alerte.gravite.savoir,alertes,À savoir
+upsell.alerte.gravite.info,alertes,Information
+upsell.alerte.vu,alertes,Vu
+upsell.alerte.A-UPS-01,alertes,"Le bras {bras} a été mis en pause le {date}. Son taux de commande est de {taux} %, contre {temoin} % pour le témoin ({ecart} points ; seuil {seuil}). Sa part a été répartie sur les autres bras."
+upsell.alerte.A-UPS-01b,alertes,"Le bras {bras} est à surveiller depuis le {date}. Son taux de commande est de {taux} %, contre {temoin} % pour le témoin ({ecart} points ; seuil {seuil}) : la probabilité d'une vraie baisse dépasse 90 %. Il garde sa part de {pct} %. La pause automatique n'intervient qu'à 97,5 %, et pas avant 400 fiches mûres (il en a {n})."
+upsell.alerte.A-UPS-02,alertes,"Le bras {bras} a été déclaré gagnant le {date} : {p} % d'être le meilleur, {ecart} MAD par fiche, garde-fou respecté. Il reçoit {pct} % des visiteuses ; le témoin en garde {temoin} %."
+upsell.alerte.A-UPS-03,alertes,Le bras {bras} remplit les conditions pour être déclaré gagnant. La bascule automatique est désactivée : la décision vous revient.
+upsell.alerte.A-UPS-04,alertes,"L'expérience {nom} n'a reçu aucune fiche depuis {h} h, alors que {n} visiteuses sont arrivées à l'étape 2."
+upsell.alerte.A-UPS-05,alertes,Le produit de l'offre {offre} est en rupture. L'encadré n'est plus affiché.
+upsell.alerte.A-UPS-05b,alertes,"Stock du kit : {n} unités, soit environ {j} jours. Le 2e kit en consomme une de plus par commande cochée."
+upsell.alerte.A-UPS-06,alertes,{nom} : le bloc {bloc} manque en {langue}. Elle ne peut pas être publiée.
+upsell.alerte.A-UPS-06b,alertes,L'arabe de {nom} n'a pas été marqué comme relu par une personne native.
+upsell.alerte.A-UPS-07,alertes,Les bras de {nom} n'ont pas reçu les parts prévues. Les résultats ne sont pas fiables. La bascule automatique est suspendue.
+upsell.alerte.A-UPS-08,alertes,"Il y a 14 jours, {bras} a été déclaré gagnant sur le revenu commandé. Comparez dans Trello la livraison des commandes à 2 kits et à 1 kit, et les retraits à l'appel."
+upsell.alerte.A-UPS-09,alertes,{nom} a atteint ses seuils depuis 7 jours sans qu'un bras se détache. Continuer coûte du trafic sans apprendre davantage.

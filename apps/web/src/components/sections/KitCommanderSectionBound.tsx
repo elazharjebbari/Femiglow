@@ -26,6 +26,7 @@ import { resolveKitDisplayPricing } from '@/lib/products/kit-display-pricing.ser
 import { projectCartSnapshotFromVariant } from '@/lib/checkout/helpers/cart-snapshot-builder';
 import { getKitHeroGalleryImages } from '@/lib/products/kit-hero-gallery';
 import { getKitCheckoutConfig } from '@/lib/checkout/kit-checkout-config.server';
+import type { UpsellServed } from '@/lib/upsell/contracts';
 
 // Fallback fixe utilisé UNIQUEMENT si la DB est vide ou le produit non publié
 // (env. local sans seed, snapshot mock). On garde la valeur stable pour ne pas
@@ -39,7 +40,7 @@ import {
 } from './KitCommanderSection';
 
 interface KitCommanderSectionBoundProps
-  extends Omit<KitCommanderSectionProps, 'initialCart'> {
+  extends Omit<KitCommanderSectionProps, 'initialCart' | 'upsell'> {
   /**
    * Override optionnel — utile pour les pages de test ou les promos où
    * on veut forcer un snapshot custom. Sinon, on construit automatiquement
@@ -52,6 +53,58 @@ interface KitCommanderSectionBoundProps
    * (`kicker`/`title`/`subtitle`) reste prioritaire.
    */
   locale?: Locale;
+  /**
+   * Upsell « 2e kit », recette (AR21) — valeur brute de `?upsell=` (clé de
+   * bras, ou `off`), passée par la page qui lit ses `searchParams`. Ignorée
+   * quand le service est coupé. Sans elle, une expérience servie est chargée
+   * normalement ; seul le brouillon de recette (décision ML-1) en a besoin.
+   */
+  upsellQuery?: string | null;
+  /**
+   * Recette (revue I3) — valeur brute de `?k=` : jeton du lien de recette.
+   * Sans lui, une clé de bras dans `?upsell=` ne force rien.
+   */
+  upsellToken?: string | null;
+}
+
+/** Seul emplacement de la version 1 (referentiel > emplacements). */
+const UPSELL_PLACEMENT = 'step2_inline';
+
+/**
+ * Upsell « 2e kit » (UPS-047) — ce que la page sert au formulaire, ou `null`.
+ * Ne lève jamais et ne retarde pas la page au-delà du délai de
+ * `loadServedUpsell` : service coupé, rien à servir, base lente, module en
+ * erreur → `null`, la page se rend comme aujourd'hui (R1). Le coupe-circuit
+ * (`CHECKOUT_UPSELL`, puis `upsell_settings.enabled`) est lu là-bas, en
+ * premier. Les prix viennent de l'offre en base, jamais d'ici.
+ */
+async function loadKitUpsell(cart: CartSnapshot, upsellQuery: string | null, upsellToken: string | null, locale: Locale): Promise<UpsellServed | null> {
+  try {
+    const { loadServedUpsell } = await import('@/lib/upsell/serve');
+    return await loadServedUpsell(UPSELL_PLACEMENT, {
+      forcedArmKey: upsellQuery,
+      forcedArmToken: upsellToken,
+      // CO-35 — langue de la page : le texte alternatif de l'image suit la langue servie.
+      locale,
+      cartItems: cart.items.map((item) => ({ sku: item.sku, quantity: item.quantity })),
+      currency: cart.currency,
+    });
+  } catch (error) {
+    try {
+      const [{ logger }, { UPSELL_SERVE_LOG }] = await Promise.all([
+        import('@/lib/logging/logger'),
+        import('@/lib/upsell/contracts'),
+      ]);
+      logger.error(UPSELL_SERVE_LOG.failed, {
+        placement: UPSELL_PLACEMENT,
+        step: 'page',
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } catch {
+      // Le journal lui-même est indisponible : la page se rend quand même.
+    }
+    return null;
+  }
 }
 
 function buildCartSnapshotFromMock(): CartSnapshot {
@@ -74,6 +127,8 @@ function buildCartSnapshotFromMock(): CartSnapshot {
 export async function KitCommanderSectionBound({
   initialCartOverride,
   locale,
+  upsellQuery,
+  upsellToken,
   ...rest
 }: KitCommanderSectionBoundProps) {
   const { kicker, title, subtitle, checkoutConfig: checkoutConfigOverride, ...restProps } = rest;
@@ -125,6 +180,10 @@ export async function KitCommanderSectionBound({
           : cart;
     }
   }
+
+  // Upsell « 2e kit » : lancé ici, attendu plus bas — il tourne pendant les
+  // lectures qui suivent. `loadKitUpsell` ne rejette jamais.
+  const upsellPromise = loadKitUpsell(initialCart, upsellQuery ?? null, upsellToken ?? null, locale ?? DEFAULT_LOCALE);
 
   // Le slug est utile au debug — on ne l'expose pas dans le client pour ne
   // pas grossir le payload, mais on garde la trace serveur via le tag de
@@ -182,9 +241,13 @@ export async function KitCommanderSectionBound({
     postPurchaseCreditCents = 0;
   }
 
+  const upsell = await upsellPromise;
+
   return (
     <KitCommanderSection
       initialCart={initialCart}
+      // Upsell : `null` (service coupé, rien à servir, erreur) = formulaire d'aujourd'hui.
+      upsell={upsell}
       welcomeCoupon={{ active: welcomeActive, postPurchaseCreditCents }}
       packImage={primaryHeroImage}
       kicker={kicker ?? t('kicker_default')}

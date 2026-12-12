@@ -1,0 +1,242 @@
+@startuml graphe-dependances
+' Qui attend qui. Généré avec taches.yaml. Une flèche A --> B : B attend A.
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam rectangle {
+  RoundCorner 8
+  BorderColor #8A8A8A
+}
+skinparam ArrowColor #6B6B6B
+title Upsell « 2e kit » — dépendances entre tâches (65 tâches, 5 lots)
+
+package "Lot 0 — Contrats" {
+  rectangle "UPS-001\nRépondre aux questions ouvertes et réunir les …" as U001 #FFF3C4
+  rectangle "UPS-002\nPréparer l'arbre de travail et relever l'état …" as U002 #F5EFE6
+  rectangle "UPS-003\nContrats : types, schémas Zod, codes d'erreur, …" as U003 #F5EFE6
+  rectangle "UPS-004\nMigration 0089_upsell_init, schéma Drizzle et …" as U004 #F5EFE6
+  rectangle "UPS-005\nCoupe-circuit serveur CHECKOUT_UPSELL et …" as U005 #F5EFE6
+  rectangle "UPS-006\nDonnées d'exemple et fabriques de test" as U006 #F5EFE6
+  rectangle "UPS-007\nSchémas partagés du tunnel : ligne kind et …" as U007 #F5EFE6
+  rectangle "UPS-008\nÉvénements upsell_* et paramètres ajoutés à …" as U008 #F5EFE6
+  rectangle "UPS-009\nStore du formulaire en version 4 : sélection …" as U009 #F5EFE6
+  rectangle "UPS-010\nTextes fixes de la cliente : section upsell du …" as U010 #F5EFE6
+  rectangle "UPS-011\nDroits : ressource upsell et garde des routes …" as U011 #F5EFE6
+}
+
+package "Lot 1 — Briques" {
+  rectangle "UPS-012\ncomposeCart et resolveUpsellReference" as U012 #E8EFE4
+  rectangle "UPS-013\nDevis signé de l'offre et éligibilité" as U013 #E8EFE4
+  rectangle "UPS-014\nRésolution du contenu : blocs par langue et …" as U014 #E8EFE4
+  rectangle "UPS-015\nContrôle de conformité du contenu" as U015 #E8EFE4
+  rectangle "UPS-016\nTirage du bras : hachage et cases" as U016 #E8EFE4
+  rectangle "UPS-017\nBandit de Thompson et essai puis bascule" as U017 #E8EFE4
+  rectangle "UPS-018\nGarde-fou et contrôle de répartition" as U018 #E8EFE4
+  rectangle "UPS-019\nDécision : decide()" as U019 #E8EFE4
+  rectangle "UPS-020\nAccès aux données : réglages, offres, …" as U020 #E8EFE4
+  rectangle "UPS-021\nAccès aux données : expériences, bras, journal …" as U021 #E8EFE4
+  rectangle "UPS-022\nAccès aux données : affectations et état de la …" as U022 #E8EFE4
+  rectangle "UPS-023\nStatistiques par bras" as U023 #E8EFE4
+  rectangle "UPS-024\nUpsellPrice, feuille de style de la carte, …" as U024 #E8EFE4
+  rectangle "UPS-025\nGabarits carte_case et carte_photo" as U025 #E8EFE4
+  rectangle "UPS-026\nGabarits bascule_duo et ligne_discrete" as U026 #E8EFE4
+  rectangle "UPS-027\nRaccords : plafond de crédit, contexte du …" as U027 #E8EFE4
+}
+
+package "Lot 2 — Assemblage" {
+  rectangle "UPS-028\nCommande : lignes d'upsell, prix de l'offre, …" as U028 #E6ECF5
+  rectangle "UPS-029\nCommande : doublon sur les lignes principales, …" as U029 #E6ECF5
+  rectangle "UPS-030\nRoute de commande : bras de la fiche, lien de …" as U030 #E6ECF5
+  rectangle "UPS-031\nCe que la page sert : expérience en cours, …" as U031 #E6ECF5
+  rectangle "UPS-032\nAffectation côté serveur : assignLead, …" as U032 #E6ECF5
+  rectangle "UPS-033\nRoute PATCH /api/checkout/lead/[leadId]/upsell …" as U033 #E6ECF5
+  rectangle "UPS-034\nTâche planifiée runUpsellTick et appel depuis …" as U034 #E6ECF5
+  rectangle "UPS-035\nAlertes de l'atelier" as U035 #E6ECF5
+  rectangle "UPS-036\nHook use-upsell : état, enregistrement, …" as U036 #E6ECF5
+  rectangle "UPS-037\nUpsellSlot : le seul composant importé par …" as U037 #E6ECF5
+  rectangle "UPS-038\nEnvoi de la commande et de la mesure avec le …" as U038 #E6ECF5
+  rectangle "UPS-039\nAPI d'administration : offres, réglages, …" as U039 #E6ECF5
+  rectangle "UPS-040\nAPI d'administration : présentations, …" as U040 #E6ECF5
+  rectangle "UPS-041\nAPI d'administration : expériences et actions …" as U041 #E6ECF5
+  rectangle "UPS-042\nTextes de l'atelier et client d'API" as U042 #E6ECF5
+  rectangle "UPS-043\nWebhooks : commande, abandon de panier, …" as U043 #E6ECF5
+  rectangle "UPS-044\nMeta : unités, contenus regroupés, liste …" as U044 #E6ECF5
+}
+
+package "Lot 3 — Écrans et branchement" {
+  rectangle "UPS-045\nCoquille du formulaire : récapitulatif …" as U045 #F5E6EC
+  rectangle "UPS-046\nÉtape 2 : insertion de la carte, total …" as U046 #F5E6EC
+  rectangle "UPS-047\nPage /kit : chargement de l'expérience servie …" as U047 #F5E6EC
+  rectangle "UPS-048\nAtelier : entrée de menu, coquille à onglets, …" as U048 #F5E6EC
+  rectangle "UPS-049\nAtelier : offres et réglages" as U049 #F5E6EC
+  rectangle "UPS-050\nAtelier : présentations et éditeur avec aperçu" as U050 #F5E6EC
+  rectangle "UPS-051\nAtelier : expériences, résultats, pilotage, …" as U051 #F5E6EC
+  rectangle "UPS-052\nAtelier : mise en place guidée en 5 étapes" as U052 #F5E6EC
+  rectangle "UPS-053\nÉcrans existants : leads et analytique du …" as U053 #F5E6EC
+}
+
+package "Lot 4 — Intégration, pré-fusion, mise en ligne" {
+  rectangle "UPS-054\nParcours de bout en bout de la cliente …" as U054 #EFEFEF
+  rectangle "UPS-055\nParcours de bout en bout de l'atelier" as U055 #EFEFEF
+  rectangle "UPS-056\nScript de déploiement bin/deployer-upsell.sh …" as U056 #EFEFEF
+  rectangle "UPS-057\nNon-régression ciblée du tunnel existant" as U057 #EFEFEF
+  rectangle "UPS-058\nRevue indépendante avant la suite complète" as U058 #EFEFEF
+  rectangle "UPS-059\nPré-fusion : suite complète, types, lint, …" as U059 #EFEFEF
+  rectangle "UPS-060\nAccord de fusion et fusion de la branche" as U060 #FFF3C4
+  rectangle "UPS-061\nDéploiement avec migration, service coupé" as U061 #FFF3C4
+  rectangle "UPS-062\nMise en service interne, recette sur …" as U062 #FFF3C4
+  rectangle "UPS-063\nLancer le premier test : parts fixes, témoin, …" as U063 #FFF3C4
+  rectangle "UPS-064\nDécision à 7 jours" as U064 #FFF3C4
+  rectangle "UPS-065\nBilan livraison à 14 jours" as U065 #FFF3C4
+}
+
+U002 --> U003
+U002 --> U004
+U002 --> U005
+U003 --> U006
+U003 --> U007
+U003 --> U008
+U003 --> U009
+U002 --> U010
+U002 --> U011
+U006 --> U012
+U007 --> U012
+U003 --> U013
+U005 --> U013
+U003 --> U014
+U014 --> U015
+U003 --> U016
+U003 --> U017
+U003 --> U018
+U017 --> U019
+U018 --> U019
+U004 --> U020
+U006 --> U020
+U004 --> U021
+U006 --> U021
+U004 --> U022
+U006 --> U022
+U004 --> U023
+U006 --> U023
+U003 --> U024
+U024 --> U025
+U024 --> U026
+U003 --> U027
+U004 --> U027
+U004 --> U028
+U007 --> U028
+U012 --> U028
+U013 --> U028
+U020 --> U028
+U028 --> U029
+U029 --> U030
+U022 --> U030
+U005 --> U030
+U013 --> U031
+U020 --> U031
+U021 --> U031
+U005 --> U031
+U016 --> U032
+U013 --> U032
+U021 --> U032
+U022 --> U032
+U005 --> U032
+U032 --> U033
+U012 --> U033
+U019 --> U034
+U021 --> U034
+U023 --> U034
+U005 --> U034
+U019 --> U035
+U021 --> U035
+U023 --> U035
+U008 --> U036
+U009 --> U036
+U010 --> U036
+U012 --> U036
+U014 --> U036
+U036 --> U037
+U025 --> U037
+U026 --> U037
+U007 --> U038
+U008 --> U038
+U009 --> U038
+U012 --> U038
+U027 --> U038
+U011 --> U039
+U020 --> U039
+U023 --> U039
+U011 --> U040
+U020 --> U040
+U015 --> U040
+U011 --> U041
+U021 --> U041
+U003 --> U042
+U004 --> U043
+U007 --> U043
+U008 --> U044
+U036 --> U045
+U027 --> U045
+U037 --> U046
+U038 --> U046
+U010 --> U046
+U031 --> U047
+U045 --> U047
+U011 --> U048
+U035 --> U048
+U039 --> U048
+U042 --> U048
+U039 --> U049
+U042 --> U049
+U040 --> U050
+U042 --> U050
+U015 --> U050
+U025 --> U050
+U026 --> U050
+U041 --> U051
+U039 --> U051
+U042 --> U051
+U049 --> U052
+U050 --> U052
+U051 --> U052
+U004 --> U053
+U023 --> U053
+U030 --> U054
+U033 --> U054
+U046 --> U054
+U047 --> U054
+U054 --> U055
+U048 --> U055
+U049 --> U055
+U050 --> U055
+U051 --> U055
+U052 --> U055
+U053 --> U055
+U004 --> U056
+U030 --> U057
+U033 --> U057
+U034 --> U057
+U043 --> U057
+U044 --> U057
+U046 --> U057
+U047 --> U057
+U053 --> U057
+U054 --> U058
+U055 --> U058
+U056 --> U058
+U057 --> U058
+U058 --> U059
+U059 --> U060
+U060 --> U061
+U056 --> U061
+U061 --> U062
+U001 --> U062
+U062 --> U063
+U063 --> U064
+U064 --> U065
+
+legend right
+  Jaune : tâche du propriétaire
+  Autres couleurs : un lot
+endlegend
+@enduml

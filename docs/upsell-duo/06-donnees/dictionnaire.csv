@@ -1,0 +1,92 @@
+table,colonne,type,nul,defaut,description,exemple
+upsell_settings,id,text,non,'default',"Clé primaire ; une seule valeur admise",default
+upsell_settings,enabled,boolean,non,false,"Interrupteur de l'admin (D16). L'upsell est servi si enabled est vrai et si CHECKOUT_UPSELL n'est pas « off »",false
+upsell_settings,holdout_default_pct,integer,non,10,"Part témoin proposée à la création d'une expérience, de 5 à 50",10
+upsell_settings,guardrail_drop_bp,integer,non,150,"Baisse tolérée du taux de commande de l'étape 2, en points de base (150 = 1,5 point)",150
+upsell_settings,updated_at,timestamptz,non,now(),"Dernière modification",2026-12-10T09:00:00Z
+upsell_settings,updated_by,text,oui,,"Admin auteur de la modification (identifiant de admin_users) ; simple colonne, sans clé étrangère (revue I1)",
+upsell_offer,id,text,non,,"Clé primaire, préfixe uof_",uof_duomaman000000000001
+upsell_offer,key,text,non,,"Identifiant lisible et unique ; part dans la note du CRM",duo-maman
+upsell_offer,name,text,non,,"Nom affiché dans l'admin","2e kit : 59 MAD avec code, 99 MAD sans"
+upsell_offer,type,text,non,,"extra_unit (même produit) ou other_product",extra_unit
+upsell_offer,status,text,non,'draft',"draft, active ou archived ; seule une offre active se vend",active
+upsell_offer,lines,jsonb,non,'[]',"Lignes ajoutées à la commande : sku, variantId, quantity, unitPriceCents (sans code), unitPriceWithCodeCents (avec code promo, nul = même prix), compareAtUnitPriceCents, compareAtSource","[{""sku"":""FEMI-KIT-100"",""quantity"":1,""unitPriceCents"":9900,""unitPriceWithCodeCents"":5900,""compareAtUnitPriceCents"":9900,""compareAtSource"":""main_net""}]"
+upsell_offer,eligibility,jsonb,non,'{}',"Conditions : locales, devices, coupon, cities, mainSkus ; vide = aucune condition","{""locales"":[""fr"",""ar""],""coupon"":""any""}"
+upsell_offer,crm_label,text,non,,"Nom de la ligne dans la commande et sur la carte Trello (1 à 60 caractères)",Kit duo
+upsell_offer,max_per_order,integer,non,1,"Exemplaires de l'offre admis dans une commande, de 1 à 5",1
+upsell_offer,created_at,timestamptz,non,now(),"Création",2026-12-10T09:00:00Z
+upsell_offer,updated_at,timestamptz,non,now(),"Dernière modification",2026-12-10T09:00:00Z
+upsell_offer,created_by,text,oui,,"Admin créateur (identifiant de admin_users) ; simple colonne, sans clé étrangère (revue I1)",
+upsell_presentation,id,text,non,,"Clé primaire, préfixe upr_",upr_cartecasea0000000001
+upsell_presentation,offer_id,text,non,,"Offre montrée ; clé vers upsell_offer, RESTRICT",uof_duomaman000000000001
+upsell_presentation,name,text,non,,"Nom affiché dans l'admin","Carte « maman ou ma sœur »"
+upsell_presentation,template,text,non,,"carte_case, carte_photo, bascule_duo ou ligne_discrete",carte_case
+upsell_presentation,placement,text,non,'step2_inline',"step2_inline (v1), after_confirm ou thank_you (v1.1)",step2_inline
+upsell_presentation,content,jsonb,non,'{}',"Blocs de texte par langue, avec variables","{""fr"":{""titre"":""Un 2e kit pour maman ou ma sœur""}}"
+upsell_presentation,style,jsonb,non,'{}',"Fond, bordure, accent choisis dans la charte","{""fond"":""sable"",""bordure"":""aucune"",""accent"":""sauge_profond""}"
+upsell_presentation,media_id,text,oui,,"Image de la vignette (identifiant de media) ; simple colonne, sans clé étrangère (revue I1) : vérifiée par le code à l'écriture et à la publication",
+upsell_presentation,status,text,non,'draft',"draft, published ou archived",published
+upsell_presentation,version,integer,non,1,"Numéro de version ; une présentation publiée ne se modifie plus",1
+upsell_presentation,source_presentation_id,text,oui,,"Version dont celle-ci est issue ; clé vers upsell_presentation, SET NULL ; nul pour une première version",
+upsell_presentation,published_at,timestamptz,oui,,"Date de publication",2026-12-12T08:00:00Z
+upsell_presentation,created_at,timestamptz,non,now(),"Création",2026-12-10T09:00:00Z
+upsell_presentation,updated_at,timestamptz,non,now(),"Dernière modification",2026-12-12T08:00:00Z
+upsell_presentation,created_by,text,oui,,"Admin créateur (identifiant de admin_users) ; simple colonne, sans clé étrangère (revue I1)",
+upsell_experiment,id,text,non,,"Clé primaire, préfixe uex_",uex_duolancement00000001
+upsell_experiment,key,text,non,,"Clé stable et unique du tirage ; jamais changée après le lancement",duo-lancement
+upsell_experiment,name,text,non,,"Nom affiché dans l'admin","Lancement du 2e kit"
+upsell_experiment,status,text,non,'draft',"draft, running, paused ou completed",running
+upsell_experiment,placement,text,non,'step2_inline',"Emplacement ; une seule expérience running par emplacement",step2_inline
+upsell_experiment,strategy,text,non,'fixed',"fixed, test_and_roll ou thompson",fixed
+upsell_experiment,strategy_config,jsonb,non,'{}',"Paramètres de la stratégie","{}"
+upsell_experiment,holdout_pct,integer,non,10,"Part témoin gardée, de 5 à 50",10
+upsell_experiment,auto_switch,boolean,non,false,"Bascule automatique autorisée",false
+upsell_experiment,min_days,integer,non,7,"Jours pleins avant toute décision",7
+upsell_experiment,min_per_arm,integer,non,400,"Fiches par bras avant toute décision",400
+upsell_experiment,started_at,timestamptz,oui,,"Lancement",2026-12-14T08:00:00Z
+upsell_experiment,ended_at,timestamptz,oui,,"Arrêt ; postérieur ou égal à started_at",
+upsell_experiment,winner_arm_id,text,oui,,"Bras gagnant ; clé vers upsell_arm, SET NULL",
+upsell_experiment,weights_updated_at,timestamptz,oui,,"Dernier recalcul des poids",
+upsell_experiment,created_at,timestamptz,non,now(),"Création",2026-12-10T09:00:00Z
+upsell_experiment,updated_at,timestamptz,non,now(),"Dernière modification",2026-12-14T08:00:00Z
+upsell_experiment,created_by,text,oui,,"Admin créateur (identifiant de admin_users) ; simple colonne, sans clé étrangère (revue I1)",
+upsell_arm,id,text,non,,"Clé primaire, préfixe uar_",uar_brasa000000000000001
+upsell_arm,experiment_id,text,non,,"Expérience ; clé vers upsell_experiment, CASCADE",uex_duolancement00000001
+upsell_arm,key,text,non,,"Clé courte, unique dans l'expérience ; part dans les événements",a
+upsell_arm,label,text,non,,"Libellé affiché dans l'admin","A — maman ou ma sœur"
+upsell_arm,is_control,boolean,non,false,"Vrai pour le témoin (aucun encadré) ; un seul par expérience",false
+upsell_arm,presentation_id,text,oui,,"Présentation montrée ; nul pour le témoin, obligatoire sinon ; RESTRICT",upr_cartecasea0000000001
+upsell_arm,base_weight_bp,integer,non,,"Poids voulu à la création, en points de base (0 à 10000)",2500
+upsell_arm,weight_bp,integer,non,,"Poids en service, en points de base (0 à 10000)",2500
+upsell_arm,status,text,non,'active',"active, paused, winner ou stopped",active
+upsell_arm,created_at,timestamptz,non,now(),"Création",2026-12-10T09:00:00Z
+upsell_arm,updated_at,timestamptz,non,now(),"Dernière modification",2026-12-10T09:00:00Z
+upsell_assignment,id,text,non,,"Clé primaire, préfixe uas_",uas_fiche000000000000002
+upsell_assignment,experiment_id,text,non,,"Expérience ; RESTRICT",uex_duolancement00000001
+upsell_assignment,arm_id,text,non,,"Bras tiré, témoin compris ; RESTRICT",uar_brasa000000000000001
+upsell_assignment,chat_lead_id,text,non,,"Fiche (identifiant de chat_lead) ; simple colonne, sans clé étrangère (revue I1) ; unique avec experiment_id",cl_exemple0000000000002
+upsell_assignment,anonymous_id,text,oui,,"Identifiant visiteur (cookie fg_aid) ayant servi au tirage",aid_exemple0002
+upsell_assignment,locale,text,non,,"Langue d'affichage : fr, ar ou en",fr
+upsell_assignment,device,text,oui,,"mobile, tablet ou desktop",mobile
+upsell_assignment,assigned_at,timestamptz,non,now(),"Entrée de la fiche à l'étape 2",2026-12-14T10:02:11Z
+upsell_assignment,exposed_at,timestamptz,oui,,"Encadré visible à 50 % pendant 1 s ; écrit une fois",2026-12-14T10:02:19Z
+upsell_assignment,selected_at,timestamptz,oui,,"Première coche ; écrit une fois",2026-12-14T10:02:31Z
+upsell_assignment,unselected_at,timestamptz,oui,,"Dernière décoche",
+upsell_assignment,selected_final,boolean,non,false,"État courant de la case ; à la commande, vrai seulement si la commande porte la ligne",true
+upsell_assignment,order_id,text,oui,,"Commande de la fiche (identifiant de orders) ; simple colonne, sans clé étrangère (revue I1)",o_exemple0000000000002
+upsell_assignment,order_net_cents,integer,oui,,"Total commandé hors livraison, remise déduite, 2e kit compris ; nul sans commande",15800
+upsell_assignment,upsell_cents,integer,non,0,"Montant d'upsell dans la commande",5900
+upsell_assignment,forced,boolean,non,false,"Bras imposé pour la recette par ?upsell=<clé de bras> (AR21) ; ligne exclue des statistiques",false
+upsell_assignment,updated_at,timestamptz,non,now(),"Dernière écriture",2026-12-14T10:03:02Z
+upsell_decision_log,id,text,non,,"Clé primaire, préfixe udl_",udl_decision000000000001
+upsell_decision_log,experiment_id,text,non,,"Expérience ; CASCADE",uex_duolancement00000001
+upsell_decision_log,at,timestamptz,non,now(),"Date de la décision",2026-12-14T08:00:00Z
+upsell_decision_log,kind,text,non,,"weights, pause_arm, winner, manual, rollback ou alert",manual
+upsell_decision_log,detail,jsonb,non,'{}',"Ce qui a été décidé et sur quels chiffres","{""action"":""start""}"
+upsell_decision_log,actor,text,non,'system',"Identifiant d'admin, ou system",system
+order_items,line_kind,text,non,'main',"main ou upsell (colonne ajoutée)",upsell
+order_items,upsell_offer_id,text,oui,,"Offre à l'origine de la ligne (identifiant de upsell_offer) ; simple colonne, sans clé étrangère (revue I1) ; une offre vendue ne se supprime pas (colonne ajoutée)",uof_duomaman000000000001
+order_items,compare_at_unit_price_cents,integer,oui,,"Prix de référence affiché à la cliente pour cette ligne, strictement positif (colonne ajoutée)",9900
+orders,upsell_cents,integer,non,0,"Somme des lignes d'upsell de la commande, en centimes (colonne ajoutée)",5900
+orders,upsell_arm_id,text,oui,,"Bras de la fiche au moment de la commande, témoin compris (identifiant de upsell_arm) ; simple colonne, sans clé étrangère (revue I1) (colonne ajoutée)",uar_brasa000000000000001
+chat_lead,upsell_state,jsonb,oui,,"État courant de l'upsell sur la fiche : experimentId, armId, offerId, presentationId, exposed, selected, upsellCents (colonne ajoutée)","{""armId"":""uar_brasa000000000000001"",""selected"":true,""upsellCents"":5900}"

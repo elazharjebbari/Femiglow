@@ -1,0 +1,106 @@
+@startuml sequence-commande
+' Du rendu de /kit à l'écriture de la commande et au webhook CRM.
+' Trait plein : appel. Pointillé : réponse. Les appels marqués « non bloquant »
+' peuvent échouer sans empêcher la commande.
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 12
+skinparam maxMessageSize 220
+autonumber "<b>0"
+
+title Upsell « 2e kit » — du rendu de la page à la commande et au webhook
+
+actor "Cliente" as C
+participant "Page /kit\n(serveur)\nKitCommanderSectionBound" as SSR
+participant "Formulaire\n(navigateur)\nWizardShell · AddressStepV2\nUpsellSlot · use-upsell" as UI
+participant "PATCH …/lead/{id}/upsell" as PU
+participant "POST /api/checkout/order" as PO
+participant "order-repo\ncreateOrder" as OR
+database "PostgreSQL" as DB
+participant "Webhook CRM\nfrom-order" as WH
+participant "Baiti → Trello" as CRM
+
+== Rendu de la page ==
+C -> SSR : ouvre /kit
+SSR -> DB : produit, prix, coupon automatique
+SSR -> SSR : signe le devis du kit\n(price-quote, 6 h)
+SSR -> DB : upsell_settings, expérience en cours,\nbras, présentations, offres
+note right of SSR
+  CHECKOUT_UPSELL=off ou enabled=false :
+  rien n'est chargé, la suite est
+  identique à aujourd'hui.
+end note
+SSR -> SSR : signe le devis d'offre, qui porte les deux prix\n(offer-quote, même secret, clé dérivée distincte)
+SSR --> UI : initialCart (1 ligne, devis du kit)\n+ configuration d'upsell (présentations des bras, offre, devis d'offre)\nsans dire quel bras : le serveur le tire à l'étape 2
+
+== Étape 1 ==
+C -> UI : prénom, téléphone
+UI -> DB : POST /api/checkout/lead\n(fiche chat_lead + cart_snapshot à 1 ligne)
+UI -> UI : passe à l'étape 2
+
+== Étape 2 : affectation, exposition, coche ==
+UI -> PU : { action:'assign', locale, device }\n<i>non bloquant ; à l'entrée de l'étape 2 (AR01)</i>
+PU -> PU : tirage du bras par le SERVEUR\n(assignLead, voir 09-experimentation/moteur.md §3)
+PU -> DB : INSERT upsell_assignment\nON CONFLICT (chat_lead_id, experiment_id) DO NOTHING
+PU --> UI : { applied:true, experimentId, armId, isControl }\n(le bras enregistré fait foi)
+UI -> UI : store v4 : upsell = { experimentId, armId, offerId, … }
+note right of UI
+  Sans réponse en 1,5 s : pas de carte (AR24).
+  Bras déjà écrit par le serveur : la fiche y
+  reste comptée, sans exposition. Rien d'écrit :
+  la fiche n'entre pas dans l'expérience.
+end note
+
+C -> UI : choisit sa ville
+UI -> C : affiche l'encadré (sauf bras témoin)
+UI -> PU : { action:'state', exposed:true, selected:false }  <i>non bloquant</i>
+PU -> DB : exposed_at (une seule fois)
+
+C -> UI : touche l'encadré
+UI -> UI : setUpsellSelected(true)\ncomposeCart(panierServeur, selection, offre)\n→ 2 lignes, total 25800, principal 19900, upsell 5900\n(GLOW99 appliqué : prix avec code ; sans code : 9900)
+UI -> C : total mis à jour partout où il est affiché,\nsans animation (récapitulatif, barre, bouton, annonce)
+UI -> PU : { action:'state', exposed:true, selected:true }  <i>non bloquant</i>
+PU -> DB : relit l'offre (deux prix en base), revalide le code :\nprix avec code 5900, sinon 9900 (AR28)
+PU -> DB : UPDATE upsell_assignment (selected_at, selected_final)\nUPDATE chat_lead SET cart_snapshot (2 lignes),\ncart_total_cents, upsell_state\nWHERE purchased_at IS NULL
+PU --> UI : { applied:true, selected:true, upsellCents:5900 }
+
+== Confirmation ==
+C -> UI : Confirmer
+UI -> DB : PATCH …/address puis PATCH …/payment (inchangés)
+UI -> PO : items = composed.cart.items (ligne 2 : kind:'upsell' + devis d'offre)\nupsell { experimentId, armId }\nexpectedTotalCents = 19900 − 10000 + 5900 = 15800\nIdempotency-Key
+PO -> DB : fiche (adresse validée)
+PO -> DB : doublon ? même téléphone, mêmes lignes PRINCIPALES, < 30 min
+alt doublon trouvé
+  PO --> UI : 200, commande existante (upsellCents de cette commande)
+else pas de doublon
+  PO -> OR : createOrder (dans withIdempotency)
+  OR -> OR : structure de l'upsell\n(sinon 400 invalid_input)
+  OR -> DB : interrupteurs, bras de la fiche, offre active
+  alt 2e kit non vendable
+    OR --> PO : UpsellUnavailableError
+    PO --> UI : 409 upsell_unavailable (rien n'est écrit)
+    UI -> UI : décoche, masque l'encadré, sans rien demander (AR10)
+    UI -> PO : même commande SANS la ligne d'upsell (une seule relance)
+    PO --> UI : 201, commande d'un kit
+    UI -> C : remerciement : « 1 kit. Le 2e n'était plus disponible. »
+  else vendable
+    OR -> OR : ligne principale : devis du kit ou moteur de coupons\nligne d'upsell : prix de l'offre selon le code validé\n(code promo : 5900 ; sinon 9900)\nremise = min(code, principal)
+    OR -> OR : 19900 − 10000 + 5900 = 15800 = attendu ?\n(sinon 422 price_mismatch)
+    OR -> DB : frais de livraison de la ville
+    OR -> DB : réserve le stock : principal d'abord, puis upsell
+    OR -> DB : INSERT orders (total_cents 19300, discount_cents 10000,\nupsell_cents 5900, upsell_arm_id)
+    OR -> DB : INSERT order_items ×2\n(main 19900 · upsell « Kit duo » 5900, upsell_offer_id, compare_at 9900)
+    OR -> DB : consomme le stock (2 unités)
+    OR --> PO : commande + lignes
+    PO -> DB : chat_lead.purchased_at
+    PO -> DB : UPDATE upsell_assignment (order_id, order_net_cents 15800,\nupsell_cents 5900, selected_final)  <i>non bloquant</i>
+    PO -> DB : mémorise la réponse 201 (idempotence)
+    PO -> WH : dispatchOrderWebhook(lignes écrites en base, upsell { offerKey, cents })\n<i>sans attendre ; file durable si le mode optimiste est actif</i>
+    WH -> CRM : order.created\nquantity 2 · product_name « Pack FemiGlow + Kit duo »\ntotal_price 193 · note « … | promo:GLOW99 -100 MAD | upsell:duo-maman +59 MAD »
+    PO --> UI : 201 { orderId, totalCents 19300, upsellCents 5900, itemsCount 2 }
+  end
+end
+UI -> UI : événement purchase (valeur = total du serveur)\npurge des clés d'idempotence\nétape « merci »
+UI -> C : remerciement, une seule ligne de plus :\n« 2 kits · 158 MAD + livraison » (AR16)
+@enduml

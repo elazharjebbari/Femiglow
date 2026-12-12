@@ -21,10 +21,23 @@ export interface OrderWebhookEffectPayload {
   /** Promo appliquée à la commande (code + montant remisé en centimes). */
   couponCode?: string | null;
   discountCents?: number;
-  items: Array<{ sku: string; name: string; quantity: number; variantKey: string | null }>;
+  items: Array<{
+    sku: string;
+    name: string;
+    quantity: number;
+    variantKey: string | null;
+    /** Nature de la ligne écrite en base ; absente = ligne principale (messages déjà en file). */
+    lineKind?: 'main' | 'upsell' | null;
+  }>;
   shippingMode?: 'standard' | 'express' | 'pickup';
   paymentMethod?: 'cod' | 'bank_transfer' | 'card';
   ip?: string | null;
+  /**
+   * Upsell « 2e kit » (D13) : clé de l'offre et montant facturé, posés par la
+   * route d'après les lignes écrites. Absent (message déjà en file, commande
+   * sans 2e kit) : la charge utile est celle d'aujourd'hui.
+   */
+  upsell?: { offerKey: string; cents: number } | null;
 }
 
 export const orderWebhookHandler: LeadEffectHandler = async (row) => {
@@ -46,5 +59,6 @@ export const orderWebhookHandler: LeadEffectHandler = async (row) => {
     shippingMode: p.shippingMode,
     paymentMethod: p.paymentMethod,
     ip: p.ip ?? null,
+    ...(p.upsell ? { upsell: p.upsell } : {}),
   });
 };

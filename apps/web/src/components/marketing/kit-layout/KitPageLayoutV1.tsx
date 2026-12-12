@@ -46,6 +46,8 @@ export async function KitPageLayoutV1({
   kitAngle = null,
   promoBannerEnabled = false,
   heroGallery,
+  upsellQuery,
+  upsellToken,
 }: KitPageLayoutProps) {
   const effectiveLocale = locale ?? DEFAULT_LOCALE;
   // Phase 7E — strings de niveau layout (kicker/title JournalGrid) localisées.
@@ -133,7 +135,7 @@ export async function KitPageLayoutV1({
         CTA in-page et de la sticky bottom ; le client passe par
         lead → address → thank_you sans quitter la page.
       */}
-      <KitCommanderSectionBound locale={locale} />
+      <KitCommanderSectionBound locale={locale} upsellQuery={upsellQuery} upsellToken={upsellToken} />
       <CompositionRevealBound
         items={content.composition}
         header={{

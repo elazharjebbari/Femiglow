@@ -37,7 +37,7 @@ import { TextField } from '@/components/forms/Field';
 import { PhoneMaskInput } from '@/components/checkout/wizard/PhoneMaskInput';
 import { WizardCheckmark } from '@/components/checkout/wizard/WizardCheckmark';
 import { ResumeBanner } from '@/components/checkout/wizard/ResumeBanner';
-import { toLocalMoroccanDigits } from '@/lib/checkout/helpers/phone-mask';
+import { parsePhoneInput, phoneIssue } from '@/lib/checkout/helpers/phone-mask';
 import { phoneMaroc9DigitsSchema } from '@/lib/checkout/schemas/common';
 import {
   DEFAULT_CONSENT_VERSION,
@@ -62,15 +62,25 @@ const leadCaptureFormSchema = z.object({
     .max(60, 'Prénom trop long.'),
   /**
    * Phone — on accepte tous les formats raw côté UI, autofill compris (cf.
-   * `toLocalMoroccanDigits`). Le `.transform` normalise en 9 chiffres avant
-   * envoi serveur (validation finale par phoneMaroc9DigitsSchema).
+   * `parsePhoneInput`). `phoneIssue` refuse avec un code traduit au rendu (étranger,
+   * incomplet, invalide) ; le `.transform` normalise en 9 chiffres avant envoi
+   * serveur (validation finale par phoneMaroc9DigitsSchema).
    */
   phone: z
     .string()
     .trim()
-    .min(9, 'Numéro de téléphone requis.')
+    .superRefine((raw, ctx) => {
+      // Codes traduits au rendu (phoneErrorMessage) : le schéma ne connaît pas la langue.
+      const problem = phoneIssue(raw);
+      if (problem) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: problem.issue === 'foreign' ? `phone.foreign:${problem.countryCode ?? ''}` : `phone.${problem.issue}`,
+        });
+      }
+    })
     .transform((raw) => {
-      const local = toLocalMoroccanDigits(raw);
+      const local = parsePhoneInput(raw).value;
       return /^0[5-7]\d{8}$/u.test(local) ? local.slice(1) : local;
     })
     .pipe(phoneMaroc9DigitsSchema),
@@ -140,7 +150,7 @@ export function LeadCaptureStep({ cta, title }: LeadCaptureStepProps) {
     handleSubmit,
     watch,
     setError,
-    formState: { errors, isValid },
+    formState: { errors, isValid, touchedFields, isSubmitted },
   } = useForm<LeadCaptureFormValues>({
     resolver: zodResolver(leadCaptureFormSchema),
     mode: 'onChange',
@@ -245,9 +255,20 @@ export function LeadCaptureStep({ cta, title }: LeadCaptureStepProps) {
     typeof watchedFirstNameForCheck === 'string' &&
     watchedFirstNameForCheck.trim().length >= 2;
   const phoneValid =
-    !errors.phone &&
-    typeof watchedPhoneForCheck === 'string' &&
-    watchedPhoneForCheck.replace(/\D/g, '').length >= 9;
+    !errors.phone && typeof watchedPhoneForCheck === 'string' && phoneIssue(watchedPhoneForCheck) === null;
+  // Message du téléphone, traduit. « Requis » et « incomplet » n'apparaissent qu'une fois le champ
+  // quitté (ou à l'envoi) : pas de reproche pendant qu'elle tape. « Étranger » et « invalide »
+  // s'affichent tout de suite, la saisie ne peut pas devenir juste en continuant.
+  const phoneErrorCode = errors.phone?.message;
+  const phoneErrorText = (() => {
+    if (!phoneErrorCode) return undefined;
+    if (phoneErrorCode.startsWith('phone.foreign')) return t.leadStep.phoneErrorForeign(phoneErrorCode.split(':')[1] ?? '');
+    if (phoneErrorCode === 'phone.invalid') return t.leadStep.phoneErrorInvalid;
+    const shownYet = Boolean(touchedFields.phone) || isSubmitted;
+    if (phoneErrorCode === 'phone.required') return shownYet ? t.leadStep.phoneErrorRequired : undefined;
+    if (phoneErrorCode === 'phone.incomplete') return shownYet ? t.leadStep.phoneErrorIncomplete : undefined;
+    return phoneErrorCode;
+  })();
 
   // Affichage ResumeBanner :
   //  - Une valeur a été saisie auparavant (≥ 2 chars dans firstName du draft)
@@ -360,7 +381,7 @@ export function LeadCaptureStep({ cta, title }: LeadCaptureStepProps) {
                       className={dir === 'rtl' ? 'text-right' : undefined}
                       placeholder={t.leadStep.phonePlaceholder}
                       hint={t.leadStep.phoneHint}
-                      error={errors.phone?.message}
+                      error={phoneErrorText}
                       {...phoneProps}
                       // Champ contrôlé : `register` ne transmet pas la valeur,
                       // un numéro repris du brouillon s'effacerait au rendu.
@@ -383,7 +404,7 @@ export function LeadCaptureStep({ cta, title }: LeadCaptureStepProps) {
                       className={dir === 'rtl' ? 'text-right' : undefined}
                       placeholder={t.leadStep.phonePlaceholder}
                       hint={t.leadStep.phoneHint}
-                      error={errors.phone?.message}
+                      error={phoneErrorText}
                       {...phoneProps}
                       onFocus={handleFieldFocus('phone')}
                       onChange={(e) => {

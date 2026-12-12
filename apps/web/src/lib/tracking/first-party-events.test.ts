@@ -5,7 +5,10 @@ import { upsertTrackingProvider } from '@/lib/db/queries/tracking/providers';
 import { dispatchToProviders } from '@/lib/tracking/server/dispatcher';
 import type { DispatchContext } from '@/lib/tracking/providers/types';
 import { getEventCategory, getEventSchema } from '@/lib/tracking/schemas';
-import { isFirstPartyOnlyEvent } from './first-party-events';
+import { ADDRESS_STEP_EVENTS } from '@/lib/tracking/address-step-events';
+import { EVENT_CATALOG } from '@/lib/tracking/event-catalog';
+import { buildUpsellSelectParams, UPSELL_EVENTS } from '@/lib/upsell/tracking-events';
+import { FIRST_PARTY_ONLY_EVENTS, isFirstPartyOnlyEvent } from './first-party-events';
 
 const GRANTED = {
   ad_storage: 'granted' as const,
@@ -135,5 +138,69 @@ describe('eventSchemas.kit_checkout_exposure (schéma strict)', () => {
     expect(schema.safeParse({ ...valid, email: 'x@y.z' }).success).toBe(false);
     const { share_pct: _omit, ...missing } = valid;
     expect(schema.safeParse(missing).success).toBe(false);
+  });
+});
+
+describe('événements upsell_* (docs/upsell-duo, D12) — internes', () => {
+  const NAMES = ['upsell_view', 'upsell_select', 'upsell_unselect', 'upsell_details_open'];
+
+  it('les 4 noms du référentiel sont dans la liste interne', () => {
+    expect(Object.values(UPSELL_EVENTS).sort()).toEqual([...NAMES].sort());
+    for (const name of NAMES) {
+      expect(isFirstPartyOnlyEvent(name), name).toBe(true);
+    }
+  });
+
+  it('la liste interne ne perd rien : web_vitals, exposition, address_* et upsell_*, rien d\'autre', () => {
+    expect([...FIRST_PARTY_ONLY_EVENTS].sort()).toEqual(
+      ['web_vitals', 'kit_checkout_exposure', ...Object.values(ADDRESS_STEP_EVENTS), ...NAMES].sort(),
+    );
+    // purchase reste relayé : c'est lui qui porte la valeur augmentée.
+    expect(isFirstPartyOnlyEvent('purchase')).toBe(false);
+  });
+
+  it('aucun n\'a d\'entrée dans le catalogue de ce qui part aux plateformes', () => {
+    const catalogNames = new Set(EVENT_CATALOG.map((entry) => entry.name));
+    expect(catalogNames.has('purchase')).toBe(true);
+    for (const name of NAMES) {
+      expect(catalogNames.has(name), name).toBe(false);
+    }
+  });
+
+  it('aucun n\'atteint Meta, TikTok, Google ou GTM, même tous activés', async () => {
+    resetMemoryStore();
+    globalThis.fetch = vi.fn(async () => new Response('{}', { status: 200 })) as typeof fetch;
+    for (const kind of ['meta', 'tiktok', 'google_ads', 'google_ga4', 'gtm', 'custom'] as const) {
+      await upsertTrackingProvider({
+        kind,
+        status: 'enabled',
+        pixelId: `px_${kind}`,
+        capiToken: `tok_${kind}`,
+      });
+    }
+    const params = buildUpsellSelectParams(
+      {
+        experimentId: 'uex_k3v9m2c8x1p0q7w4t6za',
+        armId: 'uar_b7n4x0s2k9d1f6h3j5lq',
+        offerId: 'uof_duo0maman0v1a2b3c4d5',
+        presentationId: 'upr_carte0case0v1x2y3z4a',
+        placement: 'step2_inline',
+        priceCents: 5900,
+        locale: 'fr',
+      },
+      1,
+    );
+    // Témoin : avec les mêmes providers, un purchase part bien.
+    const control = await dispatchToProviders(
+      ctx({ eventName: 'purchase', params: { transaction_id: 'o_1', value: 193, currency: 'MAD' } }),
+    );
+    expect(Object.keys(control.results).length).toBeGreaterThan(0);
+    vi.mocked(globalThis.fetch).mockClear();
+
+    for (const eventName of NAMES) {
+      const outcome = await dispatchToProviders(ctx({ eventName, eventId: `e_${eventName}`, params }));
+      expect(outcome, eventName).toEqual({ dispatched: [], results: {} });
+    }
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });

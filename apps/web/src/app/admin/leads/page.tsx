@@ -4,7 +4,8 @@ import { AdminShell } from '@/components/admin/AdminShell';
 import { ConversationQuickView } from '@/components/admin/chat/ConversationQuickView';
 import { LeadSourceBadge } from '@/components/admin/leads/LeadSourceBadge';
 import { LeadSourceSummary } from '@/components/admin/leads/LeadSourceSummary';
-import { listLeads } from '@/lib/db/queries/leads';
+import { upsellText } from '@/components/admin/upsell/texts';
+import { LEAD_UPSELL_FILTERS, listLeads, type LeadBasket, type LeadUpsellFilter } from '@/lib/db/queries/leads';
 import { LEAD_SOURCE_CHANNEL_LABELS, LEAD_SOURCE_CHANNELS } from '@/lib/leads/lead-source';
 import { leadsHref } from '@/lib/leads/leads-url';
 import { leadFiltersSchema } from '@/lib/schemas/admin/lead-filters';
@@ -20,12 +21,22 @@ export default async function AdminLeadsPage({
   const parsed = leadFiltersSchema.safeParse(searchParams);
   const filters = parsed.success ? parsed.data : leadFiltersSchema.parse({});
   const { period, ...listFilters } = filters;
-  const { rows, total, page, pageSize, sourceStats } = await listLeads({
+  // UPS-053 — filtre « Upsell » et filtre de bras (posé par un lien de l'atelier).
+  const askedUpsell = readUpsellFilter(searchParams.upsell);
+  const askedArm = readArmFilter(searchParams.arm);
+  const { rows, total, page, pageSize, sourceStats, upsellVisible } = await listLeads({
     ...listFilters,
     ...(period === 'all' ? {} : { from: new Date(Date.now() - Number(period) * 86_400_000) }),
+    ...(askedUpsell ? { upsell: askedUpsell } : {}),
+    ...(askedArm ? { arm: askedArm } : {}),
   });
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const query = { ...filters };
+  // CO-36 — service coupé et aucune donnée d'upsell en base : l'écran est celui
+  // d'avant (ni colonne « Panier », ni filtre, ni paramètre d'upsell dans les
+  // liens) ; `listLeads` a ignoré les deux filtres.
+  const upsell = upsellVisible ? askedUpsell : undefined;
+  const arm = upsellVisible ? askedArm : undefined;
+  const query = upsellVisible ? { ...filters, upsell, arm } : { ...filters };
   const filtered = Boolean(filters.channel || filters.kind);
 
   return (
@@ -56,8 +67,23 @@ export default async function AdminLeadsPage({
         channel={filters.channel}
         kind={filters.kind}
       />
-      <form className="mb-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-5" role="search">
+      {arm ? (
+        <p className="mb-3 text-sm" data-testid="leads-arm-filter">
+          <span className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs text-stone-700">
+            {upsellText('upsell.leads.filtre.bras', { bras: arm })}
+            <Link
+              href={leadsHref(query, { arm: undefined })}
+              aria-label="Retirer le filtre de bras"
+              className="text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline"
+            >
+              Retirer
+            </Link>
+          </span>
+        </p>
+      ) : null}
+      <form className={`mb-6 grid gap-3 sm:grid-cols-3 ${upsellVisible ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`} role="search">
         {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
+        {arm ? <input type="hidden" name="arm" value={arm} /> : null}
         <label className="block">
           <span className="block text-xs font-medium text-stone-600">Recherche</span>
           <input
@@ -112,6 +138,20 @@ export default async function AdminLeadsPage({
             ))}
           </select>
         </label>
+        {upsellVisible ? (
+          <label className="block">
+            <span className="block text-xs font-medium text-stone-600">{upsellText('upsell.leads.filtre')}</span>
+            <select
+              name="upsell"
+              defaultValue={upsell ?? ''}
+              className="mt-1 block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">{upsellText('upsell.leads.filtre.tous')}</option>
+              <option value="with">{upsellText('upsell.leads.filtre.with')}</option>
+              <option value="checked">{upsellText('upsell.leads.filtre.checked')}</option>
+            </select>
+          </label>
+        ) : null}
         <label className="block">
           <span className="block text-xs font-medium text-stone-600">Tri</span>
           <select
@@ -125,7 +165,7 @@ export default async function AdminLeadsPage({
         </label>
         <button
           type="submit"
-          className="self-end rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800 sm:col-span-3 sm:w-fit lg:col-span-5"
+          className={`self-end rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800 sm:col-span-3 sm:w-fit ${upsellVisible ? 'lg:col-span-6' : 'lg:col-span-5'}`}
         >
           Appliquer
         </button>
@@ -143,6 +183,7 @@ export default async function AdminLeadsPage({
                 <Th>Source</Th>
                 <Th>Contact</Th>
                 <Th>Ville</Th>
+                {upsellVisible ? <Th>{upsellText('upsell.leads.col.panier')}</Th> : null}
                 <Th>Parcours</Th>
                 <Th>Webhook</Th>
                 <Th>Statut</Th>
@@ -175,6 +216,11 @@ export default async function AdminLeadsPage({
                       ) : null}
                     </div>
                   </Td>
+                  {upsellVisible ? (
+                    <Td>
+                      <BasketCell basket={l.basket} />
+                    </Td>
+                  ) : null}
                   <Td>
                     <div className="space-y-1">
                       <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-700">
@@ -261,6 +307,68 @@ export default async function AdminLeadsPage({
         </div>
       </nav>
     </AdminShell>
+  );
+}
+
+function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** `?upsell=with|checked` ; toute autre valeur (dont « — Tous — », vide) : pas de filtre. */
+function readUpsellFilter(value: string | string[] | undefined): LeadUpsellFilter | undefined {
+  const raw = firstParam(value);
+  return LEAD_UPSELL_FILTERS.find((entry) => entry === raw);
+}
+
+/** `?arm=uar_…` : identifiant de bras, forme contrôlée (il est réaffiché et remis dans les liens). */
+function readArmFilter(value: string | string[] | undefined): string | undefined {
+  const raw = firstParam(value)?.trim();
+  return raw && /^uar_[A-Za-z0-9_-]{1,64}$/u.test(raw) ? raw : undefined;
+}
+
+/** Montant en unités : « 158 », « 158,50 ». */
+function formatAmount(cents: number): string {
+  return (cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+/**
+ * Colonne « Panier » : montant hors livraison, et une pastille quand le 2e kit
+ * est commandé (pleine) ou seulement coché (contour). La pastille porte un mot,
+ * pas seulement une couleur. Sans panier : « — ».
+ */
+function BasketCell({ basket }: { basket: LeadBasket | null }) {
+  if (!basket) return <span className="text-stone-400">—</span>;
+  const upsell = basket.upsell;
+  const other = upsell?.offer?.type === 'other_product';
+  const label = !upsell
+    ? null
+    : upsell.state === 'checked' && !other
+      ? upsellText('upsell.leads.pastille.duo_coche')
+      : other
+        ? upsellText('upsell.leads.pastille.autre')
+        : upsellText('upsell.leads.pastille.duo');
+  const title = upsell
+    ? [`+${formatAmount(upsell.upsellCents)} ${basket.currency}`, upsell.offer?.name ?? upsell.offer?.id].filter(Boolean).join(' · ')
+    : undefined;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="whitespace-nowrap tabular-nums">
+        {formatAmount(basket.netCents)} {basket.currency}
+      </span>
+      {upsell && label ? (
+        <span
+          title={title}
+          data-testid={`lead-upsell-${upsell.state}`}
+          className={
+            upsell.state === 'ordered'
+              ? 'rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800'
+              : 'rounded-full border border-stone-300 px-2 py-0.5 text-xs text-stone-700'
+          }
+        >
+          {label}
+        </span>
+      ) : null}
+    </div>
   );
 }
 

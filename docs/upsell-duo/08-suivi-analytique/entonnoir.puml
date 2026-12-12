@@ -1,0 +1,104 @@
+@startuml entonnoir-upsell
+' Entonnoir de l'étape 2 avec les deux marches ajoutées.
+' Colonne de gauche : ce que fait la cliente. Notes : où la marche s'écrit.
+title Étape 2 de /kit — marches de l'entonnoir et sources de mesure
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam activity {
+  BackgroundColor #FBF8F3
+  BorderColor #6B6B6B
+  DiamondBackgroundColor #FFFFFF
+  DiamondBorderColor #6B6B6B
+}
+skinparam note {
+  BackgroundColor #F1F5EE
+  BorderColor #8FA58A
+}
+
+start
+
+:Étape 1 envoyée\n(prénom, téléphone);
+note right
+  Base : chat_lead.lead_captured_at
+  Événement : lead_capture
+end note
+
+:Arrivée à l'étape 2;
+note right
+  Base : **upsell_assignment.assigned_at**
+  (tirage du bras par le serveur)
+  Événement : address_step_view
+  Dénominateur de K02, K04, K05
+end note
+
+if (Bras tiré ?) then (témoin)
+  :Rien n'est affiché;
+  note right
+    Aucun événement upsell_*
+    exposed_at : instant où l'encadré
+    aurait été visible (sentinelle)
+  end note
+else (A, B ou C)
+  :Ville choisie :\nl'encadré apparaît;
+  if (Visible à 50 % pendant 1 s ?) then (oui)
+    :**Marche ajoutée : encadré vu**;
+    note right
+      Base : exposed_at
+      Événement : upsell_view
+      K05 = exposées / affectées
+    end note
+    if (Elle coche ?) then (oui)
+      :**Marche ajoutée : encadré coché**;
+      note right
+        Base : selected_at, selected_final = vrai
+        chat_lead.cart_snapshot réécrit (D14)
+        Événement : upsell_select
+      end note
+      if (Elle décoche ?) then (oui)
+        :Décoché;
+        note right
+          Base : unselected_at, selected_final = faux
+          Événement : upsell_unselect
+          K06 = décochées / cochées
+        end note
+      else (non)
+      endif
+    else (non)
+    endif
+  else (non)
+  endif
+endif
+
+if (Elle confirme ?) then (oui)
+  :Commande créée;
+  note right
+    Base : order_id, order_net_cents, upsell_cents
+    orders.upsell_cents, orders.upsell_arm_id (D21)
+    Événement : purchase
+    (+ upsell_selected, upsell_value, upsell_arm)
+    K01, K02, K03, K04
+  end note
+  :Appel de confirmation,\npuis livraison;
+  note right
+    Hors site : Trello
+    K07 (2e kit retiré à l'appel)
+    K08 (livraison 2 kits contre 1 kit)
+  end note
+  stop
+else (non)
+  :Abandon;
+  note right
+    Base : la fiche garde selected_final
+    et son panier à jour
+    Événement : address_step_abandon
+  end note
+  stop
+endif
+
+legend bottom
+  La base couvre toutes les fiches et fait foi (D06).
+  Les événements ne couvrent que les sessions qui consentent :
+  ils servent au diagnostic, jamais à la décision.
+endlegend
+@enduml

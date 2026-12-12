@@ -1,0 +1,13 @@
+fond,fond_hex,accent,accent_hex,titre_encre,secondaire_alpha,secondaire_hex,secondaire,accent_brut_sur_fond,economie_couleur,economie,contour_case_couleur,contour_case,remplissage_case_couleur,coche_ivoire_sur_remplissage,remplissage_sur_fond,anneau_focus_encre,bordure_gris_sauge_decorative,prix_barre_gris_sauge_refuse,verdict,repli_applique
+ivoire,#FBF8F1,sauge_profond,#4F6D52,13.48,0.7,#6A6864,5.24,5.44,#4F6D52,5.44,#4F6D52,5.44,#4F6D52,5.44,5.44,13.48,1.47,1.47,conforme,non
+ivoire,#FBF8F1,or_poudre,#C8A876,13.48,0.7,#6A6864,5.24,2.12,#2C2A28,13.48,#7F7C78,3.92,#2C2A28,13.48,13.48,13.48,1.47,1.47,conforme,oui
+ivoire,#FBF8F1,encre,#2C2A28,13.48,0.7,#6A6864,5.24,13.48,#2C2A28,13.48,#2C2A28,13.48,#2C2A28,13.48,13.48,13.48,1.47,1.47,conforme,non
+sable,#F5EFE3,sauge_profond,#4F6D52,12.48,0.7,#686560,5.07,5.04,#4F6D52,5.04,#4F6D52,5.04,#4F6D52,5.44,5.04,12.48,1.46,1.46,conforme,non
+sable,#F5EFE3,or_poudre,#C8A876,12.48,0.7,#686560,5.07,1.97,#2C2A28,12.48,#7C7973,3.79,#2C2A28,13.48,12.48,12.48,1.46,1.46,conforme,oui
+sable,#F5EFE3,encre,#2C2A28,12.48,0.7,#686560,5.07,12.48,#2C2A28,12.48,#2C2A28,12.48,#2C2A28,13.48,12.48,12.48,1.46,1.46,conforme,non
+sauge_pale,#E0EDE0,sauge_profond,#4F6D52,11.82,0.7,#62645F,4.95,4.77,#4F6D52,4.77,#4F6D52,4.77,#4F6D52,5.44,4.77,11.82,1.45,1.45,conforme,non
+sauge_pale,#E0EDE0,or_poudre,#C8A876,11.82,0.7,#62645F,4.95,1.86,#2C2A28,11.82,#747872,3.72,#2C2A28,13.48,11.82,11.82,1.45,1.45,conforme,oui
+sauge_pale,#E0EDE0,encre,#2C2A28,11.82,0.7,#62645F,4.95,11.82,#2C2A28,11.82,#2C2A28,11.82,#2C2A28,13.48,11.82,11.82,1.45,1.45,conforme,non
+rose_poudre,#F2CECC,sauge_profond,#4F6D52,9.85,0.8,#544B49,5.84,3.97,#2C2A28,9.85,#4F6D52,3.97,#4F6D52,5.44,3.97,9.85,1.44,1.44,conforme,oui
+rose_poudre,#F2CECC,or_poudre,#C8A876,9.85,0.8,#544B49,5.84,1.55,#2C2A28,9.85,#7B6C6A,3.45,#2C2A28,13.48,9.85,9.85,1.44,1.44,conforme,oui
+rose_poudre,#F2CECC,encre,#2C2A28,9.85,0.8,#544B49,5.84,9.85,#2C2A28,9.85,#2C2A28,9.85,#2C2A28,13.48,9.85,9.85,1.44,1.44,conforme,non

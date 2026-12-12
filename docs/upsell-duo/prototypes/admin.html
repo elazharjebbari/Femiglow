@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Atelier Upsell (admin FemiGlow)</title>
+<style>
+:root{
+  --s50:#fafaf9;--s100:#f5f5f4;--s200:#e7e5e4;--s300:#d6d3d1;--s400:#a8a29e;--s500:#78716c;--s600:#57534e;--s700:#44403c;--s800:#292524;--s900:#1c1917;
+  --em50:#ecfdf5;--em100:#d1fae5;--em700:#047857;--em800:#065f46;
+  --am50:#fffbeb;--am100:#fef3c7;--am300:#fcd34d;--am800:#92400e;
+  --ro50:#fff1f2;--ro100:#ffe4e6;--ro300:#fda4af;--ro700:#be123c;--ro800:#9f1239;
+  --sky50:#f0f9ff;--sky700:#0369a1;
+  --grenat:#7a1f2b;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px;line-height:1.45;color:var(--s800);background:var(--s50)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+a{color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.shell{display:flex;min-height:100vh}
+aside{width:240px;flex:none;background:#fff;border-right:1px solid var(--s200);padding:16px 24px}
+aside .brand{font-weight:600;color:var(--s900);letter-spacing:-.01em}
+aside .mail{font-size:12px;color:var(--s500);margin-top:4px}
+aside ul{list-style:none;margin:32px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+aside li button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:8px 12px;color:var(--s700)}
+aside li button:hover{background:var(--s100)}
+aside li button.on{background:var(--s900);color:#fff}
+aside li button.muted{color:var(--s400);cursor:default}
+aside li button.muted:hover{background:none}
+.dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block}
+main{flex:1;min-width:0;padding:32px 40px 80px}
+.proto{background:var(--am50);border:1px solid var(--am300);color:var(--am800);border-radius:6px;padding:8px 12px;font-size:12px;margin-bottom:20px}
+.crumb{font-size:12px;color:var(--s500);margin-bottom:6px}
+.crumb button{border:0;background:none;padding:0;color:var(--s500);text-decoration:underline;text-underline-offset:2px}
+h1{font-size:22px;font-weight:600;letter-spacing:-.01em;color:var(--s900);margin:0}
+h2{font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--s500);margin:0 0 10px}
+h3{font-size:14px;font-weight:600;margin:0 0 6px;color:var(--s900)}
+p{margin:0 0 8px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--s200);margin:16px 0 20px;align-items:flex-end;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:8px 12px;color:var(--s600);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--s900);border-bottom-color:var(--s900);font-weight:500}
+.tabs .sp{flex:1}
+.card{background:#fff;border:1px solid var(--s200);border-radius:6px;padding:16px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mt{margin-top:16px}
+.btn{border:1px solid var(--s300);background:#fff;border-radius:6px;padding:7px 14px;font-weight:500;color:var(--s800)}
+.btn:hover:not(:disabled){border-color:var(--s500)}
+.btn.pri{background:var(--s900);border-color:var(--s900);color:#fff}
+.btn.pri:hover:not(:disabled){background:var(--s800)}
+.btn.danger{border-color:var(--ro300);color:var(--ro800)}
+.btn.sm{padding:4px 10px;font-size:12px}
+.link{border:0;background:none;padding:0;text-decoration:underline;text-underline-offset:2px;color:var(--s700)}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px;font-size:12px;background:var(--s100);color:var(--s700);white-space:nowrap}
+.pill.ok{background:var(--em100);color:var(--em800)}
+.pill.warn{background:var(--am100);color:var(--am800)}
+.pill.err{background:var(--ro100);color:var(--ro800)}
+.pill.line{background:#fff;border:1px solid var(--s300)}
+.pill.ex{background:#fff;border:1px dashed var(--am800);color:var(--am800);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.muted{color:var(--s500)}
+.small{font-size:12px}
+table{width:100%;border-collapse:collapse}
+.tw{overflow-x:auto;background:#fff;border:1px solid var(--s200);border-radius:6px}
+th{background:var(--s50);text-align:left;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--s500);padding:8px 12px;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--s100);vertical-align:top}
+tr.ctrl td{background:var(--s50)}
+.banner{border-radius:6px;padding:10px 14px;border:1px solid var(--s200);background:#fff;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.banner.warn{background:var(--am50);border-color:var(--am300);color:var(--am800)}
+.banner.err{background:var(--ro50);border-color:var(--ro300);color:var(--ro800)}
+.banner.ok{background:var(--em50);border-color:var(--em100);color:var(--em800)}
+.banner.off{background:var(--s100)}
+.kpi .v{font-size:24px;font-weight:600;color:var(--s900);margin:4px 0}
+.bar{height:6px;border-radius:999px;background:var(--s100);overflow:hidden;position:relative;min-width:70px}
+.bar i{display:block;height:100%;background:var(--s700);border-radius:999px}
+.bar.grey i{background:var(--s400)}
+.bar b{position:absolute;top:0;bottom:0;left:95%;width:2px;background:var(--s900)}
+label.f{display:block;margin-bottom:12px}
+label.f>span{display:block;font-size:12px;font-weight:500;color:var(--s600);margin-bottom:4px}
+.in{width:100%;border:1px solid var(--s300);border-radius:6px;padding:7px 10px;background:#fff}
+.in:focus{outline:2px solid var(--s900);outline-offset:1px}
+.in.e{border-color:var(--ro700);background:var(--ro50)}
+.in.w{border-color:#d97706}
+.cnt{display:flex;justify-content:space-between;font-size:11px;color:var(--s500);margin-top:3px;gap:8px}
+.cnt .over{color:var(--ro700);font-weight:600}
+.msg{font-size:12px;margin-top:3px}
+.msg.e{color:var(--ro800)}
+.msg.w{color:var(--am800)}
+.seg{display:inline-flex;border:1px solid var(--s300);border-radius:6px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:5px 10px;font-size:12px;color:var(--s600);border-right:1px solid var(--s200)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--s900);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--s300);background:var(--s50);border-radius:999px;padding:2px 8px;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.chip:hover{border-color:var(--s700)}
+.tpl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.tpl button,.radio-card{border:1px solid var(--s300);background:#fff;border-radius:6px;padding:8px 10px;text-align:left}
+.tpl button.on,.radio-card.on{border-color:var(--s900);box-shadow:inset 0 0 0 1px var(--s900)}
+.tpl small,.radio-card small{display:block;color:var(--s500);font-size:11px;margin-top:2px}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{border:0;background:none;padding:0;text-align:center;font-size:11px;color:var(--s600);width:62px}
+.sw button i{display:block;width:30px;height:30px;border-radius:50%;margin:0 auto 4px;border:1px solid var(--s300)}
+.sw button.on i{outline:2px solid var(--s900);outline-offset:2px}
+.sw button.bd i{border-radius:6px;background:#fff}
+/* éditeur */
+.ed{display:grid;grid-template-columns:360px minmax(0,1fr) 290px;gap:16px;align-items:start}
+@media(max-width:1380px){.ed{grid-template-columns:340px minmax(0,1fr)}.ed .conf{grid-column:1/-1}}
+@media(max-width:900px){.ed{grid-template-columns:1fr}.shell{flex-direction:column}aside{width:auto;border-right:0;border-bottom:1px solid var(--s200)}aside ul{flex-direction:row;flex-wrap:wrap;margin-top:12px}main{padding:20px 16px 60px}.g4,.g2{grid-template-columns:1fr}}
+.pv-tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px}
+.phone{margin:0 auto;border:8px solid var(--s800);border-radius:28px;background:#fff;overflow:hidden;max-width:100%}
+.ph-in{padding:16px;background:#fdfbf8}
+.ph-step{font-size:11px;color:#8a8178;margin-bottom:2px}
+.ph-h{font-size:17px;font-weight:600;color:#2b2622;margin-bottom:12px}
+.ph-f{border:1px solid #ddd5c9;border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#fff;color:#2b2622;font-size:14px}
+.ph-f small{display:block;font-size:11px;color:#8a8178}
+.ph-bar{border-top:1px solid #ece5da;margin:14px -16px -16px;padding:12px 16px 16px;background:#fff}
+.ph-tot{display:flex;justify-content:space-between;font-size:13px;color:#2b2622;margin-bottom:8px}
+.ph-cta{display:block;width:100%;border:0;border-radius:12px;background:var(--grenat);color:#fff;padding:13px;font-weight:600;font-size:15px;text-align:center}
+/* encadré cliente */
+.up{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:start;border-radius:12px;padding:10px 12px;min-height:56px;cursor:pointer;color:#2b2622;border:1px solid transparent;transition:background .25s}
+.up .bx{flex:none;width:24px;height:24px;border-radius:6px;border:2px solid var(--acc);background:#fff;display:flex;align-items:center;justify-content:center;margin-top:1px;transition:background .3s}
+.up .bx svg{width:14px;height:14px;stroke:#fff;stroke-width:3;fill:none;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .3s}
+.up.ck .bx{background:var(--acc)}
+.up.ck .bx svg{stroke-dashoffset:0}
+.up .tx{flex:1;min-width:0}
+.up .t1{font-size:14px;font-weight:600;line-height:1.25}
+.up .t2{font-size:13px;line-height:1.3;margin-top:1px}
+.up .t3{font-size:12px;color:#6b635b;line-height:1.3;margin-top:1px}
+.up .ref{color:#6b635b;font-size:12px}
+.up s{color:#6b635b}
+.up .th{flex:none;width:56px;height:56px;border-radius:10px;background:#efe6d8;display:flex;align-items:center;justify-content:center}
+.up.line{padding:8px 2px;min-height:56px;align-items:center}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.duo span{border:1.5px solid #cfc6b8;border-radius:10px;padding:9px 6px;text-align:center;font-size:13px;font-weight:600;background:#fff;min-height:40px}
+.duo span.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.upw{border-radius:12px;padding:12px;cursor:pointer;color:#2b2622}
+@media(prefers-reduced-motion:reduce){.up,.up .bx,.up .bx svg{transition:none}}
+.meas{position:absolute;left:-9999px;top:0;width:328px;visibility:hidden}
+/* conformité */
+.cf h3{display:flex;align-items:center;gap:6px}
+.cf ul{list-style:none;margin:0 0 12px;padding:0}
+.cf li{border-top:1px solid var(--s100);padding:8px 0;font-size:12px}
+.cf code{font-size:11px;background:var(--s100);border-radius:4px;padding:1px 5px}
+.cf .e h3{color:var(--ro800)}
+.cf .w h3{color:var(--am800)}
+.cf .o h3{color:var(--em800)}
+/* modale, toast */
+.ov{position:fixed;inset:0;background:rgba(28,25,23,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.ov[hidden]{display:none}
+.dlg{background:#fff;border-radius:8px;max-width:480px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.dlg.warn{border-top:4px solid #d97706}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--s900);color:#fff;border-radius:6px;padding:10px 16px;z-index:30;max-width:90vw}
+.toast[hidden]{display:none}
+/* assistant */
+.steps{display:flex;gap:8px;margin:16px 0 20px;flex-wrap:wrap}
+.steps div{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;border:1px solid var(--s300);background:#fff;color:var(--s600);font-size:13px}
+.steps div b{display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;background:var(--s100);font-size:12px}
+.steps div.on{border-color:var(--s900);color:var(--s900);font-weight:500}
+.steps div.on b{background:var(--s900);color:#fff}
+.steps div.done b{background:var(--em100);color:var(--em800)}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--s100)}
+.chk:first-child{border-top:0}
+.planche{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.planche .cell{background:#fdfbf8;border:1px solid var(--s200);border-radius:8px;padding:10px}
+.planche .cap{font-size:11px;color:var(--s500);margin-bottom:6px;font-family:inherit}
+.switch{position:relative;width:44px;height:24px;border-radius:999px;border:0;background:var(--s300);padding:0}
+.switch i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.switch.on{background:var(--em700)}
+.switch.on i{left:22px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand">FemiGlow Admin</div>
+    <div class="mail">admin@exemple.test</div>
+    <nav aria-label="Navigation principale">
+      <ul>
+        <li><button class="muted" disabled>Tableau de bord</button></li>
+        <li><button data-go="leads" data-nav="leads">Leads</button></li>
+        <li><button class="muted" disabled>Produits</button></li>
+        <li><button class="muted" disabled>Analytics</button></li>
+        <li><button class="muted" disabled>Coupons</button></li>
+        <li><button data-go="vue" data-nav="upsell">Upsell <span class="dot" id="navdot" title="1 alerte ouverte"></span></button></li>
+        <li><button class="muted" disabled>Audit</button></li>
+        <li><button class="muted" disabled>Réglages</button></li>
+      </ul>
+    </nav>
+  </aside>
+  <main>
+    <div class="proto">Maquette autonome. Aucune donnée réelle, aucun appel réseau. Tous les chiffres, noms et numéros sont des <strong>exemples</strong> inventés pour montrer les écrans.</div>
+    <div id="app"></div>
+  </main>
+</div>
+<div class="meas" id="meas" aria-hidden="true"></div>
+<div class="ov" id="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- outils ---------- */
+function $(s, r) { return (r || document).querySelector(s); }
+function $all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function fr(n, d) { return Number(n).toFixed(d === undefined ? 2 : d).replace('.', ','); }
+function sign(n, d) { return (n > 0 ? '+' : n < 0 ? '−' : '') + fr(Math.abs(n), d); }
+var EX = '<span class="pill ex">exemple</span>';
+
+/* ---------- données fictives ---------- */
+var VARS = ['prix', 'prix_reference', 'economie', 'total', 'prix_par_kit', 'nb_kits', 'ville', 'prenom'];
+var VAR_LABEL = { prix: 'Supplément', prix_reference: 'Prix de référence', economie: 'Économie', total: 'Total hors livraison', prix_par_kit: 'Prix par kit', nb_kits: 'Nombre de kits', ville: 'Ville', prenom: 'Prénom' };
+// Couleurs : jetons de src/styles/tokens.css, qui font foi (AR13).
+var FOND = { ivoire: ['Ivoire', '#FBF8F1'], sable: ['Sable', '#F5EFE3'], sauge_pale: ['Sauge pâle', '#E0EDE0'], rose_poudre: ['Rose poudré', '#F2CECC'] };
+var BORD = { aucune: ['Aucune', 'none'], fine: ['Fine', '1px solid #cfc6b8'], pointilles: ['Pointillés', '1px dashed #a89f92'] };
+var ACC = { sauge_profond: ['Sauge profond', '#4F6D52'], or_poudre: ['Or poudré', '#C8A876'], encre: ['Encre', '#2C2A28'] };
+var ENCRE = '#2C2A28';
+// AR17 : or_poudre est un décor, jamais du texte ni le contour de la case : repli en encre.
+function accCase(st) { return st.accent === 'or_poudre' ? ENCRE : ACC[st.accent][1]; }
+var TPL = {
+  carte_case: { nom: 'Carte à cocher', aide: 'Une carte, une case, deux lignes.', blocs: ['titre', 'prix', 'prix_reference', 'assurance', 'titre_coche', 'detail_coche'], max: 76 },
+  carte_photo: { nom: 'Carte avec photo', aide: 'La même, avec une vignette.', blocs: ['titre', 'prix', 'prix_reference', 'assurance', 'titre_coche', 'detail_coche'], max: 88 },
+  bascule_duo: { nom: 'Bascule duo', aide: 'Deux pastilles : 1 kit, 2 kits.', blocs: ['option_un', 'option_deux', 'prix', 'prix_reference', 'assurance', 'detail_coche'], max: 76 },
+  ligne_discrete: { nom: 'Ligne discrète', aide: 'Une ligne avec case, sans cadre.', blocs: ['titre', 'prix', 'prix_reference', 'titre_coche'], max: 76 }
+};
+var BLOC = {
+  titre: ['Titre', 60, 'C7-longueur-titre'], prix: ['Prix', 40, null], prix_reference: ['Prix de référence', 40, null], assurance: ['Assurance', 70, 'C7-longueur-sous-texte'],
+  titre_coche: ['Titre une fois coché', 60, 'C7-longueur-titre'], detail_coche: ['Détail une fois coché', 70, 'C7-longueur-sous-texte'],
+  option_un: ['Option 1 kit', 14, null], option_deux: ['Option 2 kits', 14, null]
+};
+var LANG_NOM = { fr: 'français', ar: 'arabe' };
+
+var S = {
+  view: 'vue',
+  enabled: true,
+  ed: {
+    nom: 'Maman ou sœur', version: 3, statut: 'draft', tpl: 'carte_case', lang: 'fr', focus: 'titre',
+    style: { fond: 'sable', bordure: 'aucune', accent: 'sauge_profond' },
+    pv: { lang: 'fr', ck: false, code: true, w: 360 },
+    content: {
+      fr: { titre: 'Un 2e kit pour maman ou ma sœur', prix: '+{{prix}}', prix_reference: 'au lieu de {{prix_reference}}', assurance: 'Même colis, même livraison.', titre_coche: '2e kit ajouté · vous économisez {{economie}}', detail_coche: '{{nb_kits}} kits · {{total}} + livraison', option_un: '1 kit', option_deux: '2 kits' },
+      ar: { titre: 'كيت ثانٍ لوالدتكِ أو لأختكِ', prix: '+{{prix}}', prix_reference: 'بدل {{prix_reference}}', assurance: 'في نفس الطلب، بنفس التوصيل.', titre_coche: 'أُضيف الكيت الثاني · وفّرتِ {{economie}}', detail_coche: 'كيتان · {{total}} + التوصيل', option_un: 'كيت واحد', option_deux: 'كيتان' }
+    }
+  },
+  ex: {
+    tab: 'resultats', statut: 'running', late: false, srm: false, strategie: 'fixed', winner: null, pausedB: false,
+    journal: [
+      { at: '09/12 12:02', kind: 'Alerte de garde-fou', par: 'Système', auto: true, d: 'B : taux de commande 37,2 % contre 39,4 % au témoin (−2,2 pt, seuil 1,5), probabilité de baisse 92 %. Aucune action : pause à 97,5 %, pas avant 400 fiches mûres (298)' },
+      { at: '05/12 09:10', kind: 'Action manuelle', par: 'admin@exemple.test', auto: false, d: 'Expérience lancée : 4 bras à parts égales, parts fixes, 7 jours et 400 fiches par bras' }
+    ]
+  },
+  wz: { step: 1, offre: { nom: 'Duo maman', cle: 'duo-maman', prix: 99, prixCode: 59, ligne: 'Kit duo', qte: 1 }, relu: [false, false, false, false], jours: 7, fiches: 400, partA: 50, strategie: 'fixed', crm: false, equipe: false, lance: false },
+  leads: { filtre: '', open: null }
+};
+
+// AR12 : les variables de prix arrivent déjà formatées, avec la devise du formulaire
+// (« MAD » en français, « درهم » en arabe). Aucun texte n'écrit la devise en dur.
+// AR27, AR28 : avec un code promo, 2e kit à 59 (99 + 59 = 158) ; sans code, à 99 (199 + 99 = 298).
+function vals(code, lang) {
+  var cur = lang === 'ar' ? 'درهم' : 'MAD';
+  function m(n) { return String(n).replace('.', ',') + ' ' + cur; }
+  return code
+    ? { prix: m(59), prix_reference: m(99), economie: m(40), total: m(158), prix_par_kit: m('79'), nb_kits: 2, ville: 'Casablanca', prenom: 'Salma' }
+    : { prix: m(99), prix_reference: m(199), economie: m(100), total: m(298), prix_par_kit: m('149'), nb_kits: 2, ville: 'Casablanca', prenom: 'Salma' };
+}
+
+/* ---------- rendu des textes (équivalent de content.ts) ---------- */
+function plain(t, v) {
+  return String(t || '').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, function (m, k) { return v[k] !== undefined ? String(v[k]) : m; });
+}
+function rich(t, v) {
+  return esc(t || '').replace(/(\+?)\{\{\s*([a-z_]+)\s*\}\}/g, function (m, plus, k) {
+    if (v[k] === undefined) return m;
+    var out = '<bdi dir="ltr">' + plus + esc(v[k]) + '</bdi>';
+    return k === 'prix_reference' ? '<s>' + out + '</s>' : out;
+  });
+}
+
+/* ---------- conformité (équivalent de content-lint.ts) ---------- */
+var INTERDITS_FR = ['promo', 'deal', 'discount', 'exclusif', 'exclusive', 'vip', 'dernière chance', 'vite', 'dépêchez', 'offre limitée', 'stock limité', 'plus que'];
+var INTERDITS_AR = ['عرض محدود', 'آخر فرصة', 'سارعي'];
+var RE_EMOJI = /[←-⇿⌀-➿⬀-⯿️]|[\uD83C-\uD83E][\uDC00-\uDFFF]/;
+var RE_RARETE = /(aujourd.hui seulement|plus que \d|il ne reste|derni[eè]res? pi[eè]ces?|jusqu.[aà] (ce soir|minuit|demain)|اليوم فقط|بقات غير)/i;
+function isLetter(c) { return !!c && c.toLowerCase() !== c.toUpperCase(); }
+function hasWord(text, word) {
+  var t = text.toLowerCase(), w = word.toLowerCase(), i = t.indexOf(w);
+  while (i !== -1) {
+    if (!isLetter(t.charAt(i - 1)) && !isLetter(t.charAt(i + w.length))) return true;
+    i = t.indexOf(w, i + 1);
+  }
+  return false;
+}
+function capsWord(text) {
+  var words = text.split(/[^A-Za-zÀ-ÖØ-öø-ÿ]+/);
+  for (var i = 0; i < words.length; i++) {
+    var w = words[i];
+    if (w.length >= 4 && w === w.toUpperCase() && w !== w.toLowerCase() && w !== 'MAD') return w;
+  }
+  return null;
+}
+function lum(hex) {
+  var c = [1, 3, 5].map(function (i) { var x = parseInt(hex.substr(i, 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
+function lint(ed, hauteur) {
+  var res = [], nb = 0;
+  function add(id, niveau, bloc, lang, message) { res.push({ id: id, niveau: niveau, bloc: bloc, lang: lang, message: message }); }
+  function rule(cond, id, niveau, bloc, lang, message) { nb++; if (cond) add(id, niveau, bloc, lang, message); }
+  var blocs = TPL[ed.tpl].blocs;
+  ['fr', 'ar'].forEach(function (lg) {
+    var c = ed.content[lg], tout = '', v = vals(true, lg);
+    blocs.forEach(function (b) {
+      var raw = c[b] || '', sansVar = raw.replace(/\{\{[^}]*\}\}/g, ' '), rendu = plain(raw, v), nom = BLOC[b][0];
+      tout += ' ' + raw;
+      rule(!raw.trim(), 'LANGUES', 'bloquant', b, lg, 'Le bloc ' + nom + ' est vide en ' + LANG_NOM[lg] + '.');
+      if (!raw.trim()) return;
+      rule(/[!！]/.test(raw), 'C6-exclamation', 'bloquant', b, lg, 'Pas de point d\'exclamation.');
+      rule(RE_EMOJI.test(raw), 'C6-emoji', 'bloquant', b, lg, 'Pas d\'emoji ni de pictogramme.');
+      var caps = capsWord(sansVar);
+      rule(!!caps, 'C6-majuscules', 'bloquant', b, lg, 'Pas de mot entier en majuscules (« ' + caps + ' »).');
+      var liste = lg === 'fr' ? INTERDITS_FR : INTERDITS_AR, trouve = null;
+      liste.forEach(function (w) { if (!trouve && hasWord(sansVar, w)) trouve = w; });
+      if (!trouve && lg === 'fr' && /gratuit/i.test(sansVar)) trouve = 'gratuit';
+      if (!trouve && lg === 'ar' && sansVar.indexOf('بلاش') !== -1) trouve = 'بلاش';
+      rule(!!trouve, 'C6-mots-interdits', 'bloquant', b, lg, 'Le mot « ' + trouve + ' » n\'est pas dans la voix de la maison.');
+      rule(RE_RARETE.test(sansVar), 'R3-rarete', 'bloquant', b, lg, 'Pas de durée ni de quantité restante.');
+      rule(hasWord(sansVar, 'DH') || hasWord(sansVar, 'MAD') || /dirhams?/i.test(sansVar) || sansVar.indexOf('درهم') !== -1, 'AR12-devise', 'bloquant', b, lg, 'N\'écrivez pas la devise : elle vient avec le montant.');
+      var inconnue = null, m, re = /\{\{\s*([^}]*?)\s*\}\}/g;
+      while ((m = re.exec(raw))) { if (VARS.indexOf(m[1]) === -1) inconnue = m[0]; }
+      if (!inconnue && /\{\{|\}\}/.test(raw.replace(/\{\{\s*[^{}]*?\s*\}\}/g, ''))) inconnue = 'accolades non fermées';
+      rule(!!inconnue, 'VARIABLES', 'bloquant', b, lg, 'La variable ' + inconnue + ' n\'existe pas.');
+      var max = BLOC[b][1], idLen = BLOC[b][2];
+      if (idLen) rule(rendu.length > max, idLen, 'bloquant', b, lg, rendu.length + ' caractères ; ' + max + ' au plus.');
+      if (b === 'titre' || b === 'option_deux') rule(/^\s*(non\b|ne pas\b|je ne\b)/i.test(raw), 'C5-negatif', 'bloquant', b, lg, 'Le libellé de la case doit être affirmatif.');
+      if (b === 'titre') rule(/(cadeau|offrir|هدية)/i.test(raw) && /(moiti[ée] prix|-\s?\d+\s?%|r[ée]duction)/i.test(raw), 'C3-cadeau-remise', 'avertissement', b, lg, 'Le titre parle à la fois de cadeau et de remise : la remise dévalue le geste.');
+      if (b === 'assurance') rule(!/(colis|livraison|paiement|الطلب|التوصيل|الدفع)/i.test(raw), 'B9-assurances', 'avertissement', b, lg, 'Citez le colis, la livraison ou le paiement à la livraison.');
+    });
+    var premier = blocs.indexOf('titre') !== -1 ? 'titre' : 'prix';
+    rule(!/\{\{\s*prix\s*\}\}/.test((c[premier] || '') + (c.prix || '')), 'B1-supplement', 'avertissement', 'prix', lg, 'Le titre ou le bloc prix n\'affiche pas le supplément ({{prix}}).');
+    rule(!/\{\{\s*(prix_reference|economie)\s*\}\}/.test(tout), 'B2-reference', 'avertissement', 'prix', lg, 'L\'offre a un prix de référence : montrez-le ou montrez l\'économie.');
+  });
+  var fond = FOND[ed.style.fond][1], acc = ACC[ed.style.accent][1];
+  var cT = contrast(ENCRE, fond), cB = contrast(accCase(ed.style), fond);
+  rule(cT < 4.5, 'D4-contraste', 'bloquant', null, null, 'Contraste du texte de ' + fr(cT, 1) + ' ; 4,5 au moins.');
+  rule(cB < 3, 'D4-contraste', 'bloquant', null, null, 'Contraste du contour de case de ' + fr(cB, 1) + ' ; 3 au moins.');
+  rule(ed.style.fond !== 'ivoire' && ed.style.bordure !== 'aucune' && ed.tpl !== 'ligne_discrete', 'D1-style', 'bloquant', null, null, 'Fond et bordure ensemble : un seul trait suffit.');
+  var maxH = TPL[ed.tpl].max;
+  if (hauteur) rule(hauteur > maxH, 'A3-hauteur', 'avertissement', null, null, 'Hauteur repliée de ' + hauteur + ' px ; ' + maxH + ' au plus.');
+  var err = res.filter(function (r) { return r.niveau === 'bloquant'; }), warn = res.filter(function (r) { return r.niveau !== 'bloquant'; });
+  return { err: err, warn: warn, ok: nb - res.length, cT: cT, cB: cB, hauteur: hauteur, maxH: maxH };
+}
+
+/* ---------- encadré tel que la cliente le voit ---------- */
+function cardHTML(ed, lang, ck, code, interactive) {
+  var c = ed.content[lang], v = vals(code, lang), st = ed.style, t = ed.tpl;
+  var bg = t === 'ligne_discrete' ? 'transparent' : FOND[st.fond][1];
+  var bd = t === 'ligne_discrete' ? 'none' : BORD[st.bordure][1];
+  var css = 'background:' + bg + ';border:' + (bd === 'none' ? '1px solid transparent' : bd) + ';--acc:' + accCase(st);
+  var attrs = ' dir="' + (lang === 'ar' ? 'rtl' : 'ltr') + '" lang="' + lang + '" style="' + css + '"' + (interactive ? ' data-act="pv-toggle" role="checkbox" tabindex="0" aria-checked="' + ck + '"' : '');
+  var box = '<span class="bx"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span>';
+  var thumb = '<span class="th" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 40 40"><rect x="5" y="12" width="14" height="20" rx="3" fill="#cdbfa9"/><rect x="21" y="12" width="14" height="20" rx="3" fill="#b9a88d"/><rect x="8" y="8" width="8" height="5" rx="1.5" fill="#9c8c72"/><rect x="24" y="8" width="8" height="5" rx="1.5" fill="#8a7a61"/></svg></span>';
+  if (t === 'bascule_duo') {
+    return '<div class="upw' + (ck ? ' ck' : '') + '"' + attrs + '><div class="duo"><span class="' + (ck ? '' : 'on') + '">' + rich(c.option_un, v) + '</span><span class="' + (ck ? 'on' : '') + '">' + rich(c.option_deux, v) + '</span></div>' +
+      '<div class="up" style="padding:0;min-height:0;--acc:' + accCase(st) + '"><div class="tx"><div class="t2">' + (ck ? rich(c.detail_coche, v) : rich(c.prix, v) + ' · ' + rich(c.prix_reference, v)) + '</div><div class="t3">' + rich(c.assurance, v) + '</div></div></div></div>';
+  }
+  var l1, l2, l3 = '';
+  if (ck) { l1 = rich(c.titre_coche, v); l2 = t === 'ligne_discrete' ? '' : rich(c.detail_coche, v); }
+  else { l1 = rich(c.titre, v); l2 = rich(c.prix, v) + ' · ' + rich(c.prix_reference, v); l3 = t === 'ligne_discrete' ? '' : rich(c.assurance, v); }
+  return '<div class="up' + (ck ? ' ck' : '') + (t === 'ligne_discrete' ? ' line' : '') + '"' + attrs + '>' + box +
+    '<div class="tx"><div class="t1">' + l1 + '</div>' + (l2 ? '<div class="t2">' + l2 + '</div>' : '') + (l3 ? '<div class="t3">' + l3 + '</div>' : '') + '</div>' +
+    (t === 'carte_photo' ? thumb : '') + '</div>';
+}
+function phoneHTML(ed, lang, ck, code, w, interactive) {
+  var ar = lang === 'ar', base = code ? 99 : 199, tot = base + (ck ? (code ? 59 : 99) : 0);
+  var L = ar
+    ? { step: 'الخطوة 2 من 2', h: 'التوصيل', city: 'المدينة', cityV: 'الدار البيضاء', addr: 'العنوان (اختياري)', tot: 'المجموع بلا توصيل', cta: 'تأكيد الطلب', dh: 'درهم' }
+    : { step: 'Étape 2 sur 2', h: 'Livraison', city: 'Ville', cityV: 'Casablanca', addr: 'Adresse (facultative)', tot: 'Total hors livraison', cta: 'Confirmer ma commande', dh: 'MAD' };
+  return '<div class="phone" style="width:' + (w + 16) + 'px"><div class="ph-in" dir="' + (ar ? 'rtl' : 'ltr') + '">' +
+    '<div class="ph-step">' + L.step + '</div><div class="ph-h">' + L.h + '</div>' +
+    '<div class="ph-f"><small>' + L.city + '</small>' + L.cityV + '</div>' +
+    '<div class="ph-f"><small>' + L.addr + '</small>&nbsp;</div>' +
+    cardHTML(ed, lang, ck, code, interactive) +
+    '<div class="ph-bar"><div class="ph-tot"><span>' + L.tot + '</span><strong class="num"><bdi dir="ltr">' + tot + '</bdi> ' + L.dh + '</strong></div>' +
+    '<span class="ph-cta">' + L.cta + ' · <bdi dir="ltr">' + tot + '</bdi> ' + L.dh + '</span></div></div></div>';
+}
+function measure(ed) {
+  var m = $('#meas'); if (!m) return 0;
+  var h = 0;
+  ['fr', 'ar'].forEach(function (lg) { m.innerHTML = cardHTML(ed, lg, false, true, false); var x = m.firstChild ? m.firstChild.offsetHeight : 0; if (x > h) h = x; });
+  m.innerHTML = '';
+  return h;
+}
+
+/* ---------- coquille ---------- */
+function tabs(on) {
+  var t = [['vue', 'Vue d\'ensemble'], ['offres', 'Offres'], ['presentations', 'Présentations'], ['experiences', 'Expériences'], ['reglages', 'Réglages']];
+  return '<div class="tabs">' + t.map(function (x) { return '<button data-go="' + x[0] + '" class="' + (x[0] === on ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') +
+    '<span class="sp"></span><button data-go="assistant" class="' + (on === 'assistant' ? 'on' : '') + '">Mise en place guidée</button></div>';
+}
+function crumb(parts) {
+  return '<div class="crumb">' + parts.map(function (p, i) { return i < parts.length - 1 && p[1] ? '<button data-go="' + p[1] + '">' + esc(p[0]) + '</button>' : esc(p[0]); }).join(' › ') + '</div>';
+}
+
+/* ---------- vues ---------- */
+var V = {};
+
+V.vue = function () {
+  var off = !S.enabled;
+  return crumb([['Upsell']]) + '<div class="head"><h1>Upsell</h1></div>' + tabs('vue') +
+    '<div class="banner ' + (off ? 'off' : 'ok') + '"><div><strong>' + (off ? '○ Coupé dans les réglages' : '● En service') + '</strong> · ' + (off ? 'Le formulaire est identique à celui d\'avant. Les chiffres passés restent lisibles.' : '1 expérience en cours') + '</div><div class="muted small">Période : 14 jours ' + EX + '</div></div>' +
+    '<div class="card mt"><h2>Alertes</h2><div class="banner warn"><div><strong>▲ À savoir · A-UPS-01b</strong> — Le bras B est à surveiller depuis le 09/12 à 12:02. Son taux de commande est de 37,2 %, contre 39,4 % pour le témoin (−2,2 points ; seuil 1,5) : la probabilité d\'une vraie baisse dépasse 90 %. Il garde sa part de 25 %. La pause automatique n\'intervient qu\'à 97,5 %, et pas avant 400 fiches mûres (il en a 298). ' + EX + '</div><button class="btn sm" data-go="experience">Voir l\'expérience</button></div></div>' +
+    '<div class="grid g4 mt">' +
+    kpi('Revenu par fiche', '41,20 MAD', 'témoin 38,60 MAD · sur 915 fiches', '<span class="muted">+2,60 MAD [−0,40 ; +5,60] · trop tôt pour conclure</span>') +
+    kpi('Taux de prise', '12,3 %', '43 sur 353 commandes des bras avec encadré', '') +
+    kpi('Taux de commande de l\'étape 2', '38,6 %', 'témoin 39,4 % · seuil du garde-fou 1,5 pt', '<span class="pill ok">Garde-fou respecté (−0,8 pt)</span>') +
+    kpi('Panier moyen', '106,30 MAD', 'hors livraison · 475 commandes', '') +
+    '</div>' +
+    '<div class="grid g2 mt"><div class="card"><h2>Expérience en cours ' + EX + '</h2><h3>Premier test duo</h3><p class="muted">Parts fixes · jour 5 sur 7 · étape 2</p><p>Fiches par bras : <span class="num">310 · 305 · 298 · 312</span> sur 400</p><p><span class="pill warn">Trop tôt pour conclure</span></p><button class="btn" data-go="experience">Ouvrir l\'expérience</button></div>' +
+    '<div class="card"><h2>Dernières décisions ' + EX + '</h2>' + S.ex.journal.slice(0, 3).map(function (j) { return '<p class="small"><span class="num muted">' + j.at + '</span> · ' + esc(j.kind) + ' ' + (j.auto ? '<span class="pill">auto</span>' : '') + '</p>'; }).join('') + '</div></div>' +
+    '<div class="card mt"><h2>À suivre hors site</h2><p>Retrait du 2e kit à l\'appel et livraison des commandes à 2 kits : à relever dans Trello. Le site ne connaît que le revenu commandé.</p></div>';
+};
+function kpi(t, v, sub, extra) { return '<div class="card kpi"><h2>' + t + ' ' + EX + '</h2><div class="v num">' + v + '</div><div class="small muted">' + sub + '</div>' + (extra ? '<div class="small" style="margin-top:6px">' + extra + '</div>' : '') + '</div>'; }
+
+V.offres = function () {
+  return crumb([['Upsell', 'vue'], ['Offres']]) + '<div class="head"><h1>Offres</h1><button class="btn pri" data-go="assistant">Nouvelle offre</button></div>' + tabs('offres') +
+    '<div class="tw"><table><thead><tr><th>Offre</th><th>Type</th><th>Prix</th><th>Conditions</th><th>Présentations</th><th>En service dans</th><th>État</th><th></th></tr></thead><tbody>' +
+    '<tr><td><strong>Duo maman</strong><div class="small muted">duo-maman</div></td><td>Unité supplémentaire<div class="small muted">1 × Kit duo</div></td><td class="num">59 MAD avec code<div class="small muted">99 MAD sans code</div></td><td>Toutes</td><td><button class="link" data-go="presentations">3 présentations</button></td><td><button class="link" data-go="experience">Premier test duo</button></td><td><span class="pill ok">● Active</span></td><td><button class="link" data-act="toast" data-msg="Dans l\'admin réel : fiche de l\'offre (prix, conditions, contrôles).">Ouvrir</button></td></tr>' +
+    '<tr><td><strong>Duo 60</strong><div class="small muted">duo-60</div></td><td>Unité supplémentaire<div class="small muted">1 × Kit duo</div></td><td class="num">60 MAD avec code<div class="small muted">99 MAD sans code</div></td><td>Toutes</td><td>1 présentation</td><td>—</td><td><span class="pill">Brouillon</span></td><td><button class="link" data-act="toast" data-msg="Dans l\'admin réel : fiche de l\'offre.">Ouvrir</button></td></tr>' +
+    '<tr><td><strong>Duo arabe mobile</strong><div class="small muted">duo-ar-mobile</div></td><td>Unité supplémentaire<div class="small muted">1 × Kit duo</div></td><td class="num">59 MAD avec code<div class="small muted">99 MAD sans code</div></td><td>arabe, mobile</td><td>0</td><td>—</td><td><span class="pill">Archivée</span></td><td></td></tr>' +
+    '</tbody></table></div><p class="small muted mt">Une offre dit ce qui est ajouté à la commande et à quel prix. Le prix d\'une offre servie par une expérience en cours est verrouillé : pour tester 59 contre 60, on duplique l\'offre.</p>';
+};
+
+V.presentations = function () {
+  var ed = S.ed, r = lint(ed, 0);
+  var conf = r.err.length ? '<span class="pill err">✕ ' + r.err.length + ' erreur' + (r.err.length > 1 ? 's' : '') + '</span>' : r.warn.length ? '<span class="pill warn">▲ ' + r.warn.length + ' avertissement' + (r.warn.length > 1 ? 's' : '') + '</span>' : '<span class="pill ok">✓ Conforme</span>';
+  return crumb([['Upsell', 'vue'], ['Présentations']]) + '<div class="head"><h1>Présentations</h1><button class="btn pri" data-go="editeur">Nouvelle présentation</button></div>' + tabs('presentations') +
+    '<div class="tw"><table><thead><tr><th>Aperçu</th><th>Présentation</th><th>Offre</th><th>Gabarit</th><th>Langues</th><th>Conformité</th><th>Utilisée par</th><th>État</th><th></th></tr></thead><tbody>' +
+    '<tr><td style="width:300px">' + cardHTML(ed, 'fr', false, true, false) + '</td><td><strong>' + esc(ed.nom) + '</strong> · v' + ed.version + '<div class="small muted">' + (ed.version - 1) + ' version(s) précédente(s)</div></td><td>Duo maman</td><td>' + TPL[ed.tpl].nom + '</td><td><span class="pill">FR</span> <span class="pill">AR</span></td><td>' + conf + '</td><td>' + (ed.statut === 'published' ? '—' : 'v2 : Premier test duo, bras A') + '</td><td>' + (ed.statut === 'published' ? '<span class="pill ok">● Publiée</span>' : '<span class="pill">Brouillon</span>') + '</td><td><button class="btn sm" data-go="editeur">Ouvrir l\'éditeur</button></td></tr>' +
+    '<tr><td class="muted small">vignette</td><td><strong>Avec photo</strong> · v1</td><td>Duo maman</td><td>Carte avec photo</td><td><span class="pill">FR</span> <span class="pill">AR</span></td><td><span class="pill ok">✓ Conforme</span></td><td>Premier test duo, bras B</td><td><span class="pill ok">● Publiée</span></td><td></td></tr>' +
+    '<tr><td class="muted small">vignette</td><td><strong>Pour vous ou pour offrir</strong> · v1</td><td>Duo maman</td><td>Carte à cocher</td><td><span class="pill">FR</span> <span class="pill">AR</span></td><td><span class="pill ok">✓ Conforme</span></td><td>Premier test duo, bras C</td><td><span class="pill ok">● Publiée</span></td><td></td></tr>' +
+    '</tbody></table></div>';
+};
+
+V.editeur = function () {
+  var ed = S.ed, ro = ed.statut === 'published';
+  var h = crumb([['Upsell', 'vue'], ['Présentations', 'presentations'], [ed.nom + ' · v' + ed.version]]) +
+    '<div class="head"><div><h1>' + esc(ed.nom) + ' · v' + ed.version + '</h1><div class="small muted" style="margin-top:4px">Offre : Duo maman · Emplacement : étape 2, avant le bouton</div></div>' +
+    '<div class="row"><span class="pill ' + (ro ? 'ok' : '') + '" id="edStatut">' + (ro ? '● Publiée' : 'Brouillon') + '</span>' +
+    '<button class="btn" data-act="ed-dup">Dupliquer en variante</button>' +
+    (ro ? '<button class="btn pri" data-act="ed-newv">Créer la version ' + (ed.version + 1) + '</button>' : '<button class="btn pri" id="edPub" data-act="ed-pub">Publier</button>') + '</div></div>' + tabs('presentations');
+  if (ro) h += '<div class="banner" style="margin-bottom:16px"><div>Une présentation publiée ne se modifie pas. Créez une nouvelle version pour la changer.</div></div>';
+  h += '<div class="ed"><div class="card"><h2>Gabarit</h2><div class="tpl">' + Object.keys(TPL).map(function (k) { return '<button data-act="ed-tpl" data-v="' + k + '" class="' + (k === ed.tpl ? 'on' : '') + '"' + (ro ? ' disabled' : '') + '>' + TPL[k].nom + '<small>' + TPL[k].aide + '</small></button>'; }).join('') + '</div>' +
+    '<h2 class="mt">Textes</h2><div class="seg" style="margin-bottom:10px"><button data-act="ed-lang" data-v="fr" class="' + (ed.lang === 'fr' ? 'on' : '') + '">Français</button><button data-act="ed-lang" data-v="ar" class="' + (ed.lang === 'ar' ? 'on' : '') + '">العربية</button></div>' +
+    (ed.lang === 'ar' ? '<p class="small muted">Le darija est à faire relire par une personne native avant la mise en ligne.</p>' : '') +
+    TPL[ed.tpl].blocs.map(function (b) {
+      return '<label class="f"><span>' + BLOC[b][0] + '</span><input class="in" data-bloc="' + b + '" value="' + esc(ed.content[ed.lang][b] || '') + '" dir="' + (ed.lang === 'ar' ? 'rtl' : 'ltr') + '"' + (ro ? ' disabled' : '') + ' autocomplete="off" spellcheck="false">' +
+        '<div class="cnt"><span data-msg="' + b + '"></span><span data-cnt="' + b + '"></span></div></label>';
+    }).join('') +
+    '<h2>Variables <span class="muted" style="text-transform:none;letter-spacing:0">— insérées au curseur du champ actif</span></h2><div class="chips">' + VARS.map(function (k) { return '<button class="chip" data-act="ed-var" data-v="' + k + '" title="' + VAR_LABEL[k] + '"' + (ro ? ' disabled' : '') + '>{{' + k + '}}</button>'; }).join('') + '</div>' +
+    '<h2 class="mt">Style</h2><p class="small muted">Fond</p><div class="sw">' + Object.keys(FOND).map(function (k) { return '<button data-act="ed-style" data-k="fond" data-v="' + k + '" class="' + (ed.style.fond === k ? 'on' : '') + '"' + (ro ? ' disabled' : '') + '><i style="background:' + FOND[k][1] + '"></i>' + FOND[k][0] + '</button>'; }).join('') + '</div>' +
+    '<p class="small muted mt">Bordure</p><div class="sw">' + Object.keys(BORD).map(function (k) { return '<button data-act="ed-style" data-k="bordure" data-v="' + k + '" class="bd ' + (ed.style.bordure === k ? 'on' : '') + '"' + (ro ? ' disabled' : '') + '><i style="border:' + (BORD[k][1] === 'none' ? '1px solid transparent' : BORD[k][1].replace('1px', '2px')) + '"></i>' + BORD[k][0] + '</button>'; }).join('') + '</div>' +
+    '<p class="small muted mt">Accent</p><div class="sw">' + Object.keys(ACC).map(function (k) { return '<button data-act="ed-style" data-k="accent" data-v="' + k + '" class="' + (ed.style.accent === k ? 'on' : '') + '"' + (ro ? ' disabled' : '') + '><i style="background:' + ACC[k][1] + '"></i>' + ACC[k][0] + '</button>'; }).join('') + '</div>' +
+    '<p class="small muted mt">Liste fermée : aucune couleur libre, pas de grenat (réservé au bouton de commande).</p></div>' +
+    '<div class="card"><h2>Aperçu</h2><div class="pv-tools" id="pvTools"></div><div id="pv"></div><p class="small muted" style="text-align:center;margin-top:10px">Touchez l\'encadré pour le cocher. Valeurs d\'exemple : le total réel dépend de la ville et du code de la cliente.</p></div>' +
+    '<div class="card cf conf" id="cf" aria-live="polite"></div></div>';
+  return h;
+};
+function edRefresh() {
+  var ed = S.ed, p = ed.pv;
+  var tools = $('#pvTools');
+  if (!tools) return;
+  function seg(k, opts) { return '<div class="seg">' + opts.map(function (o) { return '<button data-act="pv-set" data-k="' + k + '" data-v="' + o[0] + '" class="' + (String(p[k]) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+  tools.innerHTML = seg('lang', [['fr', 'FR'], ['ar', 'AR']]) + seg('ck', [[false, 'Décochée'], [true, 'Cochée']]) + seg('code', [[true, 'Avec code'], [false, 'Sans code']]) + seg('w', [[360, '360 px'], [390, '390 px']]);
+  $('#pv').innerHTML = phoneHTML(ed, p.lang, p.ck, p.code, p.w, true);
+  var r = lint(ed, measure(ed));
+  // compteurs et messages sous les champs
+  var v = vals(true, ed.lang);
+  TPL[ed.tpl].blocs.forEach(function (b) {
+    var inp = $('[data-bloc="' + b + '"]'), cnt = $('[data-cnt="' + b + '"]'), msg = $('[data-msg="' + b + '"]');
+    if (!inp) return;
+    var n = plain(ed.content[ed.lang][b] || '', v).length, max = BLOC[b][1];
+    cnt.innerHTML = '<span class="' + (n > max ? 'over' : '') + '">' + n + ' / ' + max + '</span>';
+    var e = r.err.filter(function (x) { return x.bloc === b && x.lang === ed.lang; })[0];
+    var w = r.warn.filter(function (x) { return x.bloc === b && x.lang === ed.lang; })[0];
+    inp.className = 'in' + (e ? ' e' : w ? ' w' : '');
+    msg.className = 'msg ' + (e ? 'e' : w ? 'w' : '');
+    msg.textContent = e ? '✕ ' + e.message : w ? '▲ ' + w.message : '';
+  });
+  function li(x) {
+    var ou = x.bloc ? BLOC[x.bloc][0] + ' (' + x.lang.toUpperCase() + ')' : 'Style';
+    return '<li><code>' + x.id + '</code> · ' + ou + '<br>' + esc(x.message) + (x.bloc ? ' <button class="link" data-act="ed-goto" data-b="' + x.bloc + '" data-l="' + x.lang + '">Aller au champ</button>' : '') + '</li>';
+  }
+  var h = '<h2>Conformité</h2>';
+  if (r.err.length) h += '<div class="e"><h3>✕ ' + r.err.length + ' erreur' + (r.err.length > 1 ? 's' : '') + ' — publication impossible</h3><ul>' + r.err.map(li).join('') + '</ul></div>';
+  if (r.warn.length) h += '<div class="w"><h3>▲ ' + r.warn.length + ' avertissement' + (r.warn.length > 1 ? 's' : '') + '</h3><ul>' + r.warn.map(li).join('') + '</ul></div>';
+  h += '<div class="o"><h3>✓ ' + r.ok + ' contrôles respectés</h3>' + (!r.err.length && !r.warn.length ? '<p class="small">Conforme aux principes. Prête à publier.</p>' : '') + '</div>';
+  h += '<h2 class="mt">Mesures</h2><p class="small num">Hauteur repliée : ' + (r.hauteur ? r.hauteur + ' px sur ' + r.maxH : 'non mesurée') + '<br>Contraste du texte : ' + fr(r.cT, 1) + ' (4,5 au moins)<br>Contour de case : ' + fr(r.cB, 1) + ' (3 au moins)</p>' +
+    '<p class="small muted">Essayez : ajoutez « ! » au titre, écrivez « PROMO », ou dépassez 60 caractères.</p>';
+  $('#cf').innerHTML = h;
+  var pub = $('#edPub');
+  if (pub) { pub.disabled = r.err.length > 0; pub.textContent = r.err.length ? 'Publier — ' + r.err.length + ' erreur' + (r.err.length > 1 ? 's' : '') + ' à corriger' : 'Publier'; }
+  return r;
+}
+
+V.experiences = function () {
+  var x = S.ex;
+  return crumb([['Upsell', 'vue'], ['Expériences']]) + '<div class="head"><h1>Expériences</h1><button class="btn pri" data-go="assistant">Nouvelle expérience</button></div>' + tabs('experiences') +
+    '<div class="tw"><table><thead><tr><th>Expérience</th><th>État</th><th>Stratégie</th><th>Bras</th><th>Depuis</th><th>Fiches</th><th>Résultat</th><th></th></tr></thead><tbody>' +
+    '<tr><td><strong>Premier test duo</strong><div class="small muted">premier-test-duo</div></td><td>' + exStatut() + '</td><td>' + STRAT[x.strategie][0] + '</td><td>témoin + 3</td><td class="num">05/12<div class="small muted">jour ' + (x.late ? 8 : 5) + '</div></td><td class="num">' + (x.late ? '1 717' : '1 225') + '<div class="small muted">min ' + (x.late ? '421' : '298') + ' / 400</div></td><td>' + (x.winner ? 'Gagnant : ' + x.winner : x.late ? 'A en tête · 96 %' : '<span class="pill warn">trop tôt pour conclure</span>') + ' ' + EX + '</td><td><button class="btn sm" data-go="experience">Ouvrir</button></td></tr>' +
+    '<tr><td><strong>Test 59 contre 60</strong><div class="small muted">test-59-60</div></td><td><span class="pill">Brouillon</span></td><td>Essai puis bascule</td><td>témoin + 2</td><td>—</td><td>—</td><td>—</td><td></td></tr>' +
+    '</tbody></table></div><p class="small muted mt">Une seule expérience en cours par emplacement. Sans expérience en cours, aucun encadré n\'est affiché sur le site.</p>';
+};
+var STRAT = {
+  fixed: ['Parts fixes', 'Chaque bras garde sa part jusqu\'à l\'arrêt. Lecture simple. Retenu pour le premier test.'],
+  test_and_roll: ['Essai puis bascule', 'Parts égales pendant une durée fixée à l\'avance, puis tout le trafic, moins le témoin, au meilleur. Choix par défaut.'],
+  thompson: ['Bandit', 'Chaque heure, la part de chaque bras suit sa probabilité d\'être le meilleur. 10 % au moins par bras. Sous 400 fiches par jour, il n\'apporte rien de plus.']
+};
+function exStatut() {
+  var s = S.ex.statut;
+  return s === 'running' ? '<span class="pill ok">● En cours</span>' : s === 'paused' ? '<span class="pill warn">◐ En pause</span>' : '<span class="pill">■ Terminée</span>';
+}
+function arms() {
+  var x = S.ex, w = x.winner;
+  var early = [
+    { k: 'T', nom: 'Témoin — aucun encadré', ctrl: true, part: 25, f: 310, cmd: 122, tc: 39.4, rev: 38.6 },
+    { k: 'A', nom: 'Maman ou sœur · v2', part: 25, f: 305, vu: 262, co: 41, dec: 5, cmd: 119, tc: 39.0, prise: 12.6, rev: 41.2, ec: 2.6, lo: -0.4, hi: 5.6, p: 71, gf: -0.4 },
+    { k: 'B', nom: 'Avec photo · v1', part: 25, f: 298, vu: 251, co: 44, dec: 6, cmd: 111, tc: 37.2, prise: 14.4, rev: 40.1, ec: 1.5, lo: -1.6, hi: 4.6, p: 22, gf: -2.2, alerte: true },
+    { k: 'C', nom: 'Pour vous ou pour offrir · v1', part: 25, f: 312, vu: 270, co: 33, dec: 4, cmd: 123, tc: 39.4, prise: 9.8, rev: 39.3, ec: 0.7, lo: -2.3, hi: 3.7, p: 7, gf: 0.0 }
+  ];
+  var late = [
+    { k: 'T', nom: 'Témoin — aucun encadré', ctrl: true, part: 25, f: 432, cmd: 170, tc: 39.4, rev: 38.7 },
+    { k: 'A', nom: 'Maman ou sœur · v2', part: 25, f: 428, vu: 368, co: 60, dec: 7, cmd: 168, tc: 39.3, prise: 13.1, rev: 41.6, ec: 2.9, lo: 0.3, hi: 5.5, p: 96, gf: -0.1 },
+    { k: 'B', nom: 'Avec photo · v1', part: 25, f: 421, vu: 355, co: 62, dec: 8, cmd: 158, tc: 37.5, prise: 14.6, rev: 40.2, ec: 1.5, lo: -1.2, hi: 4.2, p: 0, gf: -1.9, alerte: true },
+    { k: 'C', nom: 'Pour vous ou pour offrir · v1', part: 25, f: 436, vu: 377, co: 45, dec: 5, cmd: 172, tc: 39.4, prise: 9.9, rev: 39.3, ec: 0.6, lo: -2.0, hi: 3.2, p: 4, gf: 0.0 }
+  ];
+  var a = x.late ? late : early;
+  a.forEach(function (r) {
+    r.etat = r.paused ? 'En pause' : 'Actif';
+    if (w) { if (r.k === w) { r.part = 90; r.etat = 'Gagnant'; } else if (r.ctrl) { r.part = 10; } else { r.part = 0; r.etat = r.paused ? 'En pause' : 'Arrêté'; } }
+    if (x.statut === 'completed' && !r.ctrl) { r.part = 0; if (r.etat === 'Actif') r.etat = 'Arrêté'; }
+    if (x.statut === 'completed' && r.ctrl) r.part = 100;
+  });
+  return a;
+}
+V.experience = function () {
+  var x = S.ex, a = arms(), ok = x.late, run = x.statut === 'running';
+  var h = crumb([['Upsell', 'vue'], ['Expériences', 'experiences'], ['Premier test duo']]) +
+    '<div class="head"><div><h1>Premier test duo</h1><div class="small muted" style="margin-top:4px">premier-test-duo · étape 2 · ' + STRAT[x.strategie][0] + ' · jour ' + (ok ? 8 : 5) + ' · parts égales depuis le 05/12</div></div><div class="row">' + exStatut() +
+    (run ? '<button class="btn" data-act="ex-pause">Mettre en pause</button>' : '') +
+    (x.statut === 'paused' ? '<button class="btn pri" data-act="ex-resume">Reprendre</button>' : '') +
+    (x.statut !== 'completed' ? '<button class="btn danger" data-act="ex-stop">Arrêter</button>' : '') +
+    (run && !x.winner ? '<button class="btn pri" data-act="ex-win">Déclarer un gagnant</button>' : '') +
+    (x.winner && x.statut !== 'completed' ? '<button class="btn" data-act="ex-rollback">Revenir en arrière</button>' : '') + '</div></div>' + tabs('experiences');
+  if (!S.enabled) h += '<div class="banner off" style="margin-bottom:12px"><div><strong>○ L\'upsell est coupé dans les réglages.</strong> L\'expérience est en cours mais aucun encadré n\'est servi.</div><button class="btn sm" data-go="reglages">Voir les réglages</button></div>';
+  if (x.srm) h += '<div class="banner err" style="margin-bottom:12px"><div><strong>✕ Répartition anormale.</strong> Les bras n\'ont pas reçu les parts prévues (attendu 25 / 25 / 25 / 25 %, observé 31 / 23 / 23 / 23 %). Les résultats ne sont pas fiables tant que la cause n\'est pas trouvée. Ne déclarez pas de gagnant. La bascule automatique est suspendue. ' + EX + '</div></div>';
+  if (x.winner) h += '<div class="banner ok" style="margin-bottom:12px"><div><strong>Gagnant : ' + x.winner + '.</strong> Décision prise sur le revenu commandé. À confirmer sur le revenu livré dans 14 jours : comparez dans Trello la livraison des commandes à 2 kits et à 1 kit, et les 2e kits retirés à l\'appel.</div><button class="btn sm" data-act="toast" data-msg="Dans l\'admin réel : formulaire de vérification de livraison, rangé au journal.">Saisir la vérification</button></div>';
+  else if (!ok) h += '<div class="banner warn" style="margin-bottom:12px"><div style="flex:1;min-width:260px"><strong>▲ Trop tôt pour conclure.</strong> Jour 5 sur 7 · plus petit bras : 298 fiches sur 400. Les écarts ci-dessous bougeront encore. Décision au plus tôt le 12/12. ' + EX + '<div class="grid g2" style="margin-top:8px"><div><div class="small">Jours : 5 / 7</div><div class="bar"><i style="width:71%"></i></div></div><div><div class="small">Plus petit bras : 298 / 400</div><div class="bar"><i style="width:74%"></i></div></div></div></div></div>';
+  else h += '<div class="banner" style="margin-bottom:12px"><div><strong>Seuils atteints le 12/12.</strong> Le bras A remplit les conditions : 96 % d\'être le meilleur, garde-fou respecté. La bascule automatique est désactivée : la décision vous revient. ' + EX + '</div><button class="btn sm pri" data-act="ex-win">Déclarer A gagnant</button></div>';
+  h += '<div class="row between" style="margin-bottom:12px"><div class="seg">' + [['resultats', 'Résultats'], ['reglage', 'Réglage'], ['journal', 'Journal']].map(function (t) { return '<button data-act="ex-tab" data-v="' + t[0] + '" class="' + (x.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="row small muted"><span>Maquette :</span><label><input type="checkbox" data-act="ex-late"' + (x.late ? ' checked' : '') + '> simuler les seuils atteints</label><label><input type="checkbox" data-act="ex-srm"' + (x.srm ? ' checked' : '') + '> simuler une répartition anormale</label></div></div>';
+  if (x.tab === 'resultats') {
+    h += '<div class="tw"><table><thead><tr><th>Bras</th><th>Part</th><th>Fiches</th><th>Vues</th><th>Coches</th><th>Commandes</th><th>Taux de prise</th><th>Revenu par fiche</th><th>Écart au témoin</th><th>Probabilité d\'être le meilleur</th><th>Garde-fou</th><th>État</th></tr></thead><tbody>' +
+      a.map(function (r) {
+        var grey = !ok || x.srm;
+        var ec = r.ctrl ? '—' : '<span class="' + (grey || (r.lo < 0 && r.hi > 0) ? 'muted' : '') + '">' + sign(r.ec) + ' MAD <span class="small">[' + sign(r.lo) + ' ; ' + sign(r.hi) + ']</span></span>' + (r.lo < 0 && r.hi > 0 ? '<div class="small muted">pas de différence établie</div>' : '') + (x.srm ? '<div class="small" style="color:var(--ro800)">non fiable</div>' : '');
+        var pb = r.ctrl ? '—' : '<div class="row" style="gap:6px;flex-wrap:nowrap"><div class="bar ' + (grey ? 'grey' : '') + '" style="flex:1"><i style="width:' + r.p + '%"></i><b title="seuil 95 %"></b></div><span class="num">' + r.p + ' %</span></div>' + (grey ? '<div class="small muted">indicatif</div>' : '');
+        var gf = r.ctrl ? '<span class="muted">référence</span>' : r.paused ? '<span class="pill err">✕ Franchi (' + sign(r.gf, 1) + ' pt)</span>' : r.alerte ? '<span class="pill warn" title="Probabilité de baisse au-delà de 90 %. Pause automatique à 97,5 %, pas avant 400 fiches mûres.">▲ À surveiller (' + sign(r.gf, 1) + ' pt)</span>' : '<span class="pill ok">✓ Respecté (' + (r.gf === 0 ? '0,0' : sign(r.gf, 1)) + ' pt)</span>';
+        var et = r.etat === 'Gagnant' ? '<span class="pill ok">★ Gagnant</span>' : r.etat === 'En pause' ? '<span class="pill warn">◐ En pause</span>' : r.etat === 'Arrêté' ? '<span class="pill">■ Arrêté</span>' : '<span class="pill line">● Actif</span>';
+        return '<tr class="' + (r.ctrl ? 'ctrl' : '') + '"><td>' + (r.ctrl ? '<strong>' + r.nom + '</strong>' : '<strong>' + r.k + '</strong> ' + esc(r.nom) + '<div><button class="link small" data-act="ex-leads">voir les commandes</button></div>') + '</td>' +
+          '<td class="num">' + r.part + ' %</td><td class="num">' + r.f + '</td>' +
+          '<td class="num">' + (r.ctrl ? '—' : r.vu + '<div class="small muted">' + Math.round(r.vu / r.f * 100) + ' %</div>') + '</td>' +
+          '<td class="num">' + (r.ctrl ? '—' : r.co + '<div class="small muted">' + r.dec + ' décochées</div>') + '</td>' +
+          '<td class="num">' + r.cmd + '<div class="small muted">' + fr(r.tc, 1) + ' %</div></td>' +
+          '<td class="num">' + (r.ctrl ? '—' : fr(r.prise, 1) + ' %') + '</td>' +
+          '<td class="num"><strong>' + fr(r.rev) + ' MAD</strong></td><td class="num">' + ec + '</td><td style="min-width:150px">' + pb + '</td><td>' + gf + '</td><td>' + et + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="small muted mt">' + EX + ' Chiffres inventés pour la maquette. L\'indicateur principal est le revenu par fiche : le taux de prise seul ne décide rien. Les lignes ne sont pas triées par résultat avant les seuils.</p>';
+    h += '<div class="grid g2 mt"><div class="card"><h2>Stratégie de trafic</h2><p><strong>' + STRAT[x.strategie][0] + '.</strong> ' + STRAT[x.strategie][1] + '</p><button class="link" data-act="ex-tab" data-v="reglage">Voir le réglage</button></div><div class="card"><h2>Journal (3 dernières)</h2>' + jr(x.journal.slice(0, 3)) + '<button class="link" data-act="ex-tab" data-v="journal">Tout le journal</button></div></div>';
+  } else if (x.tab === 'reglage') {
+    h += '<div class="card"><h2>Stratégie de trafic</h2><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + Object.keys(STRAT).map(function (k) { return '<button class="radio-card ' + (x.strategie === k ? 'on' : '') + '" data-act="ex-strat" data-v="' + k + '" role="radio" aria-checked="' + (x.strategie === k) + '"><strong>' + STRAT[k][0] + '</strong><small>' + STRAT[k][1] + '</small></button>'; }).join('') + '</div>' +
+      '<p class="small muted mt">' + (x.strategie === 'fixed' ? 'Aucun paramètre.' : x.strategie === 'test_and_roll' ? 'Paramètre : durée de l\'essai, 7 jours au moins, ou 400 fiches par bras au moins.' : 'Paramètre : plancher par bras, de 10 à 25 %. Un bras qui casse le garde-fou est mis en pause quel que soit son revenu.') + '</p>' +
+      '<p class="small" style="color:var(--am800)">Dans l\'admin réel, la stratégie est verrouillée dès le lancement : la changer fausserait la lecture. Elle reste modifiable ici pour montrer les trois choix.</p></div>' +
+      '<div class="grid g2 mt"><div class="card"><h2>Règle d\'arrêt</h2><p>Jours minimum : <strong>7</strong> · Fiches mûres minimum par bras : <strong>400</strong></p><p>Gagnant : <strong>95 %</strong> d\'être le meilleur, ou perte attendue d\'au plus <strong>1 %</strong> du revenu par fiche</p><p>Bascule automatique : <strong>non</strong> (premier test)</p><p>Part témoin gardée après bascule : <strong>10 %</strong></p><p>Garde-fou : baisse du taux de commande de plus de <strong>1,5 point</strong> — alerte à 90 % de probabilité, pause à 97,5 %, jamais avant 400 fiches mûres</p></div>' +
+      '<div class="card"><h2>Bras</h2>' + a.map(function (r) { return '<p>' + (r.ctrl ? 'Témoin' : '<strong>' + r.k + '</strong> ' + esc(r.nom)) + ' — part de base 25 %, part actuelle ' + r.part + ' %</p>'; }).join('') + '<p class="small muted">Changer le contenu d\'un bras en cours crée un nouveau bras : les chiffres d\'un bras ne mélangent jamais deux écrans.</p></div></div>';
+  } else {
+    h += '<div class="tw"><table><thead><tr><th>Date</th><th>Décision</th><th>Par</th><th>Détail</th></tr></thead><tbody>' + x.journal.map(function (j) { return '<tr><td class="num">' + j.at + '</td><td>' + esc(j.kind) + '</td><td>' + (j.auto ? '<span class="pill">auto</span> ' : '') + esc(j.par) + '</td><td>' + esc(j.d) + '</td></tr>'; }).join('') + '</tbody></table></div><p class="small muted mt">Le journal ne se modifie pas et ne se vide pas. ' + EX + '</p>';
+  }
+  return h;
+};
+function jr(list) { return list.map(function (j) { return '<p class="small"><span class="num muted">' + j.at + '</span> · <strong>' + esc(j.kind) + '</strong> ' + (j.auto ? '<span class="pill">auto</span>' : '') + '<br>' + esc(j.d) + '</p>'; }).join(''); }
+function log(kind, d) { S.ex.journal.unshift({ at: '10/12 ' + new Date().toTimeString().slice(0, 5), kind: kind, par: 'admin@exemple.test', auto: false, d: d }); }
+
+V.reglages = function () {
+  return crumb([['Upsell', 'vue'], ['Réglages']]) + '<div class="head"><h1>Réglages</h1></div>' + tabs('reglages') +
+    '<div class="card"><h2>Mise en service</h2><div class="row between"><div><strong>Upsell en service</strong><div class="small muted">Coupé, le formulaire est strictement identique à celui d\'avant.</div></div><div class="row"><span>' + (S.enabled ? 'Oui' : 'Non') + '</span><button class="switch ' + (S.enabled ? 'on' : '') + '" data-act="set-toggle" role="switch" aria-checked="' + S.enabled + '" aria-label="Upsell en service"><i></i></button></div></div><p class="small muted mt">Coupe-circuit du serveur (CHECKOUT_UPSELL) : actif. Il se règle sur le serveur, pas ici.</p></div>' +
+    '<div class="card mt"><h2>Valeurs par défaut</h2><div class="grid g2"><label class="f"><span>Part témoin gardée après une bascule (5 à 50 %)</span><input class="in num" type="number" min="5" max="50" value="10"></label><label class="f"><span>Garde-fou : baisse tolérée du taux de commande (0,5 à 5 points)</span><input class="in num" type="number" min="0.5" max="5" step="0.1" value="1.5"></label></div><button class="btn pri" data-act="toast" data-msg="Réglages enregistrés (maquette).">Enregistrer</button></div>' +
+    '<p class="small muted mt">Modifié le 05/12/2026 à 09:02 par admin@exemple.test ' + EX + '</p>';
+};
+
+/* ---------- assistant ---------- */
+var WZ = ['Offre', 'Présentation', 'Aperçu', 'Expérience', 'Lancement'];
+function wzCheck() {
+  var w = S.wz, o = w.offre;
+  if (w.step === 1) {
+    if (!o.nom.trim()) return 'Donnez un nom à l\'offre.';
+    if (!/^[a-z0-9-]+$/.test(o.cle)) return 'La clé n\'accepte que des minuscules, des chiffres et des tirets.';
+    if (!(o.prix > 0)) return 'Le prix doit être supérieur à 0.';
+    if (o.prixCode && !(Number(o.prixCode) <= Number(o.prix))) return 'Le prix avec code ne dépasse pas le prix sans code.';
+  }
+  if (w.step === 2) { var r = lint(S.ed, 0); if (r.err.length) return r.err.length + ' erreur(s) de conformité à corriger dans l\'éditeur.'; }
+  if (w.step === 3 && w.relu.indexOf(false) !== -1) return 'Cochez les quatre points de relecture.';
+  if (w.step === 4) {
+    if (!(w.jours >= 7)) return '7 jours au moins.';
+    if (!(w.fiches >= 400)) return '400 fiches par bras au moins.';
+    if (!(w.partA >= 10 && w.partA <= 90)) return 'La part du bras A doit rester entre 10 et 90 %.';
+  }
+  if (w.step === 5 && (!w.crm || !w.equipe)) return 'Confirmez la commande de test et l\'information de l\'équipe.';
+  return '';
+}
+V.assistant = function () {
+  var w = S.wz, o = w.offre, st = w.step, h;
+  h = crumb([['Upsell', 'vue'], ['Mise en place guidée'], ['Étape ' + st + ' sur 5']]) + '<div class="head"><h1>Mise en place guidée</h1><button class="btn" data-go="vue">Quitter</button></div>' +
+    '<div class="steps">' + WZ.map(function (n, i) { var k = i + 1; return '<div class="' + (k === st && !w.lance ? 'on' : k < st || w.lance ? 'done' : '') + '"><b>' + (k < st || w.lance ? '✓' : k) + '</b>' + n + '</div>'; }).join('') + '</div>';
+  if (w.lance) {
+    return h + '<div class="card"><h3>L\'expérience est lancée.</h3><p>Premiers chiffres demain, décision au plus tôt dans ' + w.jours + ' jours, quand chaque bras aura ' + w.fiches + ' fiches.</p><p class="muted">D\'ici là, relevez dans Trello les retraits du 2e kit à l\'appel.</p><div class="row mt"><button class="btn pri" data-go="experience">Ouvrir l\'expérience</button><button class="btn" data-act="wz-reset">Recommencer la démonstration</button></div></div>';
+  }
+  h += '<div class="banner" style="margin-bottom:16px"><div>Rien n\'est visible par les clientes avant le lancement. Chaque étape enregistre un brouillon : vous pouvez quitter et reprendre.</div></div>';
+  if (st === 1) {
+    var pSans = Number(o.prix) || 0, pCode = Number(o.prixCode) || pSans;
+    var tot = 99 + pCode, totSans = 199 + pSans, eco = 99 - pCode, ecoSans = 199 - pSans;
+    h += '<div class="grid g2"><div class="card"><h2>Qu\'ajoute-t-on à la commande, et à quel prix ?</h2>' +
+      '<label class="f"><span>Nom</span><input class="in" data-wz="nom" value="' + esc(o.nom) + '"></label>' +
+      '<label class="f"><span>Clé (elle part dans la note de la commande au CRM)</span><input class="in" data-wz="cle" value="' + esc(o.cle) + '"></label>' +
+      '<label class="f"><span>Type</span><select class="in"><option>Unité supplémentaire du même produit</option><option>Autre produit</option></select></label>' +
+      '<div class="grid g2"><label class="f"><span>Prix sans code promo (MAD)</span><input class="in num" type="number" data-wz="prix" value="' + esc(o.prix) + '"></label><label class="f"><span>Prix avec code promo (MAD)</span><input class="in num" type="number" data-wz="prixCode" value="' + esc(o.prixCode) + '"></label></div>' +
+      '<p class="small muted">Le prix avec code s\'applique quand un code promo valide est saisi ; un crédit de fidélité ne compte pas. Prix de référence : le prix net du kit payé (99 avec le code, 199 sans).</p>' +
+      '<label class="f"><span>Nom de la ligne</span><input class="in" data-wz="ligne" value="' + esc(o.ligne) + '"></label></div>' +
+      '<div class="card"><h2>Ce que la cliente paiera</h2><p class="num">Avec code : kit 99 MAD + ' + esc(o.ligne) + ' ' + pCode + ' MAD <strong>= ' + tot + ' MAD hors livraison</strong> · économie affichée : ' + (eco > 0 ? eco + ' MAD' : '—') + '</p><p class="num">Sans code : kit 199 MAD + ' + esc(o.ligne) + ' ' + pSans + ' MAD <strong>= ' + totSans + ' MAD hors livraison</strong> · économie affichée : ' + (ecoSans > 0 ? ecoSans + ' MAD' : '—') + '</p>' +
+      '<h2 class="mt">Contrôles</h2><p>' + (pSans > 0 && pCode > 0 && pCode <= pSans ? '✓ Prix cohérents' : '✕ Prix incohérents : le prix avec code ne dépasse pas le prix sans code') + '</p><p>✓ Variante active, en stock ' + EX + '</p><p>' + (tot >= 200 ? '▲ Avec code, le total franchit 200 MAD : seuil rond' : '✓ Avec code : total sous 200 MAD') + '</p><p>' + (totSans >= 300 ? '▲ Sans code, le total franchit 300 MAD : seuil rond' : '✓ Sans code : total sous 300 MAD') + '</p></div></div>';
+  } else if (st === 2) {
+    var r = lint(S.ed, 0);
+    h += '<div class="grid g2"><div class="card"><h2>Comment est-ce montré ?</h2><p>Gabarit : <strong>' + TPL[S.ed.tpl].nom + '</strong> · style : ' + FOND[S.ed.style.fond][0].toLowerCase() + ', accent ' + ACC[S.ed.style.accent][0].toLowerCase() + '</p>' +
+      TPL[S.ed.tpl].blocs.map(function (b) { return '<p class="small"><span class="muted">' + BLOC[b][0] + '</span><br>' + esc(S.ed.content.fr[b]) + '<br><span dir="rtl" lang="ar">' + esc(S.ed.content.ar[b]) + '</span></p>'; }).join('') +
+      '<button class="btn" data-go="editeur">Modifier dans l\'éditeur complet</button></div>' +
+      '<div class="card"><h2>Aperçu et conformité</h2>' + cardHTML(S.ed, 'fr', false, true, false) + '<div style="height:8px"></div>' + cardHTML(S.ed, 'ar', false, true, false) +
+      '<p class="mt">' + (r.err.length ? '<span class="pill err">✕ ' + r.err.length + ' erreur(s)</span>' : '<span class="pill ok">✓ Aucune erreur</span>') + ' ' + (r.warn.length ? '<span class="pill warn">▲ ' + r.warn.length + ' avertissement(s)</span>' : '') + '</p><p class="small muted">Le darija est à faire relire par une personne native avant la mise en ligne.</p></div></div>';
+  } else if (st === 3) {
+    var cap = [['fr', false, 'Français · décochée'], ['fr', true, 'Français · cochée'], ['ar', false, 'Arabe · décochée'], ['ar', true, 'Arabe · cochée']];
+    var pts = ['Le total affiché est juste : 158 MAD hors livraison avec le code, 298 MAD sans', 'L\'arabe se lit de droite à gauche, les montants restent lisibles', 'L\'encadré ne prend pas le pas sur le bouton', 'L\'état coché dit clairement que le 2e kit est ajouté'];
+    h += '<div class="grid g2"><div class="card"><h2>Regardez-la comme la cliente la verra</h2><div class="planche">' + cap.map(function (c) { return '<div class="cell"><div class="cap">' + c[2] + '</div>' + cardHTML(S.ed, c[0], c[1], true, false) + '</div>'; }).join('') + '</div></div>' +
+      '<div class="card"><h2>Relecture</h2>' + pts.map(function (p, i) { return '<label class="chk"><input type="checkbox" data-wzrelu="' + i + '"' + (w.relu[i] ? ' checked' : '') + '><span>' + p + '</span></label>'; }).join('') + '<p class="small muted mt">Continuer publie la présentation : une fois publiée, elle ne se modifie plus. C\'est la seule action irréversible avant le lancement.</p></div></div>';
+  } else if (st === 4) {
+    h += '<div class="grid g2"><div class="card"><h2>Contre quoi la compare-t-on, et quand décide-t-on ?</h2><p><strong>Témoin</strong> — aucun encadré · ' + (100 - w.partA) + ' %</p><p><strong>A</strong> — ' + esc(S.ed.nom) + ' · ' + w.partA + ' %</p>' +
+      '<label class="f"><span>Part du bras A (%)</span><input class="in num" type="number" data-wz4="partA" value="' + w.partA + '"></label>' +
+      '<div class="grid g2"><label class="f"><span>Jours minimum (7 au moins)</span><input class="in num" type="number" data-wz4="jours" value="' + w.jours + '"></label><label class="f"><span>Fiches minimum par bras (400 au moins)</span><input class="in num" type="number" data-wz4="fiches" value="' + w.fiches + '"></label></div>' +
+      '<p class="small muted">Bascule automatique : non pour ce premier test. Part témoin gardée après bascule : 10 %.</p></div>' +
+      '<div class="card"><h2>Stratégie de trafic</h2>' + Object.keys(STRAT).map(function (k) { return '<button class="radio-card ' + (w.strategie === k ? 'on' : '') + '" style="display:block;width:100%;margin-bottom:8px" data-act="wz-strat" data-v="' + k + '"><strong>' + STRAT[k][0] + '</strong><small>' + STRAT[k][1] + '</small></button>'; }).join('') +
+      '<p class="small muted">Durée estimée : environ ' + Math.max(w.jours, Math.ceil(w.fiches / (120 * Math.min(w.partA, 100 - w.partA) / 100))) + ' jours, pour 120 fiches par jour à l\'étape 2 ' + EX + '</p></div></div>';
+  } else {
+    var auto = ['Coupe-circuit du serveur actif', 'Aucune autre expérience en cours sur l\'étape 2', 'Offre valide, variante en stock', 'Présentation publiée et conforme'];
+    h += '<div class="grid g2"><div class="card"><h2>Récapitulatif</h2><p><strong>' + esc(o.nom) + '</strong> : ' + esc(o.ligne) + ' à ' + esc(o.prixCode || o.prix) + ' MAD avec un code promo, ' + esc(o.prix) + ' MAD sans</p>' + cardHTML(S.ed, 'fr', false, true, false) +
+      '<p class="mt">Témoin ' + (100 - w.partA) + ' % · A ' + w.partA + ' % · ' + STRAT[w.strategie][0] + '</p><p><strong>Règle d\'arrêt :</strong> décision au plus tôt dans ' + w.jours + ' jours, quand chaque bras aura ' + w.fiches + ' fiches.</p></div>' +
+      '<div class="card"><h2>Liste de contrôle</h2>' + auto.map(function (t) { return '<div class="chk"><span>✓</span><span>' + t + ' ' + EX + '</span></div>'; }).join('') +
+      '<label class="chk"><input type="checkbox" data-wz5="crm"' + (w.crm ? ' checked' : '') + '><span>Commande de test passée au CRM avec 2 kits</span></label>' +
+      '<label class="chk"><input type="checkbox" data-wz5="equipe"' + (w.equipe ? ' checked' : '') + '><span>Équipe prévenue : annonce « 2 kits, 158 MAD plus la livraison », étiquette Trello « 2e kit retiré »</span></label></div></div>';
+  }
+  var why = wzCheck();
+  h += '<div class="row between mt"><button class="btn" data-act="wz-prev"' + (st === 1 ? ' disabled' : '') + '>Retour</button><div class="row"><span class="small" id="wzWhy" style="color:var(--ro800)">' + esc(why) + '</span><button class="btn pri" id="wzNext" data-act="wz-next"' + (why ? ' disabled' : '') + '>' + (st === 5 ? 'Lancer l\'expérience' : st === 3 ? 'Publier et continuer' : 'Continuer') + '</button></div></div>';
+  return h;
+};
+function wzSync() {
+  var why = wzCheck(), b = $('#wzNext'), w = $('#wzWhy');
+  if (b) b.disabled = !!why;
+  if (w) w.textContent = why;
+}
+
+/* ---------- leads ---------- */
+var LEADS = [
+  { id: 1, nom: 'Salma B.', src: 'Meta', tel: '06 00 00 01 01', ville: 'Casablanca', panier: 158, duo: 'with', parcours: 'Achat', wh: 'envoyé', bras: 'A' },
+  { id: 2, nom: 'Fatima Z.', src: 'TikTok', tel: '06 00 00 01 02', ville: 'Rabat', panier: 99, duo: '', parcours: 'Achat', wh: 'envoyé', bras: 'Témoin' },
+  { id: 3, nom: 'Khadija E.', src: 'Meta', tel: '06 00 00 01 03', ville: 'Fès', panier: 158, duo: 'checked', parcours: 'Adresse', wh: 'abandon envoyé', bras: 'A' },
+  { id: 4, nom: 'Nadia A.', src: 'Google', tel: '06 00 00 01 04', ville: 'Marrakech', panier: 99, duo: '', parcours: 'Achat', wh: 'envoyé', bras: 'C' },
+  { id: 5, nom: 'Imane R.', src: 'Meta', tel: '06 00 00 01 05', ville: 'Tanger', panier: 158, duo: 'with', parcours: 'Achat', wh: 'envoyé', bras: 'C' },
+  { id: 6, nom: 'Houda M.', src: 'Meta', tel: '06 00 00 01 06', ville: 'Agadir', panier: 99, duo: '', parcours: 'Adresse', wh: 'abandon envoyé', bras: 'B' },
+  { id: 7, nom: 'Sanaa T.', src: 'TikTok', tel: '06 00 00 01 07', ville: 'Meknès', panier: 298, duo: 'with', parcours: 'Achat', wh: 'envoyé', bras: 'A' },
+  { id: 8, nom: 'Meryem K.', src: 'Meta', tel: '06 00 00 01 08', ville: 'Oujda', panier: 99, duo: '', parcours: 'Lead', wh: '—', bras: '—' }
+];
+V.leads = function () {
+  var f = S.leads.filtre, rows = LEADS.filter(function (l) { return !f || l.duo === f; });
+  var h = '<div class="head"><h1>Leads</h1><span>' + EX + ' noms et numéros fictifs</span></div><div class="card mt"><div class="row"><label class="f" style="margin:0;min-width:240px"><span>Upsell</span><select class="in" data-act="leads-filtre"><option value=""' + (f === '' ? ' selected' : '') + '>— Tous —</option><option value="with"' + (f === 'with' ? ' selected' : '') + '>Commande avec 2e kit</option><option value="checked"' + (f === 'checked' ? ' selected' : '') + '>2e kit coché, sans commande</option></select></label><span class="muted small">' + rows.length + ' lead(s)</span></div></div>';
+  if (!rows.length) h += '<p class="card mt muted" style="text-align:center;border-style:dashed">Aucun lead ne correspond aux filtres.</p>';
+  else h += '<div class="tw mt"><table><thead><tr><th>Identité</th><th>Source</th><th>Contact</th><th>Ville</th><th>Panier</th><th>Parcours</th><th>Webhook</th><th>Créé</th><th></th></tr></thead><tbody>' + rows.map(function (l) {
+    var badge = l.duo === 'with' ? ' <span class="pill ok" title="Duo maman · +59 MAD avec code, +99 MAD sans">Duo</span>' : l.duo === 'checked' ? ' <span class="pill line" title="2e kit coché, pas de commande">Duo coché</span>' : '';
+    return '<tr><td>' + l.nom + '</td><td><span class="pill">' + l.src + '</span></td><td class="num">' + l.tel + '</td><td>' + l.ville + '</td><td class="num">' + l.panier + ' MAD' + badge + '</td><td><span class="pill">' + l.parcours + '</span></td><td><span class="pill ' + (l.wh === '—' ? '' : 'ok') + '">' + l.wh + '</span></td><td class="num">09/12/2026</td><td><button class="link" data-act="leads-open" data-v="' + l.id + '">Détail</button></td></tr>';
+  }).join('') + '</tbody></table></div>';
+  var l = LEADS.filter(function (x) { return x.id === S.leads.open; })[0];
+  if (l) {
+    var duoPrix = l.panier > 200 ? 99 : 59;   // sans code promo : 199 + 99 ; avec code : 99 + 59
+    var base = l.panier - (l.duo ? duoPrix : 0);
+    h += '<div class="card mt"><div class="row between"><h2>Fiche — ' + l.nom + ' · bloc Commande</h2><button class="link" data-act="leads-open" data-v="0">Fermer</button></div>';
+    if (l.parcours === 'Achat') {
+      h += '<p>Total hors livraison : <strong class="num">' + fr(l.panier) + ' MAD</strong>' + (l.duo === 'with' ? ' · dont 2e kit : <span class="num">' + fr(duoPrix) + ' MAD</span> · Unités : 2' : ' · Unités : 1') + '</p>' +
+        '<div class="row between" style="border-top:1px solid var(--s100);padding:8px 0"><span>Pack FemiGlow ×1</span><span class="num muted">' + fr(base) + '</span></div>';
+      if (l.duo === 'with') h += '<div class="row between" style="border-top:1px solid var(--s100);padding:8px 0"><span>Kit duo ×1 <span class="pill ok">Upsell</span><div class="small muted">Offre : <button class="link" data-go="offres">Duo maman</button> · Bras ' + l.bras + ' · Expérience : <button class="link" data-go="experience">Premier test duo</button></div></span><span class="num muted">' + fr(duoPrix) + ' <s>' + fr(base) + '</s></span></div>' +
+        '<div class="banner mt"><div><strong>À l\'appel.</strong> Annoncer 2 kits, ' + l.panier + ' MAD plus la livraison. Si la cliente retire le 2e kit, poser l\'étiquette Trello « 2e kit retiré ».</div></div>';
+      else h += '<p class="small muted">' + (l.bras === 'Témoin' ? 'Témoin : aucun encadré affiché.' : 'Encadré vu, non coché · bras ' + l.bras + '.') + '</p>';
+    } else {
+      h += '<p class="muted">Aucune commande liée.</p><p>' + (l.duo === 'checked' ? '<span class="pill line">Duo coché</span> 2e kit coché · panier à ' + l.panier + ' MAD · bras ' + l.bras : l.bras === '—' ? 'Pas encore arrivée à l\'étape 2.' : 'Encadré vu, non coché · bras ' + l.bras) + '</p>';
+    }
+    h += '</div>';
+  }
+  return h;
+};
+
+/* ---------- rendu, modale, toast ---------- */
+function render() {
+  var fn = V[S.view] || V.vue;
+  $('#app').innerHTML = fn();
+  $all('aside [data-nav]').forEach(function (b) { b.className = (b.getAttribute('data-nav') === 'leads') === (S.view === 'leads') ? 'on' : ''; });
+  if (S.view === 'editeur') edRefresh();
+}
+function go(v) { S.view = v; render(); if (window.scrollTo) { try { window.scrollTo(0, 0); } catch (e) { /* sans effet hors navigateur */ } } }
+var toastT = null;
+function toast(m) { var t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
+var dlgOk = null;
+function confirmDlg(o, onOk) {
+  var h = '<h3 id="dlgT">' + esc(o.titre) + '</h3><p>' + o.texte + '</p>';
+  if (o.motif) h += '<label class="f"><span>Motif' + (o.motif === 'req' ? ' (obligatoire)' : ' (facultatif)') + '</span><input class="in" id="dlgMotif"></label>';
+  if (o.caseTxt) h += '<label class="chk"><input type="checkbox" id="dlgCase"><span>' + esc(o.caseTxt) + '</span></label>';
+  if (o.choix) h += '<label class="f"><span>Bras</span><select class="in" id="dlgChoix">' + o.choix.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select></label>';
+  h += '<div class="acts"><button class="btn" data-act="dlg-cancel">Annuler</button><button class="btn pri" id="dlgGo" data-act="dlg-ok">' + esc(o.bouton) + '</button></div>';
+  var d = $('#dlg'); d.className = 'dlg' + (o.warn ? ' warn' : ''); d.innerHTML = h;
+  dlgOk = function () {
+    var motif = $('#dlgMotif') ? $('#dlgMotif').value.trim() : '', choix = $('#dlgChoix') ? $('#dlgChoix').value : '';
+    onOk(motif, choix);
+  };
+  $('#ov').hidden = false; dlgSync(o);
+  d.oninput = d.onchange = function () { dlgSync(o); };
+  var first = $('#dlgMotif') || $('#dlgGo'); if (first && first.focus) first.focus();
+}
+function dlgSync(o) {
+  var ok = true;
+  if (o.motif === 'req' && !$('#dlgMotif').value.trim()) ok = false;
+  if (o.caseTxt && !$('#dlgCase').checked) ok = false;
+  $('#dlgGo').disabled = !ok;
+}
+function closeDlg() { $('#ov').hidden = true; dlgOk = null; }
+
+/* ---------- actions ---------- */
+var ACT = {
+  'toast': function (el) { toast(el.getAttribute('data-msg')); },
+  'dlg-cancel': closeDlg,
+  'dlg-ok': function () { var f = dlgOk; if (f) { f(); } closeDlg(); render(); },
+  'ed-tpl': function (el) { S.ed.tpl = el.getAttribute('data-v'); if (TPL[S.ed.tpl].blocs.indexOf(S.ed.focus) === -1) S.ed.focus = TPL[S.ed.tpl].blocs[0]; render(); },
+  'ed-lang': function (el) { S.ed.lang = el.getAttribute('data-v'); S.ed.pv.lang = S.ed.lang; render(); },
+  'ed-style': function (el) {
+    S.ed.style[el.getAttribute('data-k')] = el.getAttribute('data-v');
+    // AR17 : un seul trait distinctif. Fond teinté = pas de bordure.
+    if (S.ed.style.fond !== 'ivoire') S.ed.style.bordure = 'aucune';
+    render();
+  },
+  'ed-var': function (el) {
+    var inp = $('[data-bloc="' + S.ed.focus + '"]'); if (!inp) return;
+    var tok = '{{' + el.getAttribute('data-v') + '}}', a = inp.selectionStart, b = inp.selectionEnd, val = inp.value;
+    if (typeof a !== 'number') { a = b = val.length; }
+    inp.value = val.slice(0, a) + tok + val.slice(b);
+    S.ed.content[S.ed.lang][S.ed.focus] = inp.value;
+    inp.focus(); try { inp.setSelectionRange(a + tok.length, a + tok.length); } catch (e) { /* champ sans sélection */ }
+    edRefresh();
+  },
+  'ed-goto': function (el) {
+    var b = el.getAttribute('data-b'), l = el.getAttribute('data-l');
+    if (S.ed.lang !== l) { S.ed.lang = l; S.ed.pv.lang = l; render(); }
+    var inp = $('[data-bloc="' + b + '"]'); if (inp) { inp.focus(); S.ed.focus = b; }
+  },
+  'pv-set': function (el) {
+    var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
+    S.ed.pv[k] = k === 'lang' ? v : k === 'w' ? Number(v) : v === 'true';
+    edRefresh();
+  },
+  'pv-toggle': function () { S.ed.pv.ck = !S.ed.pv.ck; edRefresh(); },
+  'ed-pub': function () {
+    var r = lint(S.ed, measure(S.ed)); if (r.err.length) return;
+    confirmDlg({ titre: 'Publier ' + S.ed.nom + ' v' + S.ed.version + ' ?', texte: 'Une fois publiée, elle ne se modifie plus. Pour la changer, vous créerez une version ' + (S.ed.version + 1) + '.' + (r.warn.length ? '<br><br><strong>' + r.warn.length + ' avertissement(s) restant(s) :</strong><br>' + r.warn.map(function (w) { return '▲ ' + esc(w.message); }).join('<br>') : ''), bouton: 'Publier' },
+      function () { S.ed.statut = 'published'; toast('Présentation publiée. L\'expérience en cours continue de servir la v2 : pour servir la v' + S.ed.version + ', ajoutez un bras.'); });
+  },
+  'ed-newv': function () { S.ed.version += 1; S.ed.statut = 'draft'; render(); toast('Version ' + S.ed.version + ' créée en brouillon. La version publiée reste en service.'); },
+  'ed-dup': function () { S.ed.nom = S.ed.nom.replace(/ — variante$/, '') + ' — variante'; S.ed.version = 1; S.ed.statut = 'draft'; render(); toast('Variante créée en brouillon. Une variante utile change une seule chose, et la change nettement.'); },
+  'ex-tab': function (el) { S.ex.tab = el.getAttribute('data-v'); render(); },
+  'ex-strat': function (el) { S.ex.strategie = el.getAttribute('data-v'); render(); },
+  'ex-leads': function () { S.leads.filtre = 'with'; go('leads'); },
+  'ex-pause': function () {
+    confirmDlg({ titre: 'Mettre en pause ?', texte: 'Plus aucune cliente ne verra d\'encadré. Les chiffres sont gardés. Vous pourrez reprendre.', bouton: 'Mettre en pause' },
+      function () { S.ex.statut = 'paused'; log('Action manuelle', 'Expérience mise en pause'); toast('Expérience en pause.'); });
+  },
+  'ex-resume': function () {
+    confirmDlg({ titre: 'Reprendre ?', texte: 'Les encadrés seront de nouveau affichés avec les mêmes parts. La durée de pause sera notée au journal.', bouton: 'Reprendre' },
+      function () { S.ex.statut = 'running'; log('Action manuelle', 'Expérience reprise'); toast('Expérience reprise.'); });
+  },
+  'ex-stop': function () {
+    confirmDlg({ titre: 'Arrêter définitivement ?', texte: 'Plus aucun encadré ne sera affiché. Une expérience arrêtée ne se relance pas : il faudra en créer une nouvelle.', bouton: 'Arrêter', motif: 'opt' },
+      function (m) { S.ex.statut = 'completed'; log('Action manuelle', 'Expérience arrêtée' + (m ? '. Motif : ' + m : '')); toast('Expérience arrêtée.'); });
+  },
+  'ex-win': function () {
+    if (S.ex.srm) { toast('Répartition anormale : la déclaration d\'un gagnant est bloquée.'); return; }
+    if (!S.ex.late) {
+      confirmDlg({ warn: true, titre: 'Déclarer un gagnant avant les seuils ?', texte: 'Les seuils ne sont pas atteints (jour 5 sur 7, 298 fiches sur 400). À ce stade, un écart de cette taille apparaît souvent par hasard. Le bras B, dont le garde-fou est en alerte, ne peut pas être choisi.', choix: ['A', 'C'], motif: 'req', caseTxt: 'Je décide avant les seuils, en connaissance de cause', bouton: 'Déclarer quand même' },
+        function (m, c) { S.ex.winner = c; log('Gagnant déclaré', c + ' déclaré gagnant avant seuils. Motif : ' + m + '. Part témoin gardée : 10 %'); toast('Bras ' + c + ' déclaré gagnant. Réversible par « Revenir en arrière ».'); });
+    } else {
+      confirmDlg({ titre: 'Déclarer A gagnant ?', texte: 'A recevra 90 % des visiteuses, le témoin 10 %. Les bras B et C seront arrêtés. Réversible par « Revenir en arrière ».', bouton: 'Déclarer A gagnant' },
+        function () { S.ex.winner = 'A'; log('Gagnant déclaré', 'A : 96 % d\'être le meilleur, +2,90 MAD par fiche [+0,30 ; +5,50], 8 jours, 428 fiches au plus petit bras actif. Part témoin gardée : 10 %'); toast('Bras A déclaré gagnant.'); });
+    }
+  },
+  'ex-rollback': function () {
+    confirmDlg({ titre: 'Revenir en arrière ?', texte: 'La décision sera annulée et les parts d\'avant rétablies : témoin 25 %, A 25 %, B 25 %, C 25 %.', bouton: 'Revenir en arrière', motif: 'req' },
+      function (m) { S.ex.winner = null; log('Retour en arrière', 'Parts d\'avant la décision rétablies. Motif : ' + m); toast('Décision annulée.'); });
+  },
+  'set-toggle': function () {
+    if (S.enabled) confirmDlg({ titre: 'Couper l\'upsell ?', texte: 'Plus aucune cliente ne verra d\'encadré, dès maintenant. Les commandes déjà passées ne changent pas.', bouton: 'Couper' }, function () { S.enabled = false; toast('Upsell coupé.'); });
+    else confirmDlg({ titre: 'Remettre l\'upsell en service ?', texte: 'L\'expérience Premier test duo recommencera à recevoir des fiches.', bouton: 'Remettre en service' }, function () { S.enabled = true; toast('Upsell en service.'); });
+  },
+  'wz-prev': function () { if (S.wz.step > 1) { S.wz.step -= 1; render(); } },
+  'wz-next': function () {
+    if (wzCheck()) return;
+    if (S.wz.step < 5) { S.wz.step += 1; render(); return; }
+    confirmDlg({ titre: 'Lancer Premier test duo ?', texte: 'Dès maintenant, ' + S.wz.partA + ' % des visiteuses de l\'étape 2 verront l\'encadré, ' + (100 - S.wz.partA) + ' % n\'en verront pas (témoin). Vous pourrez mettre en pause à tout moment.', bouton: 'Lancer l\'expérience' },
+      function () { S.wz.lance = true; toast('Expérience lancée (maquette).'); });
+  },
+  'wz-strat': function (el) { S.wz.strategie = el.getAttribute('data-v'); render(); },
+  'wz-reset': function () { S.wz.step = 1; S.wz.lance = false; S.wz.relu = [false, false, false, false]; S.wz.crm = false; S.wz.equipe = false; render(); },
+  'leads-open': function (el) { S.leads.open = Number(el.getAttribute('data-v')) || null; render(); }
+};
+
+function closest(el, attr) { while (el && el !== document) { if (el.getAttribute && el.getAttribute(attr) !== null) return el; el = el.parentNode; } return null; }
+
+document.addEventListener('click', function (ev) {
+  var a = closest(ev.target, 'data-act');
+  if (a) {
+    var name = a.getAttribute('data-act'), tag = a.tagName;
+    if ((tag === 'INPUT' || tag === 'SELECT') && name !== 'toast') return; // traités par « change »
+    if (a.disabled) return;
+    if (ACT[name]) ACT[name](a);
+    return;
+  }
+  var g = closest(ev.target, 'data-go');
+  if (g && !g.disabled) go(g.getAttribute('data-go'));
+});
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape' && !$('#ov').hidden) { closeDlg(); return; }
+  var t = ev.target;
+  if ((ev.key === ' ' || ev.key === 'Enter') && t && t.getAttribute && t.getAttribute('data-act') === 'pv-toggle') { ev.preventDefault(); ACT['pv-toggle'](); }
+});
+document.addEventListener('focusin', function (ev) {
+  var b = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-bloc') : null;
+  if (b) S.ed.focus = b;
+});
+document.addEventListener('input', function (ev) {
+  var t = ev.target; if (!t || !t.getAttribute) return;
+  var b = t.getAttribute('data-bloc');
+  if (b) { S.ed.content[S.ed.lang][b] = t.value; S.ed.focus = b; edRefresh(); return; }
+  var k = t.getAttribute('data-wz');
+  if (k) { S.wz.offre[k] = t.type === 'number' ? Number(t.value) : t.value; wzSync(); return; }
+  var k4 = t.getAttribute('data-wz4');
+  if (k4) { S.wz[k4] = Number(t.value); wzSync(); }
+});
+document.addEventListener('change', function (ev) {
+  var t = ev.target; if (!t || !t.getAttribute) return;
+  var act = t.getAttribute('data-act');
+  if (act === 'leads-filtre') { S.leads.filtre = t.value; S.leads.open = null; render(); return; }
+  if (act === 'ex-late') { S.ex.late = t.checked; render(); return; }
+  if (act === 'ex-srm') { S.ex.srm = t.checked; render(); return; }
+  if (t.getAttribute('data-wz') || t.getAttribute('data-wz4')) { render(); return; }
+  var i = t.getAttribute('data-wzrelu');
+  if (i !== null) { S.wz.relu[Number(i)] = t.checked; wzSync(); return; }
+  var k5 = t.getAttribute('data-wz5');
+  if (k5) { S.wz[k5] = t.checked; wzSync(); }
+});
+
+window.__upsellProto = { S: S, lint: lint, go: go, render: render };
+render();
+})();
+</script>
+</body>
+</html>

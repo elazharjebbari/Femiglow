@@ -17,6 +17,9 @@ import { sql } from 'drizzle-orm';
 
 import { db, memoryStore } from '@/lib/db/client';
 import type { TrackingEventLogEntry } from '@/lib/db/types';
+import { logger } from '@/lib/logging/logger';
+import { isUpsellEnvOn } from '@/lib/upsell/config';
+import { UPSELL_LOG } from '@/lib/upsell/contracts';
 
 import { classifyTraffic, type TrafficBucket } from '../attribution';
 import type { AnalyticsFilters } from '../filters';
@@ -33,6 +36,15 @@ export const CHECKOUT_STAGES = [
   'purchase',
 ] as const;
 export type CheckoutStage = (typeof CHECKOUT_STAGES)[number];
+
+/**
+ * UPS-053 — les deux marches de l'encadré du 2e kit. Liste À PART : elles ne
+ * sont pas des passages obligés (témoin, encadré jamais vu), donc elles
+ * n'entrent pas dans `CHECKOUT_STAGES` et ne décalent aucun taux de passage.
+ * cf. docs/upsell-duo/08-suivi-analytique/tableaux-de-bord.md §1
+ */
+export const UPSELL_STAGES = ['upsell_view', 'upsell_select'] as const;
+export type UpsellStage = (typeof UPSELL_STAGES)[number];
 
 /** Plafond outliers sur le time-to-submit (cf. spec §5.6). */
 export const MAX_TTS_SECONDS = 30 * 60;
@@ -95,6 +107,30 @@ export interface CheckoutTimeToSubmit {
   sampleSize: number;
 }
 
+/**
+ * UPS-053 — bloc de diagnostic de l'upsell. Les quatre premiers chiffres
+ * viennent des événements (sessions qui consentent, mêmes filtres que
+ * l'entonnoir) ; les suivants sont lus en base sur la période seule.
+ */
+export interface CheckoutUpsellBlock {
+  /** Sessions avec address_step_view (référence de « Encadré vu »). */
+  step2Views: number;
+  /** Sessions avec upsell_view. */
+  viewed: number;
+  /** Sessions avec au moins un upsell_select. */
+  selected: number;
+  /** Sessions avec purchase et upsell_selected = true. */
+  purchasesWithUpsell: number;
+  /** Lu en base (orders, order_items) sur la même période. Nul si la base ne répond pas. */
+  avgBasketNetCents: number | null;
+  unitsPerOrder: number | null;
+  ordersInDb: number | null;
+  /** Commandes de la période avec `upsell_cents > 0`. Nul si la base ne répond pas. */
+  ordersWithUpsellInDb: number | null;
+  /** L'upsell est en service au moment du calcul (variable serveur et réglage de l'admin). */
+  inService: boolean;
+}
+
 export interface CheckoutData {
   range: { from: string; to: string };
   totals: CheckoutKpiTotals;
@@ -102,6 +138,12 @@ export interface CheckoutData {
   timeToSubmit: CheckoutTimeToSubmit;
   topErrors: CheckoutFormError[];
   topAbandonedFields: CheckoutAbandonedField[];
+  /**
+   * UPS-053 — facultatif. CO-36 : absent quand le service est coupé ET qu'aucune
+   * donnée d'upsell n'existe (ni commande avec 2e kit ou bras en base, ni
+   * événement `upsell_*` sur la période) ; l'écran est alors celui d'avant.
+   */
+  upsell?: CheckoutUpsellBlock;
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -285,6 +327,19 @@ export async function getCheckoutData(
     .sort((a, b) => b.abandons - a.abandons)
     .slice(0, 10);
 
+  // UPS-053 — une panne de cet ajout ne casse pas l'écran : le bloc est omis.
+  // CO-36 — service coupé et aucune donnée d'upsell : le bloc est omis aussi.
+  let upsell: CheckoutUpsellBlock | undefined;
+  try {
+    const sessions = countUpsellSessions(events);
+    const { anyUpsellOrder, ...orderStats } = await fetchOrderBasketStats(range.from, range.to);
+    const inService = await readUpsellInService();
+    const hasUpsellData = anyUpsellOrder || sessions.viewed > 0 || sessions.selected > 0 || sessions.purchasesWithUpsell > 0;
+    if (inService || hasUpsellData) upsell = { ...sessions, ...orderStats, inService };
+  } catch (error) {
+    logger.warn(UPSELL_LOG.adminStatsFailed, { screen: 'analytics_checkout', message: error instanceof Error ? error.message : String(error) });
+  }
+
   const result: CheckoutData = {
     range: { from: range.from.toISOString(), to: range.to.toISOString() },
     totals,
@@ -292,6 +347,7 @@ export async function getCheckoutData(
     timeToSubmit,
     topErrors,
     topAbandonedFields,
+    ...(upsell ? { upsell } : {}),
   };
   setCachedAnalytics(cacheKey, result, ttl, now.getTime());
   return result;
@@ -392,6 +448,100 @@ function aggregateSessions(
     }
   }
   return sessions;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ * UPS-053 — upsell : marches latérales (événements) et panier (base)
+ * ───────────────────────────────────────────────────────────────────── */
+
+/** Sessions par marche de l'encadré. Chaque marche compte seule, comme l'entonnoir (modèle BOOL_OR). */
+export function countUpsellSessions(
+  events: readonly TrackingEventLogEntry[],
+): Pick<CheckoutUpsellBlock, 'step2Views' | 'viewed' | 'selected' | 'purchasesWithUpsell'> {
+  const step2 = new Set<string>();
+  const viewed = new Set<string>();
+  const selected = new Set<string>();
+  const purchases = new Set<string>();
+  for (const e of events) {
+    switch (e.eventName) {
+      case 'address_step_view':
+        step2.add(e.sessionId);
+        break;
+      case 'upsell_view':
+        viewed.add(e.sessionId);
+        break;
+      case 'upsell_select':
+        selected.add(e.sessionId);
+        break;
+      case 'purchase':
+        if (e.payload?.upsell_selected === true) purchases.add(e.sessionId);
+        break;
+      default:
+        break;
+    }
+  }
+  return { step2Views: step2.size, viewed: viewed.size, selected: selected.size, purchasesWithUpsell: purchases.size };
+}
+
+type OrderBasketStats = Pick<CheckoutUpsellBlock, 'avgBasketNetCents' | 'unitsPerOrder' | 'ordersInDb' | 'ordersWithUpsellInDb'> & {
+  /** CO-36 — une commande avec 2e kit ou avec un bras existe, toutes périodes confondues. */
+  anyUpsellOrder: boolean;
+};
+const NO_ORDER_STATS: OrderBasketStats = { avgBasketNetCents: null, unitsPerOrder: null, ordersInDb: null, ordersWithUpsellInDb: null, anyUpsellOrder: false };
+
+/**
+ * Panier moyen hors livraison (K03) et unités par commande, sur toutes les
+ * commandes de la période, lues en base : les filtres appareil et trafic ne
+ * s'appliquent pas. Sans base, ou si la requête échoue : tout à nul (« — »).
+ * La même requête dit si une commande avec upsell existe, hors période (CO-36).
+ */
+async function fetchOrderBasketStats(from: Date, to: Date): Promise<OrderBasketStats> {
+  const drizzle = db();
+  if (!drizzle) return NO_ORDER_STATS;
+  try {
+    const rows = (await drizzle.execute(
+      sql`SELECT count(*)::int AS orders,
+                 coalesce(sum(o.total_cents - o.shipping_cents), 0)::bigint AS net_cents,
+                 (count(*) FILTER (WHERE o.upsell_cents > 0))::int AS with_upsell,
+                 (SELECT EXISTS (SELECT 1 FROM orders ou WHERE ou.upsell_cents > 0 OR ou.upsell_arm_id IS NOT NULL)) AS any_upsell,
+                 coalesce((SELECT sum(i.quantity)
+                             FROM order_items i
+                             JOIN orders oi ON oi.id = i.order_id
+                            WHERE oi.created_at >= ${from.toISOString()} AND oi.created_at < ${to.toISOString()}), 0)::bigint AS units
+            FROM orders o
+           WHERE o.created_at >= ${from.toISOString()} AND o.created_at < ${to.toISOString()}`,
+    )) as unknown as Record<string, unknown>[];
+    const row = rows[0];
+    if (!row) return NO_ORDER_STATS;
+    const orders = Number(row.orders ?? 0);
+    const net = Number(row.net_cents ?? 0);
+    const units = Number(row.units ?? 0);
+    const withUpsell = Number(row.with_upsell ?? 0);
+    if (![orders, net, units, withUpsell].every(Number.isFinite)) return NO_ORDER_STATS;
+    return {
+      ordersInDb: orders,
+      ordersWithUpsellInDb: withUpsell,
+      anyUpsellOrder: withUpsell > 0 || row.any_upsell === true || row.any_upsell === 't',
+      avgBasketNetCents: orders > 0 ? Math.round(net / orders) : null,
+      unitsPerOrder: orders > 0 ? units / orders : null,
+    };
+  } catch (error) {
+    logger.warn(UPSELL_LOG.adminStatsFailed, { screen: 'analytics_checkout', step: 'orders', message: error instanceof Error ? error.message : String(error) });
+    return NO_ORDER_STATS;
+  }
+}
+
+/** Les deux interrupteurs (D16) : variable serveur, puis réglage de l'admin. Illisible : « pas en service ». */
+async function readUpsellInService(): Promise<boolean> {
+  if (!isUpsellEnvOn()) return false;
+  const drizzle = db();
+  if (!drizzle) return false;
+  try {
+    const rows = (await drizzle.execute(sql`SELECT enabled FROM upsell_settings WHERE id = 'default' LIMIT 1`)) as unknown as Record<string, unknown>[];
+    return rows[0]?.enabled === true;
+  } catch {
+    return false;
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────────────

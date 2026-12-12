@@ -85,6 +85,7 @@ function makeLead(id: string): ChatLeadRow {
     cartSnapshot: null,
     cartTotalCents: null,
     cartCurrency: null,
+    upsellState: null,
     lastTouchedStep: 'lead',
     leadCapturedAt: now,
     addressCompletedAt: null,

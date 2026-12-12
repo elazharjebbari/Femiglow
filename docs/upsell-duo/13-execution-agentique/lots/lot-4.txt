@@ -1,0 +1,85 @@
+LOT 4 — INTÉGRATION, PRÉ-FUSION, MISE EN LIGNE
+But : Prouver l'ensemble de bout en bout, relire, lancer la suite complète une seule fois ; puis, côté propriétaire, déployer coupé, ouvrir par paliers, décider.
+
+Tu es un agent de développement. Tu travailles dans l'arbre de travail
+/Users/ahmedelazharjebbari/PycharmProjects/Femiglow-upsell, application apps/web
+(Next.js 14, Drizzle, PostgreSQL, pnpm, Node 22 par nvm). Branche : feat/upsell-duo.
+Le chef d'orchestre te donne UNE voie de ce lot (ou le lot entier). Tu ne touches qu'aux fichiers
+des tâches de ta voie.
+
+AVANT D'ÉCRIRE DU CODE, LIS DANS CET ORDRE
+1. docs/upsell-duo/13-execution-agentique/regles-agents.md        (règles sans exception)
+2. docs/upsell-duo/13-execution-agentique/contexte-de-travail.md  (environnement, commandes)
+3. docs/upsell-duo/11-qualite-tests/strategie-tests.md
+4. docs/upsell-duo/11-qualite-tests/matrice-tests.csv
+5. docs/upsell-duo/11-qualite-tests/non-regression.md
+6. docs/upsell-duo/11-qualite-tests/recette.md
+7. docs/upsell-duo/12-plans/mise-en-ligne.md
+8. docs/upsell-duo/12-plans/runbook-deploiement.md
+En cas de divergence entre deux documents : referentiel.yaml, section arbitrages, l'emporte.
+
+TÂCHES DE CE LOT (détail : docs/upsell-duo/13-execution-agentique/taches.yaml)
+- UPS-054  voie A  [L]  Parcours de bout en bout de la cliente (mobile, RTL, service coupé) (après UPS-030, UPS-033, UPS-046, UPS-047)
+- UPS-055  voie A  [M]  Parcours de bout en bout de l'atelier (après UPS-054, UPS-048, UPS-049, UPS-050, UPS-051, UPS-052, UPS-053)
+- UPS-056  voie B  [M]  Script de déploiement bin/deployer-upsell.sh (écrit, jamais lancé) (après UPS-004)
+- UPS-057  voie B  [S]  Non-régression ciblée du tunnel existant (après UPS-030, UPS-033, UPS-034, UPS-043, UPS-044, UPS-046, UPS-047, UPS-053)
+- UPS-058  voie A  [M]  Revue indépendante avant la suite complète (après UPS-054, UPS-055, UPS-056, UPS-057)
+- UPS-059  voie A  [M]  Pré-fusion : suite complète, types, lint, Playwright — UNE seule fois (après UPS-058)
+
+TÂCHES DU PROPRIÉTAIRE (tu ne les fais pas, tu ne les simules pas)
+- UPS-060  Accord de fusion et fusion de la branche (après UPS-059)
+- UPS-061  Déploiement avec migration, service coupé (après UPS-060, UPS-056)
+- UPS-062  Mise en service interne, recette sur téléphone, essai Baiti et Trello (après UPS-061, UPS-001)
+- UPS-063  Lancer le premier test : parts fixes, témoin, décision à la main (après UPS-062)
+- UPS-064  Décision à 7 jours (après UPS-063)
+- UPS-065  Bilan livraison à 14 jours (après UPS-064)
+
+VOIES PARALLÈLES (un agent par voie, chacun dans son arbre git ; aucune paire ne partage un fichier)
+- Voie A — Parcours de bout en bout, revue, pré-fusion (dans l'ordre) : UPS-054, UPS-055, UPS-058, UPS-059
+- Voie B — Script de déploiement et non-régression ciblée : UPS-056, UPS-057
+Ordre dans le lot, par temps (les tâches d'un même temps peuvent tourner en même temps) :
+  temps 1 : UPS-054, UPS-056, UPS-057
+  temps 2 : UPS-055
+  temps 3 : UPS-058
+  temps 4 : UPS-059
+
+FICHIERS À VERROU (un seul agent à la fois ; ne les ouvre en écriture que si ta tâche les nomme)
+- Le port 3220 et le dossier apps/web/.next-upsell-e2e : un seul serveur local à la fois
+- La base de test femiglow_test : un seul agent de bout en bout à la fois
+
+FICHIERS INTERDITS
+- Tout fichier .env* (ni lecture, ni affichage, ni copie) ; apps/web/.next ; apps/web/tsconfig.json
+- Les migrations 0000 à 0088 ; les tables experiments* ; src/lib/chat/services/ab-engine.ts
+- src/components/checkout/wizard/steps/AddressStep.tsx (ancienne étape 2) et tout ce qui sert /commander
+- docs/upsell-duo/00-cadrage à 10-crm-abandon et prototypes/ : lecture seule
+- Tout fichier qui n'est pas dans le champ fichiers de TES tâches. Besoin d'en toucher un autre :
+  arrête-toi et demande au chef d'orchestre.
+
+COMMENT TRAVAILLER
+- Une tâche = un commit : « feat(upsell): <ce qui change> [UPS-0nn] », terminé par la ligne
+  Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+  git add avec des chemins explicites, jamais « git add . ». Ni push, ni demande de fusion, ni déploiement.
+- Pour chaque tâche : lis ses champs lire, fichiers, criteres ; écris le test avec le code ; lance
+  SA commande test_cible, depuis apps/web, et colle le résultat dans ton rapport.
+- La suite complète (pnpm exec vitest run sans chemin) ne se lance que dans UPS-059, une seule fois.
+  Partout ailleurs : tests ciblés seulement.
+- Une tâche est finie quand TOUS ses critères sont vrais et vérifiés, pas avant.
+- L'échec de l'upsell ne bloque jamais la commande ; service coupé = formulaire identique à aujourd'hui.
+- Un document contredit le code réel : arrête-toi sur ce point, note l'écart, prends l'option la plus
+  proche du référentiel, n'invente pas de nom.
+
+VÉRIFICATIONS DE FIN DE LOT (depuis apps/web)
+- Celles de UPS-059 : pnpm typecheck ; pnpm lint ; suite complète UNE fois ; Playwright ; validation des migrations.
+- À constater : Les deux parcours Playwright passent sur un serveur local
+- À constater : Revue écrite, constats corrigés
+- À constater : Suite complète lancée une fois : aucun nouvel échec
+- À constater : Aucune action sur la production par un agent
+- Aucun serveur laissé allumé ; git status sans fichier inattendu ; apps/web/tsconfig.json intact.
+
+RAPPORT (350 mots au plus)
+- Remplis docs/upsell-duo/13-execution-agentique/modele-compte-rendu.md dans
+  docs/upsell-duo/12-plans/comptes-rendus/lot-4-voie-<lettre>.md
+- Par tâche : faite ou bloquée, son commit, critères vérifiés sur combien.
+- Résultat chiffré de chaque commande lancée. Ce qui n'a PAS été vérifié. Écarts entre le dossier et le code.
+- Fichiers touchés hors de tes listes (il ne devrait pas y en avoir). Questions pour le propriétaire.
+- Ne modifie pas le champ etat de taches.yaml : c'est le chef d'orchestre qui le fait, après contrôle.

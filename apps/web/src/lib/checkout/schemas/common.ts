@@ -6,6 +6,7 @@
  *   - les CHECK constraints SQL (cf. drizzle/migrations/0016+0017)
  *   - la taxonomie tracking (cf. lib/tracking/checkout-events.ts)
  */
+import { parsePhoneInput } from '@/lib/checkout/helpers/phone-mask';
 import { z } from 'zod';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,14 +73,15 @@ export const phoneE164MarocSchema = z
   .string()
   .regex(/^\+212[5-7]\d{8}$/u, 'Format E.164 attendu (+212XXXXXXXXX).');
 
-/** Normalise un input téléphone (raw avec espaces / +212 / 0) en E.164. */
+/**
+ * Normalise un input téléphone en E.164 marocain, `null` si ce n'est pas un numéro marocain complet.
+ * Même lecture que le champ du formulaire (`parsePhoneInput`) : `+212…`, `00212…`, `212…`,
+ * `+212 (0)6…`, `06…`, `6…` (9 chiffres), espaces, points, tirets, chiffres arabes.
+ */
 export function normalizePhoneToE164Maroc(raw: string): string | null {
-  const cleaned = raw.replace(/[\s\-().]/gu, '');
-  if (/^\+212[5-7]\d{8}$/u.test(cleaned)) return cleaned;
-  if (/^00212[5-7]\d{8}$/u.test(cleaned)) return `+${cleaned.slice(2)}`;
-  if (/^0[5-7]\d{8}$/u.test(cleaned)) return `+212${cleaned.slice(1)}`;
-  if (/^[5-7]\d{8}$/u.test(cleaned)) return `+212${cleaned}`;
-  return null;
+  const parsed = parsePhoneInput(raw);
+  if (parsed.kind !== 'morocco' || !/^0[5-7]\d{8}$/u.test(parsed.value)) return null;
+  return `+212${parsed.value.slice(1)}`;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -134,6 +136,15 @@ export const cartItemSnapshotSchema = z.object({
    * pour le client, qui ne peut pas le forger.
    */
   priceQuote: z.string().min(10).max(1000).optional(),
+  /**
+   * Nature de la ligne (upsell « 2e kit », docs/upsell-duo) : `main` ou
+   * `upsell`. Absent = `main` — les paniers d'aujourd'hui ne le portent pas et
+   * leur objet analysé ne change pas. Déclaré ici parce que cet objet n'est
+   * pas strict : sans cela Zod retirerait le champ en silence et le serveur ne
+   * distinguerait plus la ligne d'upsell. Même liste que `UPSELL_LINE_KINDS`
+   * (`lib/upsell/contracts.ts`), vérifié par `order.upsell.test.ts`.
+   */
+  kind: z.enum(['main', 'upsell']).optional(),
 });
 export type CartItemSnapshot = z.infer<typeof cartItemSnapshotSchema>;
 

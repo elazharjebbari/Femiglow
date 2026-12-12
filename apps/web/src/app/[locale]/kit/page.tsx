@@ -63,6 +63,10 @@ interface PageProps {
   params: { locale: string };
   searchParams?: {
     layout?: string;
+    /** Upsell « 2e kit », recette (AR21) : `?upsell=<clé de bras>` ou `?upsell=off`. */
+    upsell?: string | string[];
+    /** Recette : jeton du lien de recette, `?upsell=<clé de bras>&k=<jeton>` (revue I3). */
+    k?: string | string[];
     /** Code de campagne (`/kit?code=GLOW99`) — voir resolveUrlCouponSeed. */
     code?: string;
     promo?: string;
@@ -288,6 +292,10 @@ export default async function KitPage({ params, searchParams }: PageProps) {
     kitAngle: kitAngle.angle,
     // Galerie du hero résolue une seule fois (cf. resolveKitPageContext).
     heroGallery: kitContext.heroGallery,
+    // Upsell « 2e kit » : valeur brute de `?upsell=`, jugée par le serveur de l'upsell.
+    upsellQuery: typeof searchParams?.upsell === 'string' ? searchParams.upsell : null,
+    // Jeton du lien de recette (`?k=`) : sans lui, une clé de bras ne force rien (revue I3).
+    upsellToken: typeof searchParams?.k === 'string' ? searchParams.k : null,
     // Arbre localisé (y compris `/kit` réécrit vers `/fr/kit`) : pas de
     // bandeau promo géolocalisé, comme en production avant la réécriture.
     promoBannerEnabled: false,

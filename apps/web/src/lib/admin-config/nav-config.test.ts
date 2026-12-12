@@ -28,6 +28,14 @@ describe('N05 navDefault ↔ navSchema', () => {
     expect(coupons).toMatchObject({ label: 'Coupons', href: '/admin/coupons' });
   });
 
+  it('UPS-048 onglet Upsell présent, après Coupons et avant Réglages', () => {
+    const upsell = navDefault.items.find((i) => i.key === 'upsell');
+    expect(upsell).toMatchObject({ label: 'Upsell', href: '/admin/upsell', icon: 'layers', position: 10 });
+    const position = (key: string) => navDefault.items.find((i) => i.key === key)?.position;
+    expect(position('coupons')).toBe(9);
+    expect(position('settings')).toBe(11);
+  });
+
   it('N05-U005 positions entières croissantes et contiguës (0..n-1 après tri)', () => {
     const positions = navDefault.items.map((i) => i.position).sort((a, b) => a - b);
     positions.forEach((p, i) => expect(p).toBe(i));

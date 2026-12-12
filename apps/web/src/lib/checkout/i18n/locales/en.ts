@@ -148,7 +148,12 @@ export const dictionaryEn: WizardDictionary = {
     firstNamePlaceholder: 'Yasmine',
     phoneLabel: 'Phone',
     phonePlaceholder: '06 12 34 56 78',
-    phoneHint: 'Moroccan mobile number. Format +212 6 XX XX XX XX.',
+    phoneHint: 'Moroccan number: 06…, 07…, 05… or +212…',
+    phoneErrorRequired: 'Your phone number, for delivery.',
+    phoneErrorIncomplete: 'Incomplete number: 10 digits, for example 06 12 34 56 78.',
+    phoneErrorInvalid: 'This does not look like a Moroccan number (06, 07 or 05).',
+    phoneErrorForeign: (cc) =>
+      `This is a foreign number${cc ? ` (+${cc})` : ''}. Delivery and our confirmation call need a Moroccan number: 06…, 07… or +212…`,
     ctaDefault: 'Continue · pay on delivery',
     consentLabel: 'I want to be called back to confirm my order.',
     consentFootnotePrefix: 'No resale, no spam —',
@@ -238,5 +243,13 @@ export const dictionaryEn: WizardDictionary = {
     notifyErrorDefault: 'Sign-up failed. Try again later.',
     notifyErrorUnexpected: 'Unexpected error.',
     unavailable: 'Stock unavailable.',
+  },
+  upsell: {
+    announceAdded: '2nd kit added.',
+    announceRemoved: '2nd kit removed.',
+    announcePriceChanged: '2nd kit price updated.',
+    thankYouContent: (kits, total) => `${kits} kits · ${total} + delivery`,
+    thankYouUnavailable: '1 kit. The 2nd was no longer available.',
+    recapDuoLine: (price) => `incl. 2nd kit ${price}`,
   },
 };

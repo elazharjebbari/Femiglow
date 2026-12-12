@@ -1,0 +1,264 @@
+{
+  "_lisezmoi": "Jeu d'exemple cohérent avec referentiel.yaml. Tous les identifiants, dates et montants de livraison sont des exemples. Prix en centimes de MAD. Le contenu des présentations est une forme indicative : la forme qui fait foi est celle de 05-back-office.",
+  "upsell_settings": {
+    "id": "default",
+    "enabled": true,
+    "holdout_default_pct": 10,
+    "guardrail_drop_bp": 150,
+    "updated_at": "2026-12-14T07:55:00Z",
+    "updated_by": null
+  },
+  "upsell_offer": {
+    "id": "uof_duomaman000000000001",
+    "key": "duo-maman",
+    "name": "2e kit : 59 MAD avec code, 99 MAD sans",
+    "type": "extra_unit",
+    "status": "active",
+    "lines": [
+      {
+        "sku": "FEMI-KIT-100",
+        "variantId": "pvar_0c01jxc1yn4kjp3b",
+        "quantity": 1,
+        "unitPriceCents": 9900,
+        "unitPriceWithCodeCents": 5900,
+        "compareAtUnitPriceCents": 9900,
+        "compareAtSource": "main_net"
+      }
+    ],
+    "eligibility": {
+      "locales": ["fr", "ar"],
+      "devices": [],
+      "coupon": "any",
+      "cities": { "mode": "all", "slugs": [] },
+      "mainSkus": []
+    },
+    "crm_label": "Kit duo",
+    "max_per_order": 1,
+    "created_at": "2026-12-10T09:00:00Z",
+    "updated_at": "2026-12-12T08:00:00Z",
+    "created_by": null
+  },
+  "upsell_presentation": [
+    {
+      "id": "upr_cartecasea0000000001",
+      "offer_id": "uof_duomaman000000000001",
+      "name": "A — carte, maman ou ma sœur",
+      "template": "carte_case",
+      "placement": "step2_inline",
+      "content": {
+        "fr": {
+          "titre": "Un 2e kit pour maman ou ma sœur",
+          "prix": "+{{prix}}",
+          "prix_reference": "au lieu de {{prix_reference}}",
+          "assurance": "Même colis, même livraison.",
+          "titre_coche": "2e kit ajouté · vous économisez {{economie}}",
+          "detail_coche": "{{nb_kits}} kits · {{total}} + livraison"
+        },
+        "ar": {
+          "titre": "كيت ثانٍ لوالدتكِ أو لأختكِ",
+          "prix": "+{{prix}}",
+          "prix_reference": "بدل {{prix_reference}}",
+          "assurance": "في نفس الطلب، بنفس التوصيل.",
+          "titre_coche": "أُضيف الكيت الثاني · وفّرتِ {{economie}}",
+          "detail_coche": "كيتان · {{total}} + التوصيل"
+        }
+      },
+      "style": { "fond": "sable", "bordure": "aucune", "accent": "sauge_profond" },
+      "media_id": null,
+      "status": "published",
+      "version": 1,
+      "published_at": "2026-12-12T08:00:00Z"
+    },
+    {
+      "id": "upr_cartephotob000000001",
+      "offer_id": "uof_duomaman000000000001",
+      "name": "B — carte avec vignette de deux kits",
+      "template": "carte_photo",
+      "placement": "step2_inline",
+      "content": {
+        "fr": {
+          "titre": "Un 2e kit pour maman ou ma sœur",
+          "prix": "+{{prix}}",
+          "prix_reference": "au lieu de {{prix_reference}}",
+          "assurance": "Même colis, même livraison.",
+          "titre_coche": "2e kit ajouté · vous économisez {{economie}}",
+          "detail_coche": "{{nb_kits}} kits · {{total}} + livraison"
+        },
+        "ar": {
+          "titre": "كيت ثانٍ لوالدتكِ أو لأختكِ",
+          "prix": "+{{prix}}",
+          "prix_reference": "بدل {{prix_reference}}",
+          "assurance": "في نفس الطلب، بنفس التوصيل.",
+          "titre_coche": "أُضيف الكيت الثاني · وفّرتِ {{economie}}",
+          "detail_coche": "كيتان · {{total}} + التوصيل"
+        }
+      },
+      "style": { "fond": "ivoire", "bordure": "fine", "accent": "sauge_profond" },
+      "media_id": "med_exemple_deux_kits",
+      "status": "published",
+      "version": 1,
+      "published_at": "2026-12-12T08:05:00Z"
+    },
+    {
+      "id": "upr_cartecasec0000000001",
+      "offer_id": "uof_duomaman000000000001",
+      "name": "C — carte, pour vous ou pour offrir",
+      "template": "carte_case",
+      "placement": "step2_inline",
+      "content": {
+        "fr": {
+          "titre": "Un 2e kit, pour vous ou pour offrir",
+          "prix": "+{{prix}}",
+          "prix_reference": "au lieu de {{prix_reference}}",
+          "assurance": "Même colis, même livraison.",
+          "titre_coche": "2e kit ajouté · vous économisez {{economie}}",
+          "detail_coche": "{{nb_kits}} kits · {{total}} + livraison"
+        },
+        "ar": {
+          "titre": "كيت ثانٍ، لكِ أو لتهديه",
+          "prix": "+{{prix}}",
+          "prix_reference": "بدل {{prix_reference}}",
+          "assurance": "في نفس الطلب، بنفس التوصيل.",
+          "titre_coche": "أُضيف الكيت الثاني · وفّرتِ {{economie}}",
+          "detail_coche": "كيتان · {{total}} + التوصيل"
+        }
+      },
+      "style": { "fond": "sable", "bordure": "aucune", "accent": "sauge_profond" },
+      "media_id": null,
+      "status": "published",
+      "version": 1,
+      "published_at": "2026-12-12T08:10:00Z"
+    }
+  ],
+  "upsell_experiment": {
+    "id": "uex_duolancement00000001",
+    "key": "duo-lancement",
+    "name": "Lancement du 2e kit",
+    "status": "running",
+    "placement": "step2_inline",
+    "strategy": "fixed",
+    "strategy_config": {},
+    "holdout_pct": 10,
+    "auto_switch": false,
+    "min_days": 7,
+    "min_per_arm": 400,
+    "started_at": "2026-12-14T08:00:00Z",
+    "ended_at": null,
+    "winner_arm_id": null,
+    "weights_updated_at": null
+  },
+  "upsell_arm": [
+    { "id": "uar_temoin00000000000001", "experiment_id": "uex_duolancement00000001", "key": "temoin", "label": "Témoin — aucun encadré", "is_control": true, "presentation_id": null, "base_weight_bp": 2500, "weight_bp": 2500, "status": "active" },
+    { "id": "uar_brasa000000000000001", "experiment_id": "uex_duolancement00000001", "key": "a", "label": "A — maman ou ma sœur", "is_control": false, "presentation_id": "upr_cartecasea0000000001", "base_weight_bp": 2500, "weight_bp": 2500, "status": "active" },
+    { "id": "uar_brasb000000000000001", "experiment_id": "uex_duolancement00000001", "key": "b", "label": "B — avec vignette", "is_control": false, "presentation_id": "upr_cartephotob000000001", "base_weight_bp": 2500, "weight_bp": 2500, "status": "active" },
+    { "id": "uar_brasc000000000000001", "experiment_id": "uex_duolancement00000001", "key": "c", "label": "C — pour vous ou pour offrir", "is_control": false, "presentation_id": "upr_cartecasec0000000001", "base_weight_bp": 2500, "weight_bp": 2500, "status": "active" }
+  ],
+  "upsell_assignment": [
+    {
+      "_cas": "Témoin : commande d'un kit avec GLOW99",
+      "id": "uas_fiche000000000000001", "experiment_id": "uex_duolancement00000001", "arm_id": "uar_temoin00000000000001",
+      "chat_lead_id": "cl_exemple0000000000001", "anonymous_id": "aid_exemple0001", "locale": "fr", "device": "mobile",
+      "assigned_at": "2026-12-14T10:00:05Z", "exposed_at": null, "selected_at": null, "unselected_at": null,
+      "selected_final": false, "order_id": "o_exemple0000000000001", "order_net_cents": 9900, "upsell_cents": 0, "forced": false
+    },
+    {
+      "_cas": "Bras A : vu, coché, commandé avec le 2e kit (commande détaillée plus bas)",
+      "id": "uas_fiche000000000000002", "experiment_id": "uex_duolancement00000001", "arm_id": "uar_brasa000000000000001",
+      "chat_lead_id": "cl_exemple0000000000002", "anonymous_id": "aid_exemple0002", "locale": "fr", "device": "mobile",
+      "assigned_at": "2026-12-14T10:02:11Z", "exposed_at": "2026-12-14T10:02:19Z", "selected_at": "2026-12-14T10:02:31Z", "unselected_at": null,
+      "selected_final": true, "order_id": "o_exemple0000000000002", "order_net_cents": 15800, "upsell_cents": 5900, "forced": false
+    },
+    {
+      "_cas": "Bras B : vu, non coché, commande d'un kit",
+      "id": "uas_fiche000000000000003", "experiment_id": "uex_duolancement00000001", "arm_id": "uar_brasb000000000000001",
+      "chat_lead_id": "cl_exemple0000000000003", "anonymous_id": "aid_exemple0003", "locale": "ar", "device": "mobile",
+      "assigned_at": "2026-12-14T10:05:40Z", "exposed_at": "2026-12-14T10:05:52Z", "selected_at": null, "unselected_at": null,
+      "selected_final": false, "order_id": "o_exemple0000000000003", "order_net_cents": 9900, "upsell_cents": 0, "forced": false
+    },
+    {
+      "_cas": "Bras C : vu, coché, puis abandon sans commande",
+      "id": "uas_fiche000000000000004", "experiment_id": "uex_duolancement00000001", "arm_id": "uar_brasc000000000000001",
+      "chat_lead_id": "cl_exemple0000000000004", "anonymous_id": "aid_exemple0004", "locale": "fr", "device": "desktop",
+      "assigned_at": "2026-12-14T10:09:00Z", "exposed_at": "2026-12-14T10:09:04Z", "selected_at": "2026-12-14T10:09:20Z", "unselected_at": null,
+      "selected_final": true, "order_id": null, "order_net_cents": null, "upsell_cents": 0, "forced": false
+    }
+  ],
+  "chat_lead_extrait": {
+    "_cas": "Fiche cl_exemple0000000000002 juste avant la commande",
+    "id": "cl_exemple0000000000002",
+    "cart_snapshot": {
+      "items": [
+        { "sku": "FEMI-KIT-100", "name": "Pack FemiGlow", "quantity": 1, "unitPriceCents": 19900 },
+        { "sku": "FEMI-KIT-100", "name": "Kit duo", "quantity": 1, "unitPriceCents": 5900, "kind": "upsell" }
+      ],
+      "totalCents": 25800,
+      "discountCents": 10000,
+      "couponCode": "GLOW99",
+      "currency": "MAD"
+    },
+    "cart_total_cents": 25800,
+    "upsell_state": {
+      "experimentId": "uex_duolancement00000001",
+      "armId": "uar_brasa000000000000001",
+      "offerId": "uof_duomaman000000000001",
+      "presentationId": "upr_cartecasea0000000001",
+      "exposed": true,
+      "selected": true,
+      "upsellCents": 5900
+    }
+  },
+  "commande_a_deux_lignes": {
+    "_calcul": "19900 (kit) - 10000 (GLOW99) + 5900 (2e kit, prix avec code promo) = 15800 hors livraison ; + 3500 de livraison (exemple) = 19300",
+    "orders": {
+      "id": "o_exemple0000000000002",
+      "chat_lead_id": "cl_exemple0000000000002",
+      "total_cents": 19300,
+      "currency": "MAD",
+      "coupon_code": "GLOW99",
+      "discount_cents": 10000,
+      "shipping_cents": 3500,
+      "shipping_mode": "standard",
+      "payment_method": "cod",
+      "form_id": "wizard_kit",
+      "form_mode": "wizard_embed",
+      "variant_key": "A",
+      "upsell_cents": 5900,
+      "upsell_arm_id": "uar_brasa000000000000001",
+      "created_at": "2026-12-14T10:03:02Z"
+    },
+    "order_items": [
+      {
+        "id": "oi_exemple0000000000021",
+        "order_id": "o_exemple0000000000002",
+        "sku": "FEMI-KIT-100",
+        "name": "Pack FemiGlow",
+        "quantity": 1,
+        "unit_price_cents": 19900,
+        "line_kind": "main",
+        "upsell_offer_id": null,
+        "compare_at_unit_price_cents": null
+      },
+      {
+        "id": "oi_exemple0000000000022",
+        "order_id": "o_exemple0000000000002",
+        "sku": "FEMI-KIT-100",
+        "name": "Kit duo",
+        "quantity": 1,
+        "unit_price_cents": 5900,
+        "line_kind": "upsell",
+        "upsell_offer_id": "uof_duomaman000000000001",
+        "compare_at_unit_price_cents": 9900
+      }
+    ]
+  },
+  "upsell_decision_log": [
+    {
+      "id": "udl_decision000000000001",
+      "experiment_id": "uex_duolancement00000001",
+      "at": "2026-12-14T08:00:00Z",
+      "kind": "manual",
+      "detail": { "action": "start", "weights_bp": { "temoin": 2500, "a": 2500, "b": 2500, "c": 2500 } },
+      "actor": "adm_exemple"
+    }
+  ]
+}

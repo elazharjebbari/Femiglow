@@ -1,0 +1,325 @@
+openapi: 3.1.0
+info:
+  title: Upsell « 2e kit » — routes publiques du formulaire de commande
+  version: 1.0.0
+  description: |
+    Deux routes. La première est nouvelle ; la seconde existe et reçoit des champs facultatifs.
+    Fait foi pour les noms : docs/upsell-duo/00-cadrage/referentiel.yaml.
+    Montants en centimes de MAD. Les codes d'erreur sont détaillés dans erreurs.csv.
+    Un navigateur ancien (sans aucun champ nouveau) obtient exactement les réponses d'aujourd'hui.
+servers:
+  - url: /
+paths:
+  /api/checkout/lead/{leadId}/upsell:
+    patch:
+      operationId: patchLeadUpsell
+      summary: Tire le bras (serveur), enregistre l'exposition et la coche ; réécrit le panier de la fiche
+      description: |
+        Appel secondaire, jamais bloquant, sur le modèle de PATCH …/address/draft.
+        Deux actions (AR01) :
+          - action « assign », envoyée une fois à l'entrée de l'étape 2 : le SERVEUR tire le bras
+            (hasard cryptographique, collant par fiche) et le renvoie. Le navigateur n'envoie aucun bras.
+            Sans réponse en 1,5 s, le navigateur n'affiche pas de carte (AR24). Si le serveur a tout de même écrit
+            un bras, la fiche reste comptée dans ce bras (intention de traiter), sans exposition ; les appels
+            « state » suivants ne portent alors ni exposition ni coche. Si rien n'a été écrit, la fiche n'entre pas
+            dans l'expérience.
+          - action « state » : le corps décrit un ÉTAT (pas un événement) : le renvoyer deux fois ne change rien.
+        Le bras écrit sur la fiche fait autorité : s'il diffère du bras renvoyé en écho, le navigateur adopte
+        celui de la réponse. Une fiche du témoin ne peut pas avoir selected = true.
+        Aucun prix n'est accepté du navigateur : le serveur relit l'offre en base et choisit entre ses deux prix
+        (unitPriceCents sans code, unitPriceWithCodeCents avec un code promo valide : AR28).
+        Le serveur :
+          1. « assign » : tire le bras et crée l'affectation de la fiche si elle n'existe pas (la première écriture gagne) ;
+          2. pose exposed_at et selected_at une seule fois, unselected_at à chaque décoche ;
+          3. réécrit chat_lead.cart_snapshot, cart_total_cents et upsell_state.
+        Répond 200 même quand rien n'est écrit (applied: false, avec la raison).
+        Pas de clé d'idempotence. Limiteur de débit : portée « upsell_state ».
+        Le navigateur n'envoie qu'un appel à la fois ; s'il y en a un en vol, seul le dernier état attend.
+      parameters:
+        - name: leadId
+          in: path
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 120 }
+          example: cl_exemple0000000000002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpsellStateInput' }
+            examples:
+              entree_etape_2:
+                summary: La fiche entre à l'étape 2 — le serveur tire le bras (AR01)
+                value: { action: assign, locale: fr, device: mobile, anonymousId: aid_exemple0002 }
+              recette_bras_force:
+                summary: Recette — bras imposé par ?upsell=a (AR21), ligne marquée forced, hors statistiques
+                value: { action: assign, locale: fr, device: mobile, forcedArmKey: a }
+              coche:
+                summary: Encadré vu puis coché
+                value: { action: state, experimentId: uex_duolancement00000001, armId: uar_brasa000000000000001, exposed: true, selected: true, locale: fr, device: mobile }
+      responses:
+        '200':
+          description: Traité. Lire « applied ».
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpsellStateResult' }
+              examples:
+                bras_tire:
+                  summary: Réponse à « assign » — bras tiré par le serveur
+                  value: { applied: true, experimentId: uex_duolancement00000001, armId: uar_brasa000000000000001, isControl: false, selected: false, upsellCents: 0, cartTotalCents: 19900 }
+                applique:
+                  value: { applied: true, experimentId: uex_duolancement00000001, armId: uar_brasa000000000000001, isControl: false, selected: true, upsellCents: 5900, cartTotalCents: 25800 }
+                bras_deja_fixe:
+                  summary: La fiche avait déjà un autre bras ; le navigateur adopte celui-ci
+                  value: { applied: true, experimentId: uex_duolancement00000001, armId: uar_temoin00000000000001, isControl: true, selected: false, upsellCents: 0, cartTotalCents: 19900 }
+                coupe:
+                  value: { applied: false, reason: upsell_off, experimentId: null, armId: null, isControl: false, selected: false, upsellCents: 0, cartTotalCents: null }
+        '400':
+          description: JSON illisible ou corps invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Trop d'appels
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/checkout/order:
+    post:
+      operationId: createOrder
+      summary: Crée la commande (route existante, champs facultatifs ajoutés)
+      description: |
+        Changements :
+          - items[].kind : « main » (défaut) ou « upsell » ;
+          - items[].priceQuote : devis d'offre pour une ligne d'upsell (facultatif) ;
+          - upsell : { experimentId, armId } (facultatif) ;
+          - réponse : upsellCents et itemsCount ajoutés ;
+          - nouveau code d'erreur : 409 upsell_unavailable.
+        expectedTotalCents reste HORS livraison :
+          Σ lignes principales − min(valeur du code, Σ lignes principales) + Σ lignes d'upsell
+          (avec code promo : 19900 − 10000 + 5900 = 15800 ; sans code : 19900 + 9900 = 29800).
+        Le prix et le nom d'une ligne d'upsell viennent de l'offre en base ; unitPriceCents et name
+        reçus pour cette ligne sont ignorés. Prix retenu (AR28) : unitPriceWithCodeCents de l'offre si
+        couponCode est un code promo valide, sinon unitPriceCents. Un crédit de fidélité ne compte pas.
+        Doublon (même téléphone, mêmes lignes PRINCIPALES, moins de 30 minutes) : 200 avec la commande existante.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, minLength: 8, maxLength: 128, pattern: '^[a-zA-Z0-9_-]+$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOrderInput' }
+            examples:
+              un_kit:
+                summary: Sans upsell — identique à aujourd'hui
+                value:
+                  leadId: cl_exemple0000000000001
+                  formContext: { formId: wizard_kit, formMode: wizard_embed, variantKey: A, source: wizard_kit, language: fr }
+                  items:
+                    - { sku: FEMI-KIT-100, name: Pack FemiGlow, quantity: 1, unitPriceCents: 19900, variantId: pvar_0c01jxc1yn4kjp3b, priceQuote: 'eyJ2IjoxLCJza3UiOiJGRU1JLUtJVC0xMDAifQ.exemple' }
+                  expectedTotalCents: 9900
+                  currency: MAD
+                  paymentMethod: cod
+                  shippingMode: standard
+                  couponCode: GLOW99
+              deux_kits:
+                summary: Avec le 2e kit — 19900 − 10000 + 5900 = 15800
+                value:
+                  leadId: cl_exemple0000000000002
+                  formContext: { formId: wizard_kit, formMode: wizard_embed, variantKey: A, source: wizard_kit, language: fr }
+                  items:
+                    - { sku: FEMI-KIT-100, name: Pack FemiGlow, quantity: 1, unitPriceCents: 19900, variantId: pvar_0c01jxc1yn4kjp3b, priceQuote: 'eyJ2IjoxLCJza3UiOiJGRU1JLUtJVC0xMDAifQ.exemple' }
+                    - { kind: upsell, sku: FEMI-KIT-100, name: Kit duo, quantity: 1, unitPriceCents: 5900, compareAtPriceCents: 9900, variantId: pvar_0c01jxc1yn4kjp3b, priceQuote: 'eyJ2IjoxLCJrIjoidXBzZWxsIn0.exemple' }
+                  upsell: { experimentId: uex_duolancement00000001, armId: uar_brasa000000000000001 }
+                  expectedTotalCents: 15800
+                  currency: MAD
+                  paymentMethod: cod
+                  shippingMode: standard
+                  couponCode: GLOW99
+      responses:
+        '201':
+          description: Commande créée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateOrderResult' }
+              example: { orderId: o_exemple0000000000002, status: pending_confirmation, totalCents: 19300, currency: MAD, couponCode: GLOW99, discountCents: 10000, upsellCents: 5900, itemsCount: 2 }
+        '200':
+          description: Doublon — la commande existante est renvoyée, rien n'est créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateOrderResult' }
+              example: { orderId: o_exemple0000000000001, status: pending_confirmation, totalCents: 13400, currency: MAD, couponCode: GLOW99, discountCents: 10000, upsellCents: 0, itemsCount: 1 }
+        '400':
+          description: invalid_json, invalid_input (dont structure de l'upsell), idempotency_invalid_key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: { code: invalid_input, message: 'Ligne d''upsell invalide.', details: { reason: upsell_quantity } } }
+        '404':
+          description: not_found — fiche introuvable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: invalid_state, lead_already_purchased, stock_insufficient, idempotency_conflict, upsell_unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                upsell_unavailable:
+                  value: { error: { code: upsell_unavailable, message: 'Le 2e kit n''est plus disponible.', details: { reason: offer_inactive, expectedTotalWithoutUpsellCents: 9900 } } }
+        '422':
+          description: price_mismatch — total reçu différent du total recalculé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: { code: price_mismatch, message: 'Total reçu (15800) différent du total recalculé (29800).', details: { expectedTotalCents: 15800, computedTotalCents: 29800, upsellCents: 9900 } } }
+        '429':
+          description: rate_limited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500':
+          description: internal_error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: db_unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+components:
+  schemas:
+    UpsellStateInput:
+      type: object
+      additionalProperties: false
+      required: [action, locale]
+      properties:
+        action:
+          type: string
+          enum: [assign, state]
+          description: >-
+            assign : entrée à l'étape 2, le serveur tire le bras (AR01) ; ni bras ni état dans le corps.
+            state : exposition et coche ; exposed et selected sont alors requis.
+        experimentId: { type: string, minLength: 8, maxLength: 60, description: 'action state : écho de l''expérience affichée par le navigateur' }
+        armId: { type: string, minLength: 8, maxLength: 60, description: 'action state : écho du bras reçu du serveur. Jamais un choix du navigateur : le bras de la fiche fait autorité' }
+        exposed: { type: boolean, description: 'action state : l''encadré a été visible à 50 % pendant 1 s' }
+        selected: { type: boolean, description: 'action state : état courant de la case' }
+        couponCode: { type: [string, 'null'], minLength: 3, maxLength: 40, description: 'action state : code promo actuellement appliqué dans le navigateur, ou nul. Le serveur le revalide pour écrire cart_snapshot au bon prix (AR28) : prix avec code si un code promo est valide, prix sans code sinon. Un crédit de fidélité ne compte pas' }
+        forcedArmKey: { type: string, maxLength: 40, description: 'action assign, recette seulement (AR21) : clé de bras de ?upsell=<clé de bras>. Ignorée quand le service est coupé. La fiche est marquée forced et exclue des statistiques' }
+        locale: { type: string, enum: [fr, ar, en], description: Langue d'affichage }
+        device: { type: string, enum: [mobile, tablet, desktop] }
+        anonymousId: { type: string, maxLength: 120, description: Identifiant visiteur (cookie fg_aid) }
+
+    UpsellStateResult:
+      type: object
+      required: [applied, armId, selected, upsellCents, cartTotalCents]
+      properties:
+        applied: { type: boolean }
+        experimentId: { type: [string, 'null'], description: Expérience servie à la fiche }
+        isControl: { type: boolean, description: Vrai pour le bras témoin — aucune carte }
+        reason:
+          type: string
+          description: Présent quand applied est faux
+          enum: [upsell_off, lead_not_found, lead_frozen, experiment_not_running, unknown_arm, offer_unavailable, not_eligible, storage_error]
+        armId:
+          type: [string, 'null']
+          description: Bras tiré par le serveur et enregistré sur la fiche (AR01). Il fait autorité ; le navigateur l'adopte.
+        selected: { type: boolean, description: État retenu (toujours faux pour le témoin) }
+        upsellCents: { type: integer, minimum: 0 }
+        cartTotalCents:
+          type: [integer, 'null']
+          description: Total du panier écrit sur la fiche, avant remise
+
+    CartItem:
+      type: object
+      required: [sku, name, quantity, unitPriceCents]
+      properties:
+        kind:
+          type: string
+          enum: [main, upsell]
+          default: main
+          description: AJOUT. Absent = main.
+        sku: { type: string, minLength: 1, maxLength: 80 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        quantity: { type: integer, minimum: 1, maximum: 99 }
+        unitPriceCents: { type: integer, minimum: 0 }
+        compareAtPriceCents: { type: integer, minimum: 1 }
+        variantId: { type: string, minLength: 8, maxLength: 120 }
+        priceQuote:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Devis du kit (ligne main) ou devis d'offre (ligne upsell). Opaque.
+
+    FormContext:
+      type: object
+      required: [formId, formMode]
+      properties:
+        formId: { type: string, minLength: 1, maxLength: 80 }
+        formMode: { type: string }
+        variantKey: { type: [string, 'null'], enum: [A, B, control, null] }
+        source: { type: string }
+        language: { type: string, enum: [fr, ar] }
+
+    CreateOrderInput:
+      type: object
+      required: [leadId, formContext, items, expectedTotalCents, paymentMethod]
+      properties:
+        leadId: { type: string, minLength: 8, maxLength: 120 }
+        formContext: { $ref: '#/components/schemas/FormContext' }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/CartItem' }
+        upsell:
+          type: object
+          description: AJOUT, facultatif. Bras de la fiche tel que le navigateur l'a reçu du serveur. Le bras écrit sur la fiche fait autorité (AR01) — une fiche du témoin ne peut pas commander de ligne d'upsell (409 upsell_unavailable, not_eligible).
+          required: [experimentId, armId]
+          properties:
+            experimentId: { type: string, minLength: 8, maxLength: 60 }
+            armId: { type: string, minLength: 8, maxLength: 60 }
+        expectedTotalCents: { type: integer, minimum: 0, description: Hors livraison }
+        currency: { type: string, minLength: 3, maxLength: 3, default: MAD }
+        paymentMethod: { type: string, enum: [cod, bank_transfer, card] }
+        shippingMode: { type: string, enum: [standard, express, pickup], default: standard }
+        couponCode: { type: [string, 'null'], minLength: 3, maxLength: 40 }
+
+    CreateOrderResult:
+      type: object
+      required: [orderId, status, totalCents, currency]
+      properties:
+        orderId: { type: string }
+        status: { type: string, enum: [created, pending_confirmation] }
+        totalCents: { type: integer, minimum: 0, description: Livraison comprise }
+        currency: { type: string }
+        couponCode: { type: [string, 'null'] }
+        discountCents: { type: integer, minimum: 0 }
+        upsellCents: { type: integer, minimum: 0, description: AJOUT. Montant d'upsell de la commande renvoyée (0 sans 2e kit). }
+        itemsCount: { type: integer, minimum: 1, description: AJOUT. Unités de la commande renvoyée. }
+        loyalty:
+          type: object
+          properties:
+            code: { type: string }
+            valueCents: { type: integer, minimum: 0 }
+            activatesAt: { type: [string, 'null'] }
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [invalid_json, invalid_input, idempotency_conflict, idempotency_invalid_key, not_found, invalid_state, lead_already_purchased, stock_insufficient, price_mismatch, upsell_unavailable, rate_limited, db_unavailable, internal_error]
+            message: { type: string }
+            details: {}

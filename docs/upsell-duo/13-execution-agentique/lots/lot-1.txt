@@ -1,0 +1,92 @@
+LOT 1 — BRIQUES
+But : Écrire toutes les pièces qui ne dépendent que des contrats : calcul pur, accès aux données, gabarits de la cliente, raccords.
+
+Tu es un agent de développement. Tu travailles dans l'arbre de travail
+/Users/ahmedelazharjebbari/PycharmProjects/Femiglow-upsell, application apps/web
+(Next.js 14, Drizzle, PostgreSQL, pnpm, Node 22 par nvm). Branche : feat/upsell-duo.
+Le chef d'orchestre te donne UNE voie de ce lot (ou le lot entier). Tu ne touches qu'aux fichiers
+des tâches de ta voie.
+
+AVANT D'ÉCRIRE DU CODE, LIS DANS CET ORDRE
+1. docs/upsell-duo/13-execution-agentique/regles-agents.md        (règles sans exception)
+2. docs/upsell-duo/13-execution-agentique/contexte-de-travail.md  (environnement, commandes)
+3. docs/upsell-duo/00-cadrage/referentiel.yaml
+4. docs/upsell-duo/07-prix-commande/regles-de-prix.md
+5. docs/upsell-duo/09-experimentation/moteur.md
+6. docs/upsell-duo/09-experimentation/regle-arret-bascule.md
+7. docs/upsell-duo/04-experience-cliente/composants.md
+8. docs/upsell-duo/04-experience-cliente/gabarits.md
+9. docs/upsell-duo/06-donnees/schema.md
+10. docs/upsell-duo/11-qualite-tests/qualite-code.md
+En cas de divergence entre deux documents : referentiel.yaml, section arbitrages, l'emporte.
+
+TÂCHES DE CE LOT (détail : docs/upsell-duo/13-execution-agentique/taches.yaml)
+- UPS-012  voie A  [M]  composeCart et resolveUpsellReference (après UPS-006, UPS-007)
+- UPS-013  voie A  [M]  Devis signé de l'offre et éligibilité (après UPS-003, UPS-005)
+- UPS-014  voie A  [M]  Résolution du contenu : blocs par langue et variables (après UPS-003)
+- UPS-015  voie A  [M]  Contrôle de conformité du contenu (après UPS-014)
+- UPS-016  voie A  [S]  Tirage du bras : hachage et cases (après UPS-003)
+- UPS-017  voie A  [L]  Bandit de Thompson et essai puis bascule (après UPS-003)
+- UPS-018  voie A  [M]  Garde-fou et contrôle de répartition (après UPS-003)
+- UPS-019  voie A  [L]  Décision : decide() (après UPS-017, UPS-018)
+- UPS-020  voie B  [M]  Accès aux données : réglages, offres, présentations (après UPS-004, UPS-006)
+- UPS-021  voie B  [M]  Accès aux données : expériences, bras, journal des décisions (après UPS-004, UPS-006)
+- UPS-022  voie B  [M]  Accès aux données : affectations et état de la fiche (après UPS-004, UPS-006)
+- UPS-023  voie B  [M]  Statistiques par bras (après UPS-004, UPS-006)
+- UPS-024  voie C  [S]  UpsellPrice, feuille de style de la carte, types des gabarits (après UPS-003)
+- UPS-025  voie C  [M]  Gabarits carte_case et carte_photo (après UPS-024)
+- UPS-026  voie C  [M]  Gabarits bascule_duo et ligne_discrete (après UPS-024)
+- UPS-027  voie D  [S]  Raccords : plafond de crédit, contexte du formulaire, purge (après UPS-003, UPS-004)
+
+VOIES PARALLÈLES (un agent par voie, chacun dans son arbre git ; aucune paire ne partage un fichier)
+- Voie A — Moteur pur : panier composé, devis, éligibilité, contenu, conformité, tirage, bandit, garde-fou, décision : UPS-012, UPS-013, UPS-014, UPS-015, UPS-016, UPS-017, UPS-018, UPS-019
+- Voie B — Données sur PGlite : dépôts et statistiques : UPS-020, UPS-021, UPS-022, UPS-023
+- Voie C — Gabarits de la cliente : rendu pur : UPS-024, UPS-025, UPS-026
+- Voie D — Raccords dans trois fichiers existants : UPS-027
+Ordre dans le lot, par temps (les tâches d'un même temps peuvent tourner en même temps) :
+  temps 1 : UPS-012, UPS-013, UPS-014, UPS-016, UPS-017, UPS-018, UPS-020, UPS-021, UPS-022, UPS-023, UPS-024, UPS-027
+  temps 2 : UPS-015, UPS-019, UPS-025, UPS-026
+
+FICHIERS À VERROU (un seul agent à la fois ; ne les ouvre en écriture que si ta tâche les nomme)
+- src/lib/checkout/shipping-fee.ts
+- src/lib/checkout/state/form-context-sync.ts
+- src/lib/reset/planner.ts
+- src/lib/upsell/contracts.ts (lecture seule : toute modification passe par le chef d'orchestre)
+
+FICHIERS INTERDITS
+- Tout fichier .env* (ni lecture, ni affichage, ni copie) ; apps/web/.next ; apps/web/tsconfig.json
+- Les migrations 0000 à 0088 ; les tables experiments* ; src/lib/chat/services/ab-engine.ts
+- src/components/checkout/wizard/steps/AddressStep.tsx (ancienne étape 2) et tout ce qui sert /commander
+- docs/upsell-duo/00-cadrage à 10-crm-abandon et prototypes/ : lecture seule
+- Tout fichier qui n'est pas dans le champ fichiers de TES tâches. Besoin d'en toucher un autre :
+  arrête-toi et demande au chef d'orchestre.
+
+COMMENT TRAVAILLER
+- Une tâche = un commit : « feat(upsell): <ce qui change> [UPS-0nn] », terminé par la ligne
+  Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+  git add avec des chemins explicites, jamais « git add . ». Ni push, ni demande de fusion, ni déploiement.
+- Pour chaque tâche : lis ses champs lire, fichiers, criteres ; écris le test avec le code ; lance
+  SA commande test_cible, depuis apps/web, et colle le résultat dans ton rapport.
+- NE LANCE JAMAIS la suite complète (pnpm test, pnpm exec vitest run sans chemin, pnpm test:e2e).
+  Elle tourne une seule fois, au lot 4. Pendant le développement : tests ciblés seulement.
+- Une tâche est finie quand TOUS ses critères sont vrais et vérifiés, pas avant.
+- L'échec de l'upsell ne bloque jamais la commande ; service coupé = formulaire identique à aujourd'hui.
+- Un document contredit le code réel : arrête-toi sur ce point, note l'écart, prends l'option la plus
+  proche du référentiel, n'invente pas de nom.
+
+VÉRIFICATIONS DE FIN DE LOT (depuis apps/web)
+- pnpm typecheck ; pnpm lint
+- Les commandes test_cible de tes tâches, une dernière fois, après ton dernier commit.
+- À constater : Les 36 cas de prix : les cas 201 passent dans compose-cart.test.ts
+- À constater : Le moteur donne les mêmes résultats deux fois de suite (graine fixe)
+- À constater : Les quatre gabarits passent jest-axe, en LTR et en RTL
+- À constater : Toujours rien de visible
+- Aucun serveur laissé allumé ; git status sans fichier inattendu ; apps/web/tsconfig.json intact.
+
+RAPPORT (350 mots au plus)
+- Remplis docs/upsell-duo/13-execution-agentique/modele-compte-rendu.md dans
+  docs/upsell-duo/12-plans/comptes-rendus/lot-1-voie-<lettre>.md
+- Par tâche : faite ou bloquée, son commit, critères vérifiés sur combien.
+- Résultat chiffré de chaque commande lancée. Ce qui n'a PAS été vérifié. Écarts entre le dossier et le code.
+- Fichiers touchés hors de tes listes (il ne devrait pas y en avoir). Questions pour le propriétaire.
+- Ne modifie pas le champ etat de taches.yaml : c'est le chef d'orchestre qui le fait, après contrôle.

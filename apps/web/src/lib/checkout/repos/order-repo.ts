@@ -29,13 +29,26 @@ import {
   products,
 } from '@/lib/db/schema';
 import { createId } from '@/lib/ids';
+import type {
+  ComposedCart,
+  UpsellInvalidInputReason,
+  UpsellOfferLine,
+  UpsellOrderRef,
+  UpsellUnavailableReason,
+} from '@/lib/upsell/contracts';
+import type { UpsellAssignmentRow, UpsellOfferRow } from '@/lib/upsell/db/schema';
 
 type OrderRow = typeof orders.$inferSelect;
 type OrderItemRow = typeof orderItems.$inferSelect;
 type RecentOrder = Pick<
   OrderRow,
   'id' | 'totalCents' | 'currency' | 'couponCode' | 'discountCents'
->;
+> & {
+  /** Montant d'upsell de la commande EXISTANTE (0 sans 2e kit). */
+  upsellCents: number;
+  /** Unités de la commande existante, toutes lignes. */
+  itemsCount: number;
+};
 
 import { DbUnavailableError } from './idempotency-repo';
 import { stockRepo, type StockSnapshot } from './stock-repo';
@@ -46,19 +59,61 @@ function requireDb(): NonNullable<ReturnType<typeof db>> {
   return conn;
 }
 
-export type OrderRowOut = OrderRow & { items: OrderItemRow[] };
+/** Ce que la commande porte d'upsell (docs/upsell-duo, D21) ; nul sans ligne d'upsell. */
+export interface OrderUpsellSummary {
+  offerId: string;
+  /** `upsell_offer.key` — part dans la note du CRM. */
+  offerKey: string;
+  /** Bras recopié sur la commande (`orders.upsell_arm_id`), s'il est connu. */
+  armId: string | null;
+  /** Somme des lignes d'upsell (`orders.upsell_cents`). */
+  cents: number;
+}
+
+export type OrderRowOut = OrderRow & { items: OrderItemRow[]; upsell?: OrderUpsellSummary | null };
 
 export class PriceMismatchError extends Error {
   readonly details: {
     expectedTotalCents: number;
     computedTotalCents: number;
+    /** Présent seulement quand la demande portait une ligne d'upsell. */
+    upsellCents?: number;
   };
-  constructor(expected: number, computed: number) {
+  constructor(expected: number, computed: number, upsellCents?: number) {
     super(
       `Total reçu (${expected}) différent du total recalculé (${computed}).`,
     );
     this.name = 'PriceMismatchError';
-    this.details = { expectedTotalCents: expected, computedTotalCents: computed };
+    this.details =
+      upsellCents === undefined
+        ? { expectedTotalCents: expected, computedTotalCents: computed }
+        : { expectedTotalCents: expected, computedTotalCents: computed, upsellCents };
+  }
+}
+
+/**
+ * La ligne d'upsell ne peut pas être vendue (409 `upsell_unavailable`, AR10).
+ * Rien n'est écrit ni réservé : le navigateur retire la ligne et renvoie la
+ * commande d'un kit. `expectedTotalWithoutUpsellCents` est le total hors
+ * livraison de cette commande d'un kit, tel que le serveur le calcule.
+ */
+export class UpsellUnavailableError extends Error {
+  readonly details: { reason: UpsellUnavailableReason; expectedTotalWithoutUpsellCents?: number };
+  constructor(reason: UpsellUnavailableReason, expectedTotalWithoutUpsellCents?: number) {
+    super('Le 2e kit n\'est plus disponible.');
+    this.name = 'UpsellUnavailableError';
+    this.details =
+      expectedTotalWithoutUpsellCents === undefined ? { reason } : { reason, expectedTotalWithoutUpsellCents };
+  }
+}
+
+/** Structure de l'upsell invalide (400 `invalid_input`) : ne vient pas du navigateur du site. */
+export class UpsellInvalidInputError extends Error {
+  readonly details: { reason: UpsellInvalidInputReason };
+  constructor(reason: UpsellInvalidInputReason) {
+    super('Ligne d\'upsell invalide.');
+    this.name = 'UpsellInvalidInputError';
+    this.details = { reason };
   }
 }
 
@@ -96,7 +151,19 @@ export interface CreateOrderInput {
     unitPriceCents: number;
     /** Devis signé à l'affichage (`price-quote.ts`) : prix facturé s'il est valide. */
     priceQuote?: string;
+    /**
+     * Nature de la ligne (docs/upsell-duo, D02). Absent = `main`. Pour une ligne
+     * `upsell`, `name` et `unitPriceCents` reçus sont ignorés : le nom et le
+     * prix viennent de l'offre en base (D04) ; `priceQuote` est un devis d'offre.
+     */
+    kind?: 'main' | 'upsell';
   }>;
+  /**
+   * Bras de la fiche tel que le navigateur l'a reçu (champ `upsell` de la
+   * demande). Le bras écrit sur la fiche fait autorité (AR01) ; celui-ci ne
+   * sert que si l'affectation n'a jamais pu être écrite.
+   */
+  upsell?: UpsellOrderRef | null;
   expectedTotalCents: number;
   currency: string;
   paymentMethod: 'cod' | 'bank_transfer' | 'card';
@@ -258,17 +325,186 @@ function basketKey(items: Array<{ sku: string; quantity: number }>): string {
     .join('|');
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Upsell « 2e kit » (docs/upsell-duo) — tout ce bloc ne sert que si la demande
+// porte une ligne `kind: 'upsell'`, sauf `readUpsellLeadContext` (bras de la
+// fiche recopié sur la commande, D21). Les modules de l'upsell sont importés à
+// la demande, comme le moteur de coupons : rien n'est chargé pour qui importe
+// seulement les classes d'erreur.
+// ─────────────────────────────────────────────────────────────────────────────
+
+type CreateOrderItem = CreateOrderInput['items'][number];
+type VariantRow = typeof productVariants.$inferSelect;
+
+const isUpsellLine = (item: { kind?: 'main' | 'upsell' }): boolean => item.kind === 'upsell';
+
+/** Journal du serveur, sans jamais faire échouer la commande. */
+async function logOrderUpsell(
+  level: 'info' | 'warn',
+  event: 'applied' | 'unavailable' | 'invalid' | 'quoteStale',
+  data: Record<string, unknown>,
+): Promise<void> {
+  try {
+    const { logger } = await import('@/lib/logging/logger');
+    const { CHECKOUT_ORDER_UPSELL_LOG } = await import('@/lib/upsell/contracts');
+    logger[level](CHECKOUT_ORDER_UPSELL_LOG[event], data);
+  } catch {
+    /* non bloquant */
+  }
+}
+
+interface UpsellLeadContext {
+  /** Les deux interrupteurs autorisent l'upsell (`CHECKOUT_UPSELL`, puis `upsell_settings.enabled`). */
+  on: boolean;
+  /** Affectation de la fiche qui fait autorité (AR01), ou nul. */
+  assignment: UpsellAssignmentRow | null;
+}
+
+/**
+ * Interrupteurs puis affectation de la fiche. La variable d'abord (aucune
+ * requête si elle coupe), la base ensuite. Toute panne se lit « coupé » : la
+ * commande d'un kit ne dépend jamais de l'upsell (R1).
+ */
+async function readUpsellLeadContext(chatLeadId: string, ref: UpsellOrderRef | null): Promise<UpsellLeadContext> {
+  try {
+    const { isUpsellEnvOn } = await import('@/lib/upsell/config');
+    if (!isUpsellEnvOn()) return { on: false, assignment: null };
+    const { upsellSettingsRepo } = await import('@/lib/upsell/db/repos/settings');
+    if (!(await upsellSettingsRepo.isEnabled())) return { on: false, assignment: null };
+    const { upsellAssignmentsRepo } = await import('@/lib/upsell/db/repos/assignments');
+    const rows = await upsellAssignmentsRepo.listByLead(chatLeadId);
+    const named = ref ? rows.find((row) => row.experimentId === ref.experimentId) : undefined;
+    return { on: true, assignment: named ?? rows[0] ?? null };
+  } catch {
+    return { on: false, assignment: null };
+  }
+}
+
+type UpsellResolution =
+  | {
+      ok: true;
+      offer: UpsellOfferRow;
+      /** Ligne d'offre de chaque ligne d'upsell reçue, dans l'ordre de la demande. */
+      lines: Array<{ item: CreateOrderItem; line: UpsellOfferLine; variant: VariantRow }>;
+      armId: string | null;
+    }
+  | { ok: false; reason: UpsellUnavailableReason; offerId: string | null };
+
+/**
+ * Retrouve l'offre des lignes d'upsell (07-prix-commande/devis-offre.md §5).
+ *
+ * Une seule source (revue indépendante, constat I4 ; AR01) : le bras ÉCRIT sur
+ * la fiche (`upsell_assignment`) → sa présentation → l'offre de cette
+ * présentation. Une ligne d'upsell n'est donc acceptée que si la fiche a une
+ * affectation à un bras non témoin dont la présentation porte cette offre. Une
+ * affectation forcée par un lien de recette signé (revue I3) en est une.
+ *   - pas d'affectation : `not_eligible` — ni un devis d'offre (toute page
+ *     servie en porte pour toutes les visiteuses), ni un bras nommé dans la
+ *     demande ne suffisent plus ;
+ *   - bras témoin : `not_eligible`.
+ * Puis : offre `active`, une ligne d'offre et une variante pour chaque SKU.
+ * Le refus retire la ligne par le chemin existant `upsell_unavailable` (409) :
+ * le navigateur renvoie la commande d'un kit, qui n'est jamais perdue (R1).
+ * Ne lève jamais : une panne de lecture se lit « coupé ».
+ */
+async function resolveUpsellOffer(
+  context: UpsellLeadContext,
+  upsellItems: CreateOrderItem[],
+  bySku: Map<string, VariantRow>,
+): Promise<UpsellResolution> {
+  if (!context.on) return { ok: false, reason: 'off', offerId: null };
+  let offerId: string | null = null;
+  try {
+    const { upsellExperimentsRepo } = await import('@/lib/upsell/db/repos/experiments');
+    const { upsellPresentationsRepo } = await import('@/lib/upsell/db/repos/presentations');
+    const { upsellOffersRepo } = await import('@/lib/upsell/db/repos/offers');
+    const { upsellOfferLinesSchema } = await import('@/lib/upsell/contracts');
+
+    // Sans affectation écrite sur la fiche, aucune ligne d'upsell (I4).
+    const assigned = context.assignment;
+    if (!assigned) return { ok: false, reason: 'not_eligible', offerId: null };
+    const experiment = await upsellExperimentsRepo.getById(assigned.experimentId);
+    const arm = experiment?.arms.find((candidate) => candidate.id === assigned.armId);
+    if (!arm) return { ok: false, reason: 'offer_not_found', offerId: null };
+    if (arm.isControl || !arm.presentationId) return { ok: false, reason: 'not_eligible', offerId: null };
+    const armId: string | null = arm.id;
+    offerId = (await upsellPresentationsRepo.getById(arm.presentationId))?.offerId ?? null;
+    if (offerId === null) return { ok: false, reason: 'offer_not_found', offerId: null };
+
+    const offer = await upsellOffersRepo.getById(offerId);
+    if (!offer) return { ok: false, reason: 'offer_not_found', offerId };
+    if (offer.status !== 'active') return { ok: false, reason: 'offer_inactive', offerId };
+    const parsed = upsellOfferLinesSchema.safeParse(offer.lines);
+    if (!parsed.success) return { ok: false, reason: 'offer_inactive', offerId };
+
+    const lines: Array<{ item: CreateOrderItem; line: UpsellOfferLine; variant: VariantRow }> = [];
+    for (const item of upsellItems) {
+      const line = parsed.data.find((candidate) => candidate.sku === item.sku);
+      const variant = bySku.get(item.sku);
+      if (!line || !variant) return { ok: false, reason: 'sku_unknown', offerId };
+      lines.push({ item, line, variant });
+    }
+    return { ok: true, offer, lines, armId };
+  } catch {
+    return { ok: false, reason: 'off', offerId };
+  }
+}
+
+/**
+ * Conditions de l'offre que la commande peut rejuger sans risque de faux refus :
+ * le panier principal (SKU exigés, unité supplémentaire du même produit) et la
+ * présence d'un code promo. Langue, appareil et ville ont été jugés quand la
+ * carte a été servie ; le stock l'est par la réservation (AR10).
+ */
+async function upsellStillEligible(
+  offer: UpsellOfferRow,
+  lines: readonly UpsellOfferLine[],
+  mainItems: ReadonlyArray<{ sku: string; quantity: number }>,
+  promoCodeApplied: boolean,
+): Promise<boolean> {
+  try {
+    const { checkUpsellEligibility } = await import('@/lib/upsell/eligibility');
+    const stored: Record<string, unknown> =
+      typeof offer.eligibility === 'object' && offer.eligibility !== null ? { ...offer.eligibility } : {};
+    const verdict = checkUpsellEligibility(
+      {
+        type: offer.type,
+        lines,
+        eligibility: { ...stored, locales: [], devices: [], cities: { mode: 'all', slugs: [] } },
+      },
+      {
+        locale: 'fr',
+        device: null,
+        promoCodeApplied,
+        cartItems: mainItems,
+        stock: Object.fromEntries(lines.map((line) => [line.sku, { available: 0, reserved: 0, sellWhenOut: true }])),
+      },
+    );
+    return verdict.eligible;
+  } catch {
+    return false;
+  }
+}
+
 export const orderRepo = {
   /**
    * Commande récente du même numéro pour le même panier, ou `null`. Une cliente
    * qui repasse commande juste après la première la confirme une seconde fois :
    * elle ne doit pas créer une deuxième carte à traiter.
+   *
+   * L'empreinte se calcule sur les lignes PRINCIPALES seulement, des deux côtés
+   * (AR07, D15) : même numéro et même kit = même commande, avec ou sans 2e kit.
+   * La commande rendue dit ce qu'elle contient vraiment (`upsellCents`,
+   * `itemsCount`). Une ligne d'avant la migration vaut `main`.
    */
   async findRecentDuplicate(input: {
     phoneE164: string;
-    items: Array<{ sku: string; quantity: number }>;
+    items: Array<{ sku: string; quantity: number; kind?: 'main' | 'upsell' }>;
     since: Date;
   }): Promise<RecentOrder | null> {
+    const mainItems = input.items.filter((item) => !isUpsellLine(item));
+    // Sans ligne principale, rien à comparer : la commande répondra 400.
+    if (mainItems.length === 0) return null;
     const conn = requireDb();
     const recent = await conn
       .select({
@@ -277,6 +513,7 @@ export const orderRepo = {
         currency: orders.currency,
         couponCode: orders.couponCode,
         discountCents: orders.discountCents,
+        upsellCents: orders.upsellCents,
       })
       .from(orders)
       .innerJoin(chatLead, eq(orders.chatLeadId, chatLead.id))
@@ -285,29 +522,78 @@ export const orderRepo = {
       .limit(5);
     if (recent.length === 0) return null;
 
-    const bySku = await resolveVariantsBySku(conn, input.items.map((i) => i.sku));
+    const bySku = await resolveVariantsBySku(conn, mainItems.map((i) => i.sku));
     const wanted = basketKey(
-      input.items.map((i) => ({ sku: bySku.get(i.sku)?.sku ?? i.sku, quantity: i.quantity })),
+      mainItems.map((i) => ({ sku: bySku.get(i.sku)?.sku ?? i.sku, quantity: i.quantity })),
     );
     const lines = await conn
-      .select({ orderId: orderItems.orderId, sku: orderItems.sku, quantity: orderItems.quantity })
+      .select({
+        orderId: orderItems.orderId,
+        sku: orderItems.sku,
+        quantity: orderItems.quantity,
+        lineKind: orderItems.lineKind,
+      })
       .from(orderItems)
       .where(inArray(orderItems.orderId, recent.map((order) => order.id)));
-    return (
-      recent.find(
-        (order) => basketKey(lines.filter((line) => line.orderId === order.id)) === wanted,
-      ) ?? null
+    const found = recent.find(
+      (order) =>
+        basketKey(lines.filter((line) => line.orderId === order.id && line.lineKind !== 'upsell')) === wanted,
     );
+    if (!found) return null;
+    return {
+      ...found,
+      upsellCents: found.upsellCents ?? 0,
+      itemsCount: lines
+        .filter((line) => line.orderId === found.id)
+        .reduce((sum, line) => sum + (line.quantity ?? 0), 0),
+    };
   },
 
   async createOrder(input: CreateOrderInput): Promise<OrderRowOut> {
     const conn = requireDb();
+
+    // Upsell « 2e kit » : les lignes `kind: 'upsell'` suivent leur propre
+    // branche (prix et nom de l'offre en base). Sans ligne d'upsell, `mainItems`
+    // EST la liste reçue et la suite est celle d'avant.
+    const upsellItems = input.items.filter(isUpsellLine);
+    const mainItems = upsellItems.length === 0 ? input.items : input.items.filter((it) => !isUpsellLine(it));
+    const wantsUpsell = upsellItems.length > 0;
+    if (wantsUpsell) {
+      // Structure, avant tout calcul (règle P6) : 400 `invalid_input`.
+      const structureFault: UpsellInvalidInputReason | null =
+        mainItems.length === 0
+          ? 'upsell_without_main'
+          : new Set(upsellItems.map((it) => it.sku)).size !== upsellItems.length
+            ? 'upsell_duplicate'
+            : null;
+      if (structureFault) {
+        await logOrderUpsell('warn', 'invalid', { leadId: input.chatLeadId, reason: structureFault });
+        throw new UpsellInvalidInputError(structureFault);
+      }
+    }
 
     // 1. Re-vérifie les prix serveur — récupère chaque variant par SKU.
     //    CHA-233 — Fallback : si l'item porte un `sku` qui n'existe pas en
     //    DB (cart legacy avec slug produit en guise de SKU, e.g. "kit"),
     //    on tente une résolution via `products.slug` → primary variant.
     const bySku = await resolveVariantsBySku(conn, input.items.map((i) => i.sku));
+
+    // Interrupteurs et bras de la fiche (recopié sur la commande, témoin
+    // compris : D21). Puis, s'il y a une ligne d'upsell, l'offre qui la chiffre.
+    // Un refus n'est levé qu'après le calcul des lignes principales, pour dire
+    // au navigateur le total de la commande d'un kit qu'il va renvoyer.
+    const upsellContext = await readUpsellLeadContext(input.chatLeadId, input.upsell ?? null);
+    const upsellResolution = wantsUpsell
+      ? await resolveUpsellOffer(upsellContext, upsellItems, bySku)
+      : null;
+    if (upsellResolution?.ok) {
+      const wrongQuantity = upsellResolution.lines.some(({ item, line }) => item.quantity !== line.quantity);
+      if (wrongQuantity) {
+        await logOrderUpsell('warn', 'invalid', { leadId: input.chatLeadId, reason: 'upsell_quantity' });
+        throw new UpsellInvalidInputError('upsell_quantity');
+      }
+    }
+
     // Repricing COUPON-AWARE (server-authoritative). On résout le prix via le
     // moteur de coupons avec le MÊME contexte que l'affichage → bucket
     // déterministe → prix facturé == prix affiché (anti PriceMismatchError).
@@ -332,7 +618,7 @@ export const orderRepo = {
       conn,
       [...new Set([...bySku.values()].map((v) => v.productId))],
     );
-    for (const it of input.items) {
+    for (const it of mainItems) {
       const v = bySku.get(it.sku);
       if (!v) throw new UnknownSkuError(it.sku);
       // Devis signé au rendu de /kit : le prix vu par la cliente est le prix
@@ -391,6 +677,10 @@ export const orderRepo = {
     // que l'ops, le back-office et le webhook CRM sachent POURQUOI le total
     // est inférieur au prix catalogue.
     let appliedCouponCode: string | null = null;
+    // Total des lignes PRINCIPALES : seule base du plafond de la remise (AR06).
+    // Les lignes d'upsell ne sont ajoutées qu'après le code, qui ne peut donc
+    // jamais mordre sur le 2e kit.
+    const mainSubtotalCents = computedTotal;
     if (input.couponCode) {
       const { resolveRedeemableCode } = await import('@/lib/coupons/promo-code');
       const check = await resolveRedeemableCode(input.couponCode);
@@ -408,8 +698,98 @@ export const orderRepo = {
     }
     const discountCents = creditAppliedCents + promoAppliedCents;
 
+    // Lignes d'upsell : prix choisi d'après le code promo réellement validé
+    // ci-dessus (AR28 : avec code 5900, sinon 9900 ; un crédit de fidélité ne
+    // compte pas). Un devis signé encore valide de cette offre fixe le prix
+    // (D04, revue I6), même si l'offre a changé depuis ; sinon, prix de l'offre
+    // EN BASE. Le prix reçu du navigateur n'est jamais lu.
+    const upsellMatches: Array<{
+      variantId: string;
+      sku: string;
+      quantity: number;
+      unitPriceCents: number;
+      name: string;
+      compareAtUnitPriceCents: number | null;
+    }> = [];
+    let upsellCents = 0;
+    let upsellSummary: OrderUpsellSummary | null = null;
+    if (wantsUpsell && upsellResolution) {
+      const refuse = async (reason: UpsellUnavailableReason, offerId: string | null): Promise<never> => {
+        await logOrderUpsell('warn', 'unavailable', { leadId: input.chatLeadId, reason, offerId });
+        throw new UpsellUnavailableError(reason, computedTotal);
+      };
+      if (!upsellResolution.ok) {
+        return refuse(upsellResolution.reason, upsellResolution.offerId);
+      }
+      const { offer, lines, armId } = upsellResolution;
+      const promoCodeApplied = promoCoupon !== null;
+      const mainForOffer = mainItems.map((it) => ({
+        sku: bySku.get(it.sku)?.sku ?? it.sku,
+        quantity: it.quantity,
+      }));
+      const stillEligible = await upsellStillEligible(
+        offer,
+        lines.map(({ line }) => line),
+        mainForOffer,
+        promoCodeApplied,
+      );
+      if (!stillEligible) {
+        return refuse('not_eligible', offer.id);
+      }
+
+      const { upsellUnitPriceCents, resolveUpsellReference } = await import('@/lib/upsell/compose-cart');
+      const { verifyUpsellQuote, upsellQuoteMatchesOffer, upsellQuotedUnitPriceCents } = await import(
+        '@/lib/upsell/offer-quote'
+      );
+      // Prix de référence vu par la cliente (affichage seulement) : même règle
+      // que la carte, sur les lignes principales et la remise réelles.
+      const mainOnly: ComposedCart = {
+        cart: {
+          items: variantMatches.map((m) => ({
+            sku: m.sku,
+            name: m.name,
+            quantity: m.quantity,
+            unitPriceCents: m.unitPriceCents,
+          })),
+          totalCents: mainSubtotalCents,
+          currency: input.currency,
+        },
+        mainSubtotalCents,
+        upsellCents: 0,
+        units: variantMatches.reduce((sum, m) => sum + m.quantity, 0),
+        upsellApplied: false,
+        reason: null,
+      };
+      for (const { item, line, variant } of lines) {
+        const quote = verifyUpsellQuote(item.priceQuote, { sku: variant.sku, currency: variant.currency });
+        const quoted = quote ? upsellQuotedUnitPriceCents(quote, { offerId: offer.id, line }, promoCodeApplied) : null;
+        if (quote && !upsellQuoteMatchesOffer(quote, { offerId: offer.id, line })) {
+          await logOrderUpsell('info', 'quoteStale', {
+            offerId: offer.id,
+            quoted: { offerId: quote.off, unit: quote.unit, unitc: quote.unitc },
+            current: { unit: line.unitPriceCents, unitc: line.unitPriceWithCodeCents },
+            honored: quoted !== null,
+          });
+        }
+        const unitPriceCents = quoted ?? upsellUnitPriceCents(line, promoCodeApplied);
+        upsellCents += unitPriceCents * line.quantity;
+        upsellMatches.push({
+          variantId: variant.id,
+          sku: item.sku,
+          quantity: line.quantity,
+          unitPriceCents,
+          name: offer.crmLabel,
+          compareAtUnitPriceCents: resolveUpsellReference(mainOnly, line, discountCents, promoCodeApplied),
+        });
+      }
+      computedTotal += upsellCents;
+      upsellSummary = { offerId: offer.id, offerKey: offer.key, armId, cents: upsellCents };
+    }
+
     if (computedTotal !== input.expectedTotalCents) {
-      throw new PriceMismatchError(input.expectedTotalCents, computedTotal);
+      throw wantsUpsell
+        ? new PriceMismatchError(input.expectedTotalCents, computedTotal, upsellCents)
+        : new PriceMismatchError(input.expectedTotalCents, computedTotal);
     }
 
     // Frais de livraison — serveur autoritaire, hors contrôle anti-mismatch
@@ -419,11 +799,26 @@ export const orderRepo = {
 
     // 2. Réserve le stock pour chaque variant (CAS). Rollback partiel
     //    si l'un échoue.
+    //    Lignes principales d'abord, lignes d'upsell ensuite (AR10).
+    //    Une ligne principale qui manque : `stock_insufficient`, comme avant.
+    //    Une ligne d'upsell qui manque : tout est libéré, puis
+    //    `upsell_unavailable` (raison `stock`) — le 2e kit ne bloque jamais le
+    //    premier, que le navigateur recommande seul.
+    const stockLines = [...variantMatches, ...upsellMatches];
     const reservations: StockSnapshot[] = [];
     try {
-      for (const v of variantMatches) {
+      for (let i = 0; i < stockLines.length; i += 1) {
+        const v = stockLines[i]!;
         const snap = await stockRepo.reserve(v.variantId, v.quantity);
         if (!snap) {
+          if (i >= variantMatches.length) {
+            await logOrderUpsell('warn', 'unavailable', {
+              leadId: input.chatLeadId,
+              reason: 'stock',
+              offerId: upsellSummary?.offerId ?? null,
+            });
+            throw new UpsellUnavailableError('stock', computedTotal - upsellCents);
+          }
           throw new StockInsufficientError(v.variantId, v.sku, v.quantity);
         }
         reservations.push(snap);
@@ -431,7 +826,7 @@ export const orderRepo = {
     } catch (err) {
       // Libère les réservations déjà prises avant de propager.
       for (let i = 0; i < reservations.length; i += 1) {
-        const v = variantMatches[i];
+        const v = stockLines[i];
         if (!v) continue;
         await stockRepo.release(v.variantId, v.quantity);
       }
@@ -457,19 +852,37 @@ export const orderRepo = {
         formId: input.formContext.formId,
         formMode: input.formContext.formMode,
         variantKey: input.formContext.variantKey ?? null,
+        // Upsell (D21) : montant des lignes d'upsell et bras de la fiche,
+        // témoin compris, dans la même écriture que la commande.
+        upsellCents,
+        upsellArmId: upsellSummary?.armId ?? upsellContext.assignment?.armId ?? null,
       });
 
-      const itemInserts = variantMatches.map((v) => ({
-        id: createId('oi'),
-        orderId,
-        sku: v.sku,
-        name: v.name,
-        quantity: v.quantity,
-        unitPriceCents: v.unitPriceCents,
-      }));
+      const itemInserts = [
+        ...variantMatches.map((v) => ({
+          id: createId('oi'),
+          orderId,
+          sku: v.sku,
+          name: v.name,
+          quantity: v.quantity,
+          unitPriceCents: v.unitPriceCents,
+          lineKind: 'main' as const,
+        })),
+        ...upsellMatches.map((v) => ({
+          id: createId('oi'),
+          orderId,
+          sku: v.sku,
+          name: v.name,
+          quantity: v.quantity,
+          unitPriceCents: v.unitPriceCents,
+          lineKind: 'upsell' as const,
+          upsellOfferId: upsellSummary?.offerId ?? null,
+          compareAtUnitPriceCents: v.compareAtUnitPriceCents,
+        })),
+      ];
       await conn.insert(orderItems).values(itemInserts);
     } catch (err) {
-      for (const v of variantMatches) {
+      for (const v of stockLines) {
         await stockRepo.release(v.variantId, v.quantity);
       }
       throw err;
@@ -480,8 +893,18 @@ export const orderRepo = {
     //    réservation : `available -= qty`, `reserved -= qty`. SANS ce commit,
     //    `reserved` fuit à chaque commande jusqu'à atteindre `available` →
     //    faux `out_of_stock` PERMANENT (bug 2026-06-01 : reserved bloqué à 100).
-    for (const v of variantMatches) {
+    for (const v of stockLines) {
       await stockRepo.commit(v.variantId, v.quantity);
+    }
+    if (upsellSummary) {
+      await logOrderUpsell('info', 'applied', {
+        orderId,
+        leadId: input.chatLeadId,
+        offerId: upsellSummary.offerId,
+        armId: upsellSummary.armId,
+        upsellCents,
+        promoCodeApplied: promoCoupon !== null,
+      });
     }
 
     // Journalisation incrémentalité — `converted`. Fire-and-forget : un échec
@@ -555,6 +978,6 @@ export const orderRepo = {
       .select()
       .from(orderItems)
       .where(eq(orderItems.orderId, orderId));
-    return { ...orderRows[0]!, items: itemRows };
+    return { ...orderRows[0]!, items: itemRows, upsell: upsellSummary };
   },
 };

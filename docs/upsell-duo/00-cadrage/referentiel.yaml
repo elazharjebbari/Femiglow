@@ -1,0 +1,193 @@
+# Référentiel de l'upsell « 2e kit » — FAIT FOI pour tous les autres fichiers du dossier.
+# Un nom, une valeur ou une décision qui diffère ailleurs est une erreur : corriger l'autre fichier.
+# Base de code : commit b51660cb (production au 10/12/2026). Chemins relatifs à apps/web/.
+
+projet:
+  nom: upsell-duo
+  branche: feat/upsell-duo            # créée depuis b51660cb, arbre de travail ../Femiglow-upsell
+  prefixe_taches: UPS                 # UPS-001 …
+  migration: 0089_upsell_init         # ATTENTION : feat/assistant-vocal porte aussi une 0089 non déployée ;
+                                      # la branche fusionnée en second renumérote la sienne en 0090
+  coupe_circuit_serveur: CHECKOUT_UPSELL   # "off" coupe tout, sans passer par l'admin (défaut : on)
+  perimetre_v1: "/kit, étape 2 version V2 (AddressStepV2), français et arabe (anglais affiché en français côté commande)"
+  hors_perimetre_v1: ["ancienne étape 2 (AddressStep)", "/commander", "offre après confirmation", "offre sur la page de remerciement", "retour du statut de livraison depuis le CRM"]
+
+prix:
+  devise: MAD                          # affichée « MAD » (fr, en) et « درهم » (ar) — AR29
+  kit_prix_affiche_centimes: 19900     # prix promo du script de données ; valeur de production non lue
+  kit_avec_GLOW99_centimes: 9900
+  duo_prix_avec_code_centimes: 5900    # « +59 MAD » — AR27
+  duo_prix_sans_code_centimes: 9900    # « +99 MAD » — AR28
+  avec_code:  {kit: 9900,  duo: 5900, reference: 9900,  economie: 4000,  total_hors_livraison: 15800}
+  sans_code:  {kit: 19900, duo: 9900, reference: 19900, economie: 10000, total_hors_livraison: 29800}
+  livraison: "inchangée par le 2e kit (frais calculés sur la ville seulement)"
+
+decisions:
+  D01: "Format de départ : un encadré à cocher dans l'étape 2 (emplacement step2_inline). Décoché par défaut. Le précochage n'existe pas dans le produit : aucun réglage ne le permet."
+  D02: "Une seule commande. Le 2e kit est une ligne de plus dans order_items : même SKU que le kit, line_kind='upsell', prix unitaire propre, nom propre (« Kit duo »)."
+  D03: "REMPLACÉE par AR27 et AR28 : le prix de la ligne d'upsell est fixé par l'offre, avec deux valeurs (9900 sans code promo, 5900 avec). Le code ne s'applique qu'aux lignes principales."
+  D04: "Le serveur ne fait jamais confiance au prix envoyé : la ligne d'upsell porte un devis signé d'offre (HMAC, 6 h), sinon elle est recalculée depuis l'offre active ; écart = 422 price_mismatch."
+  D05: "Le panier du serveur n'est pas modifié dans le navigateur. La sélection est rangée à part (store version 4) et le panier affiché et envoyé est calculé par une fonction pure composeCart(panierServeur, selection, offre)."
+  D06: "Le bras tiré, l'exposition et le choix sont écrits en base, sur la fiche (upsell_assignment). Les statistiques se lisent là, pas dans les événements : elles ne dépendent pas du consentement aux cookies."
+  D07: "Tables dédiées upsell_*. Les tables experiments* existantes (vides) ne sont pas utilisées. Colonnes ajoutées aux tables existantes : toutes facultatives, ignorées par l'ancien code."
+  D08: "Un témoin « sans encadré » existe dans toute expérience. Après bascule sur un gagnant, une part témoin reste (10 % par défaut, réglable de 5 à 50) pour continuer à mesurer."
+  D09: "Indicateur principal : revenu commandé hors livraison par fiche entrée à l'étape 2. Garde-fou : taux de commande de l'étape 2, qui ne doit pas baisser de plus de 1,5 point par rapport au témoin."
+  D10: "Trois stratégies de trafic : parts fixes (fixed), essai puis bascule (test_and_roll), bandit de Thompson avec plancher (thompson)."
+  D11: "Bascule automatique sur le meilleur bras quand : 7 jours écoulés, 400 fiches par bras, probabilité d'être le meilleur ≥ 95 %, garde-fou respecté. Journalisée, annulable en un clic, alerte envoyée."
+  D12: "Événements upsell_* internes (non relayés à Meta, Google, TikTok). Seul purchase porte la valeur augmentée. num_items compte les unités."
+  D13: "CRM : aucun champ nouveau dans la charge utile (schéma strict). quantity = 2, product_name = « Pack FemiGlow + Kit duo », total_price à jour, note complétée par « upsell:<clé> +59 MAD » (ou +99 sans code)."
+  D14: "Abandon : cart_snapshot de la fiche est réécrit à chaque coche ou décoche. Le webhook d'abandon de l'étape 1 lit la quantité du panier au lieu de 1 en dur."
+  D15: "Doublon : l'empreinte se calcule sur les lignes principales seulement. Même téléphone et même kit en moins de 30 minutes = même commande, avec ou sans 2e kit."
+  D16: "Deux interrupteurs : variable serveur CHECKOUT_UPSELL=off, et interrupteur de l'admin (upsell_settings.enabled). Coupé = formulaire strictement identique à aujourd'hui."
+  D17: "Admin : rubrique « Upsell » sous /admin/upsell, ressource de droits « upsell » (read, write, publish, delete)."
+  D18: "Contenu : une présentation = un gabarit + des blocs de texte par langue avec variables + un média + un style choisi dans la charte. Contrôles automatiques de conformité aux principes avant publication."
+  D19: "Types d'offre en v1 : unité supplémentaire du même produit (extra_unit) et autre produit (other_product). Les deux ajoutent des lignes ; même mécanique."
+  D20: "Pendant le développement : tests ciblés seulement. La suite complète tourne une fois, avant la fusion."
+  D21: "Le bras, l'offre et le montant d'upsell sont recopiés sur la commande (orders.upsell_arm_id, orders.upsell_cents) pour être lisibles sans jointure."
+  D22: "Voix et style : règles du playbook Kolenda du projet (docs/kolenda/FEMIGLOW-KIT-PLAYBOOK.md) : ni exclamation, ni emoji, ni compte à rebours, ni fausse rareté, ni preuve sociale non mesurée."
+
+identifiants:   # préfixe + nanoid, comme le reste du projet
+  upsell_offer: uof_
+  upsell_presentation: upr_
+  upsell_experiment: uex_
+  upsell_arm: uar_
+  upsell_assignment: uas_
+  upsell_decision_log: udl_
+
+tables:
+  upsell_settings: "une seule ligne (id='default') : enabled, holdout_default_pct, guardrail_drop_bp, updated_at, updated_by"
+  upsell_offer: "offre : key, name, type (extra_unit|other_product), status (draft|active|archived), lines jsonb, eligibility jsonb, crm_label, max_per_order"
+  upsell_presentation: "écran : offer_id, name, template, placement, content jsonb (par langue), style jsonb, media_id, status (draft|published|archived), version, source_presentation_id"
+  upsell_experiment: "expérience : key, name, status (draft|running|paused|completed), placement, strategy, strategy_config jsonb, holdout_pct, auto_switch, min_days, min_per_arm, started_at, ended_at, winner_arm_id, weights_updated_at"
+  upsell_arm: "bras : experiment_id, key, label, is_control, presentation_id (nul pour le témoin), base_weight_bp, weight_bp, status (active|paused|winner|stopped)"
+  upsell_assignment: "une ligne par fiche et par expérience : chat_lead_id, anonymous_id, arm_id, locale, device, assigned_at, exposed_at, selected_at, unselected_at, selected_final, order_id, order_net_cents, upsell_cents"
+  upsell_decision_log: "journal des décisions : experiment_id, at, kind (weights|pause_arm|winner|manual|rollback), detail jsonb, actor"
+colonnes_ajoutees:
+  order_items: ["line_kind text not null default 'main'", "upsell_offer_id text null", "compare_at_unit_price_cents integer null"]
+  orders: ["upsell_cents integer not null default 0", "upsell_arm_id text null"]
+  chat_lead: ["upsell_state jsonb null   # {experimentId, armId, offerId, presentationId, exposed, selected, upsellCents}"]
+
+gabarits:        # upsell_presentation.template
+  carte_case: "carte avec case à cocher, titre, prix, ligne d'assurance"
+  carte_photo: "comme carte_case, avec une vignette (deux kits, ou la scène mère-fille)"
+  bascule_duo: "deux pastilles côte à côte « 1 kit » / « 2 kits », la seconde avec le prix par kit"
+  ligne_discrete: "une seule ligne avec case, sans cadre"
+emplacements:    # upsell_presentation.placement
+  step2_inline: "v1 — dans l'étape 2, après le bloc adresse, avant le bouton"
+  after_confirm: "v1.1 — panneau après l'appui sur Confirmer"
+  thank_you: "v1.1 — page de remerciement, ajout à la même commande pendant un délai court"
+variables_de_texte: ["{{prix}}", "{{prix_reference}}", "{{economie}}", "{{total}}", "{{prix_par_kit}}", "{{ville}}", "{{prenom}}", "{{nb_kits}}", "{{taux_prise}}"]
+  # {{taux_prise}} : refusée tant que le taux mesuré sur 30 jours est < 20 % ou sur moins de 200 commandes (règle C9)
+blocs_de_contenu:   # clés de upsell_presentation.content.<langue>
+  titre: "ligne principale (≤ 60 caractères)"
+  prix: "ligne de prix : supplément et prix de référence"
+  assurance: "sous-texte (≤ 70 caractères)"
+  titre_coche: "ligne principale une fois cochée"
+  detail_coche: "détail une fois cochée (nombre de kits, total)"
+  option_un: "bascule_duo seulement : pastille « 1 kit »"
+  option_deux: "bascule_duo seulement : pastille « 2 kits »"
+versions_de_presentation: "une présentation publiée est figée ; la modifier crée une nouvelle ligne (version + 1) liée par source_presentation_id"
+rupture_de_stock: "si le produit de l'offre n'est plus vendable (stock épuisé et sell_when_out faux), l'encadré n'est pas servi et la fiche est comptée dans le témoin technique (non affectée)"
+
+routes:
+  publiques:
+    - "PATCH /api/checkout/lead/[leadId]/upsell   # enregistre bras, exposition, coche/décoche ; réécrit cart_snapshot"
+    - "POST  /api/checkout/order                  # existante ; items[] accepte kind:'upsell' + priceQuote ; champ upsell {experimentId, armId}"
+  admin:
+    - "GET|POST  /api/admin/upsell/offers          · GET|PATCH|DELETE /api/admin/upsell/offers/[id]"
+    - "GET|POST  /api/admin/upsell/presentations   · GET|PATCH|DELETE /api/admin/upsell/presentations/[id] · POST …/[id]/publish"
+    - "GET|POST  /api/admin/upsell/experiments     · GET|PATCH /api/admin/upsell/experiments/[id] · POST …/[id]/{start,pause,resume,stop,declare-winner,rollback}"
+    - "GET       /api/admin/upsell/stats           # par expérience, bras, période, langue, appareil"
+    - "GET|PATCH /api/admin/upsell/settings"
+    - "POST      /api/admin/upsell/preview         # rendu d'une présentation avec des valeurs d'exemple"
+  planifiee:
+    - "POST /api/cron/tick (existante) appelle runUpsellTick() : poids du bandit, garde-fous, bascule automatique ; au plus une fois par heure"
+pages_admin:
+  - "/admin/upsell                      vue d'ensemble"
+  - "/admin/upsell/offers  · /admin/upsell/offers/[id]"
+  - "/admin/upsell/presentations · /admin/upsell/presentations/[id]   éditeur avec aperçu"
+  - "/admin/upsell/experiments · /admin/upsell/experiments/[id]"
+  - "/admin/upsell/setup                 mise en place guidée (5 étapes)"
+  - "/admin/upsell/settings"
+
+evenements:      # internes, ajoutés à first-party-events.ts et schemas.ts
+  upsell_view: "l'encadré a été visible à 50 % pendant 1 s (une fois par fiche)"
+  upsell_select: "coché"
+  upsell_unselect: "décoché"
+  upsell_details_open: "détail déplié (gabarits qui en ont un)"
+parametres_communs: ["upsell_experiment", "upsell_arm", "upsell_offer", "upsell_presentation", "upsell_placement", "upsell_price", "locale"]
+parametres_ajoutes_a_purchase: ["upsell_selected (booléen)", "upsell_value (nombre)", "upsell_arm"]
+
+indicateurs:
+  K01: "Taux de prise = commandes avec upsell / commandes du bras"
+  K02: "Revenu par fiche = revenu commandé hors livraison / fiches entrées à l'étape 2 (indicateur principal)"
+  K03: "Panier moyen hors livraison"
+  K04: "Taux de commande de l'étape 2 = commandes / fiches entrées à l'étape 2 (garde-fou)"
+  K05: "Taux de vue = fiches exposées / fiches affectées"
+  K06: "Taux de décoche = décochées / cochées"
+  K07: "Retrait du 2e kit à l'appel de confirmation (relevé dans Trello, hors site)"
+  K08: "Taux de livraison des commandes à 2 kits contre 1 kit (relevé dans Trello, hors site)"
+
+arborescence:
+  lib: "src/lib/upsell/ : config.ts, contracts.ts, compose-cart.ts, offer-quote.ts, eligibility.ts, content.ts, content-lint.ts, assignment.ts, tracking-events.ts, experiment/{allocate,thompson,test-and-roll,guardrail,decide,tick}.ts, stats/queries.ts, db/schema.ts, db/repos/{offers,presentations,experiments,assignments,settings,decision-log}.ts, admin/guard.ts"
+  composants_cliente: "src/components/checkout/upsell/ : UpsellSlot.tsx, use-upsell.ts, UpsellPrice.tsx, templates/{CarteCase,CartePhoto,BasculeDuo,LigneDiscrete}.tsx"
+  composants_admin: "src/components/admin/upsell/"
+  pages_admin: "src/app/admin/upsell/"
+  api: "src/app/api/admin/upsell/ et src/app/api/checkout/lead/[leadId]/upsell/route.ts"
+  fichiers_existants_touches:
+    - "src/components/checkout/wizard/steps/AddressStepV2.tsx (point d'insertion, total)"
+    - "src/components/checkout/wizard/WizardShell.tsx, WizardCartRecap.tsx, ActionBarTotal.tsx (total dérivé)"
+    - "src/lib/checkout/state/wizard-store.ts (version 4), form-context-sync.ts, use-wizard-mutations.ts"
+    - "src/lib/checkout/schemas/{common,order}.ts, src/lib/checkout/repos/order-repo.ts, src/app/api/checkout/order/route.ts"
+    - "src/components/sections/KitCommanderSectionBound.tsx (charge l'expérience en cours)"
+    - "src/lib/webhooks/outbound/sources/{from-order,from-cart-abandon,from-wizard-step1-abandon}.ts"
+    - "src/lib/tracking/{schemas,first-party-events,checkout-events}.ts, providers/meta.ts"
+    - "src/app/admin/leads/page.tsx, src/app/admin/leads/[id]/page.tsx, src/lib/db/queries/leads.ts"
+    - "src/lib/analytics/queries/checkout.ts et src/components/admin/analytics/checkout/"
+    - "src/components/admin/AdminShell.tsx, src/lib/admin-config/{types,schemas,defaults}.ts, RbacEditor.tsx"
+    - "src/app/api/cron/tick/route.ts, src/lib/env.ts, src/lib/checkout/i18n/{dictionary.ts,locales/*.ts}"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ARBITRAGES du 10/12/2026, après rédaction des volets 04 à 10.
+# Ils PRÉCISENT ou REMPLACENT ce qui précède. En cas de conflit, cette section l'emporte.
+arbitrages:
+  AR01: "Tirage du bras : fait par le SERVEUR à l'entrée de l'étape 2 (PATCH …/upsell, action assign), hasard cryptographique, collant par fiche. Le bras écrit sur la fiche fait autorité ; une fiche du témoin ne peut pas commander de ligne d'upsell. La carte s'affiche quand la ville est choisie : la réponse est arrivée entre-temps. Sans réponse en 1,5 s : pas de carte, fiche comptée dans le témoin."
+  AR02: "D11 remplacée. Gagnant déclaré quand : 7 jours pleins ET 400 fiches mûres par bras ET (probabilité d'être le meilleur ≥ 95 % OU perte attendue ≤ 1 % du revenu par fiche) ET garde-fou respecté. Fiche mûre = affectée depuis 60 minutes au moins. Source : 09-experimentation/resultats-simulation.md."
+  AR03: "D09 précisée. Garde-fou sur le taux de commande : ALERTE quand la probabilité d'une baisse de plus de 1,5 point dépasse 90 % ; PAUSE du bras à 97,5 %, jamais avant 400 fiches mûres. Un écart de 1,5 point n'est pas mesurable avec certitude à notre trafic (13 500 fiches par bras) : le garde-fou protège des fortes baisses, pas des petites."
+  AR04: "Stratégie par défaut : test_and_roll. Le bandit (thompson) reste disponible mais la simulation ne lui trouve aucun avantage sous 400 fiches par jour : l'admin l'indique."
+  AR05: "Après bascule, l'expérience passe à completed et continue d'être servie (gagnant + part témoin) jusqu'à ce qu'une autre la remplace. Annuler une bascule coupe auto_switch."
+  AR06: "D03 demande un changement de code : aujourd'hui la remise du code est plafonnée au total de toutes les lignes (order-repo.ts:397-405, use-wizard-mutations.ts:560-561). Elle sera plafonnée au total des lignes principales."
+  AR07: "D15 demande un changement de code : l'empreinte du doublon compte aujourd'hui toutes les lignes."
+  AR08: "D13 complétée : product_variant reste celui de la ligne principale quand les autres lignes sont des lignes d'upsell (aujourd'hui il disparaît dès deux lignes, from-order.ts:144). product_sku dédoublonné aussi dans cart.abandoned."
+  AR09: "D14 complétée : un retour à l'étape 1 ne doit pas effacer le choix (le serveur recompose le panier de la fiche avec upsell_state). Les webhooks d'abandon partent une seule fois (5 et 15 minutes) : une coche faite après leur envoi n'y figure pas ; limite acceptée."
+  AR10: "2e kit invendable à la commande (stock épuisé et sell_when_out faux) : le serveur réserve d'abord les lignes principales et répond 409 upsell_unavailable ; le navigateur retire la ligne, renvoie la commande une fois sans rien demander, et le remerciement dit « 1 kit. Le 2e n'était plus disponible. » La commande d'un kit n'est jamais perdue (R1). Rupture connue au rendu : carte absente."
+  AR11: "Blocs de contenu : prix et prix_reference sont deux blocs distincts (remplace le bloc prix unique)."
+  AR12: "Devise affichée : celle du formulaire existant (« MAD » en français, « درهم » en arabe), par le formateur de prix du formulaire. Les textes n'écrivent jamais la devise en dur. Le brief écrit « DH » : question Q13."
+  AR13: "Couleurs : src/styles/tokens.css fait foi, pas les codes du playbook. La règle D2 (pas de grenat) vise la carte seulement ; le total existant garde son comportement."
+  AR14: "Animation : seule la carte s'anime (coche, changement de texte). Le total de la barre change sans animation, comme aujourd'hui (ActionBarTotal.tsx:21). Remplace la mention du total « qui glisse »."
+  AR15: "Total : il change partout où il est affiché à ce moment-là (récapitulatif, barre d'action, bouton en ligne, annonce aria-live), via un seul hook useComposedCart()."
+  AR16: "Remerciement : ThankYouStep n'affiche aujourd'hui aucun contenu de commande. On ajoute une seule ligne, seulement s'il y a un 2e kit : « 2 kits · {{total}} + livraison »."
+  AR17: "Style : fond ∈ {ivoire, sable, sauge_pale, rose_poudre} ; si le fond n'est pas ivoire, bordure = aucune (un seul trait distinctif, règle D1). or_poudre : décor seulement, jamais du texte. Prix barré jamais en gris-sauge."
+  AR18: "La table des images s'appelle media."
+  AR19: "Prix de référence affiché = prix net du kit que la cliente paie (99 avec le code, sinon le prix affiché du kit) : compareAtSource = main_net. Réponse par défaut à Q2."
+  AR20: "Meta : les 3 paramètres ajoutés à purchase ne doivent pas partir dans custom_data (meta.ts recopie tout aujourd'hui) : liste blanche. contents regroupé par SKU, num_items en unités."
+  AR21: "Forçage pour la recette : ?upsell=<clé de bras> (et ?upsell=off), ignoré quand le service est coupé ; les fiches forcées sont exclues des statistiques."
+  AR22: "AR02 vise les stratégies fixed et thompson. En test_and_roll, à la fin de la phase d'essai fixée à l'avance, le bras au meilleur revenu par fiche attendu est retenu, sans seuil de probabilité, à condition que le garde-fou soit respecté ; c'est le principe même de la méthode."
+  AR23: "Le PREMIER test fait exception à AR04 : parts fixes et décision à la main (question Q9), parce qu'il sert aussi à vérifier la mesure. test_and_roll est le défaut des expériences suivantes."
+  AR24: "AR01 précisée. Si la réponse du tirage n'arrive pas en 1,5 s, la carte n'est pas affichée. Si le serveur a tout de même écrit un bras, la fiche reste comptée dans ce bras (analyse en intention de traiter), sans exposition. Si rien n'a été écrit, la fiche n'entre pas dans l'expérience."
+  AR25: "Les exemples du dossier et des maquettes respectent AR03 : aucun bras n'y est mis en pause avant 400 fiches mûres."
+  AR26: "Ajouts entrés au référentiel : règle AR12-devise de regles.yaml, alerte A-UPS-01b, texte merci.indisponible, champs action et forcedArmKey du PATCH …/upsell."
+  # ── Décisions du propriétaire du 10/12/2026 (réponses à Q1, Q2, Q13) : elles l'emportent sur tout ce qui précède ──
+  AR27: "Q1 tranchée : le 2e kit est à 59 MAD quand un code promo est appliqué au kit (cas GLOW99 : 99 + 59 = 158 MAD hors livraison, économie 40 MAD). Remplace 60, 159 et 39 partout."
+  AR28: "Q2 tranchée : SANS code promo, le 2e kit est à 99 MAD (199 + 99 = 298 MAD hors livraison, prix de référence 199, économie 100 MAD). D03 est remplacée : le prix de la ligne d'upsell dépend de la présence d'un code promo valide sur la commande. L'offre porte deux prix : lines[].unitPriceCents (sans code, 9900) et lines[].unitPriceWithCodeCents (avec code, 5900 ; nul = même prix). « Avec code » = un code promo (couponKind promo) valide et appliqué ; un crédit de fidélité ne compte pas comme un code. Le serveur choisit le prix à la commande d'après le code réellement validé ; le devis signé porte les deux prix ; saisir ou retirer un code à l'étape 2 met le prix de la carte à jour aussitôt. Le code promo ne s'applique toujours qu'aux lignes principales (AR06)."
+  AR29: "Q13 tranchée : devise affichée « MAD » en français et en anglais, « درهم » en arabe. AR12 confirmée ; le dossier n'écrit plus « DH » pour ce que l'écran affiche."
+  AR30: "Prix de référence (AR19 inchangée) : prix net du kit payé, donc 99 avec le code et 199 sans. Textes : {{prix}}, {{prix_reference}}, {{economie}} et {{total}} prennent la valeur du cas en cours ; aucun texte ne suppose 59."
+  AR31: "Précision du propriétaire (10/12/2026) : un code promo est « appliqué » dans deux cas seulement — la cliente l'a saisi, ou il est arrivé par le paramètre du lien d'accès. Dans les deux cas le 2e kit est à 59 MAD, y compris si un crédit de fidélité s'y ajoute. Il n'y a pas de coupon d'accueil automatique en service : sans code saisi ni code de lien, le 2e kit est à 99 MAD. Si le mécanisme de coupon automatique du code était un jour activé, il ne donnerait pas droit au prix de 59 MAD sans nouvelle décision."
+noms_ajoutes:
+  fonctions: ["useComposedCart", "composeCart", "resolveUpsellReference", "shouldResetUpsellSelection", "signUpsellQuote", "verifyUpsellQuote", "requireUpsell", "runUpsellTick"]
+  erreurs: ["upsell_unavailable (409)", "les codes upsell_* de 07-prix-commande/erreurs.csv et de 05-back-office font foi"]
+  colonnes: ["upsell_assignment.experiment_id", "upsell_assignment.updated_at", "upsell_assignment.forced", "upsell_presentation.published_at", "id/created_at/updated_at/created_by sur les tables de configuration"]
+  reponse_commande: ["upsellCents", "itemsCount"]
+  journal: "upsell_decision_log.kind gagne la valeur alert"
+  prix_a_deux_valeurs: ["lines[].unitPriceWithCodeCents", "unitc (champ du devis signé : prix avec code)", "promoCodeApplied", "couponCode (corps du PATCH …/upsell)"]
+  textes: ["annonce.prix_change"]

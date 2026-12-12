@@ -1,0 +1,570 @@
+/*
+ * Carte d'upsell « 2e kit » — feuille unique des quatre gabarits (UPS-024).
+ * docs/upsell-duo/04-experience-cliente/gabarits.md §2, accessibilite.md §3.
+ *
+ * Règles tenues ici :
+ *  - AR13 : chaque couleur est un jeton de src/styles/tokens.css. Aucun code
+ *    couleur, aucun grenat (jeton d'action) dans la carte.
+ *  - AR17 : un seul trait distinctif. Une bordure n'est dessinée que sur le fond
+ *    ivoire ; l'or poudré n'est qu'un décor (filet, anneau de vignette), jamais
+ *    un texte ni un contour de case.
+ *  - AR14 : seule la carte s'anime (coche, texte, appui). Rien ne boucle.
+ *    Durées de 200 à 400 ms, sauf le fondu simple du texte (deux temps de
+ *    120 ms, sans recouvrement) ; aucune avec prefers-reduced-motion.
+ *  - RTL : propriétés logiques seulement.
+ *
+ * Le style vient de trois attributs posés par le gabarit : data-fond,
+ * data-bordure, data-accent. Les replis de contraste sont faits ici.
+ */
+
+/* ───────── Variables de la carte ───────── */
+.upsell-card,
+.upsell-duo {
+  --ups-fond: var(--color-creme-warm);
+  --ups-encre: var(--color-encre);
+  --ups-ivoire: var(--color-creme);
+  --ups-accent: var(--color-sauge-dark);
+  --ups-case-contour: var(--ups-accent);
+  --ups-case-plein: var(--ups-accent);
+  --ups-eco: var(--ups-accent);
+  /* Sous-texte et prix barré : encre adoucie (jamais la couleur de bordure). */
+  --ups-doux: var(--color-encre-soft);
+  --ups-trait: transparent;
+  --ups-trait-style: solid;
+  --ups-filet: transparent;
+  --ups-anneau: var(--color-border);
+}
+
+[data-fond='ivoire'].upsell-card,
+[data-fond='ivoire'].upsell-duo {
+  --ups-fond: var(--color-creme);
+}
+[data-fond='sable'].upsell-card,
+[data-fond='sable'].upsell-duo {
+  --ups-fond: var(--color-creme-warm);
+}
+[data-fond='sauge_pale'].upsell-card,
+[data-fond='sauge_pale'].upsell-duo {
+  --ups-fond: var(--color-sauge-soft);
+}
+[data-fond='rose_poudre'].upsell-card,
+[data-fond='rose_poudre'].upsell-duo {
+  --ups-fond: var(--color-petale);
+}
+
+/* Bordure : sur le fond ivoire seulement (un seul trait distinctif). */
+[data-fond='ivoire'][data-bordure='fine'].upsell-card {
+  --ups-trait: var(--color-border);
+}
+[data-fond='ivoire'][data-bordure='pointilles'].upsell-card {
+  --ups-trait: var(--color-border);
+  --ups-trait-style: dashed;
+}
+
+[data-accent='encre'].upsell-card,
+[data-accent='encre'].upsell-duo {
+  --ups-accent: var(--color-encre);
+}
+/* Sauge profond sur rose poudré : assez pour la case, pas pour un texte. */
+[data-fond='rose_poudre'][data-accent='sauge_profond'].upsell-card,
+[data-fond='rose_poudre'][data-accent='sauge_profond'].upsell-duo {
+  --ups-eco: var(--color-encre);
+}
+/* Or poudré : décor seulement. Case et texte d'économie passent en encre. */
+[data-accent='or_poudre'].upsell-card,
+[data-accent='or_poudre'].upsell-duo {
+  --ups-accent: var(--color-encre);
+  --ups-case-contour: var(--color-encre);
+  --ups-case-plein: var(--color-encre);
+  --ups-eco: var(--color-encre);
+  --ups-filet: var(--color-champagne);
+  --ups-anneau: var(--color-champagne);
+}
+
+/* Encre à 70 % (80 % sur rose poudré, 60 % pour le contour de case en or poudré),
+   composée depuis le jeton quand le navigateur le permet. */
+@supports (color: color-mix(in srgb, currentColor 50%, transparent)) {
+  .upsell-card,
+  .upsell-duo {
+    --ups-doux: color-mix(in srgb, var(--color-encre) 70%, transparent);
+  }
+  [data-fond='rose_poudre'].upsell-card,
+  [data-fond='rose_poudre'].upsell-duo {
+    --ups-doux: color-mix(in srgb, var(--color-encre) 80%, transparent);
+  }
+  [data-accent='or_poudre'].upsell-card,
+  [data-accent='or_poudre'].upsell-duo {
+    --ups-case-contour: color-mix(in srgb, var(--color-encre) 60%, transparent);
+  }
+}
+
+/* ───────── Carte (carte_case, carte_photo, ligne_discrete) ───────── */
+.upsell-card {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 56px;
+  margin: 0;
+  border: 1px var(--ups-trait-style) var(--ups-trait);
+  border-radius: 12px;
+  background: var(--ups-fond);
+  color: var(--ups-encre);
+  cursor: pointer;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 200ms ease-out,
+    opacity 200ms ease-out;
+}
+/* Filet d'or poudré au bord de début. */
+.upsell-card::before {
+  content: '';
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: 0;
+  inline-size: 2px;
+  border-radius: 2px;
+  background: var(--ups-filet);
+  pointer-events: none;
+}
+.upsell-card:active,
+.upsell-pill:active {
+  transform: scale(0.99);
+}
+.upsell-card.is-disabled,
+.upsell-duo.is-disabled {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* Anneau de focus clavier autour de la carte entière. */
+.upsell-card:focus-within,
+.upsell-pill:focus-within {
+  outline: 2px solid var(--ups-encre);
+  outline-offset: 2px;
+}
+@supports selector(:has(*)) {
+  .upsell-card:focus-within:not(:has(input:focus-visible)),
+  .upsell-pill:focus-within:not(:has(input:focus-visible)) {
+    outline: none;
+  }
+}
+
+/* Vraie case, posée sur la case dessinée : même cellule, même taille. */
+.upsell-input {
+  grid-area: 1 / 1;
+  z-index: 1;
+  inline-size: 24px;
+  block-size: 24px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.upsell-box {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1.5px solid var(--ups-case-contour);
+  border-radius: 6px;
+  background: transparent;
+  transition:
+    background-color 200ms ease-out,
+    border-color 200ms ease-out;
+}
+.upsell-box svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.upsell-box path {
+  fill: none;
+  stroke: var(--ups-ivoire);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset 200ms ease-out;
+}
+.upsell-box--round {
+  border-radius: 50%;
+}
+.upsell-box--round::after {
+  content: '';
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: var(--ups-ivoire);
+  transform: scale(0);
+  transition: transform 200ms ease-out;
+}
+@media (hover: hover) {
+  .upsell-card:hover .upsell-box,
+  .upsell-pill:hover .upsell-box {
+    border-color: var(--ups-encre);
+    border-width: 2px;
+  }
+}
+.upsell-input:checked + .upsell-box {
+  border-color: var(--ups-case-plein);
+  background: var(--ups-case-plein);
+}
+.upsell-input:checked + .upsell-box path {
+  stroke-dashoffset: 0;
+  transition-delay: 100ms;
+}
+.upsell-input:checked + .upsell-box--round::after {
+  transform: scale(1);
+}
+
+/* ───────── Textes ───────── */
+.upsell-title {
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 600;
+}
+.upsell-sub {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--ups-doux);
+}
+.upsell-offer {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.upsell-ref {
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--ups-doux);
+  text-decoration: line-through;
+}
+
+/* Montant : sens fixe, chiffres alignés, jamais coupé. */
+.upsell-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.upsell-amount[data-size='offer'] {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.upsell-amount[data-size='reference'] {
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 400;
+}
+/* Devise plus petite que le nombre ; hauteur de ligne nulle pour ne pas grossir la ligne. */
+.upsell-currency {
+  font-size: 0.78em;
+  font-weight: 500;
+  line-height: 0;
+}
+/* Économie mise en avant dans le titre coché, si le contraste le permet. */
+.upsell-card--case .upsell-title .upsell-swap-on .upsell-amount,
+.upsell-card--photo .upsell-title .upsell-swap-on .upsell-amount {
+  color: var(--ups-eco);
+}
+
+/* Deux textes dans la même cellule : la hauteur ne change pas à la coche.
+   Fondu simple, en deux temps de 120 ms (240 ms en tout, AR14) : le texte qui
+   part s'efface d'abord, celui qui arrive n'apparaît qu'ensuite. Les deux
+   textes ne sont jamais lisibles l'un sur l'autre. */
+.upsell-swap {
+  display: grid;
+}
+.upsell-swap > span {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+  /* Texte visible : il attend que l'autre ait fini de s'effacer. */
+  transition-delay: 120ms;
+}
+.upsell-swap > .upsell-swap-on {
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition-delay: 0ms;
+}
+.is-selected .upsell-swap > .upsell-swap-off {
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition-delay: 0ms;
+}
+.is-selected .upsell-swap > .upsell-swap-on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition-delay: 120ms;
+}
+
+/* ───────── carte_case ─────────
+   270 px : 10 + 38 (titre sur 2 lignes) + 2 + 16 + 10 = 76 px, bordure comprise.
+   Sous 640 px, la colonne du titre reçoit toute la place possible (décision
+   CO-20) : écart de colonne 6 px, marges de côté 8 px bordure comprise, prix de
+   l'offre à 15 px comme dans carte_photo. Mesuré avec la police du site, le
+   titre coché de départ tient alors en 2 lignes à 270 px, avec et sans code.
+   La case (24 px) et la zone tactile (56 px) ne changent pas. */
+.upsell-card--case {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  column-gap: 6px;
+  row-gap: 2px;
+  padding-block: 9px;
+  padding-inline: 7px;
+}
+.upsell-card--case .upsell-offer,
+.upsell-card--case .upsell-offer .upsell-amount {
+  font-size: 15px;
+}
+.upsell-card--case .upsell-title {
+  grid-area: 1 / 2;
+}
+.upsell-card--case .upsell-price {
+  grid-area: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.upsell-card--case .upsell-sub {
+  grid-area: 2 / 2 / 3 / 4;
+}
+@media (min-width: 640px) {
+  /* Carte large : écart et marges de gabarits.md, prix de l'offre à 16 px. */
+  .upsell-card--case {
+    column-gap: 10px;
+    padding-inline: 11px;
+  }
+  .upsell-card--case .upsell-offer,
+  .upsell-card--case .upsell-offer .upsell-amount {
+    font-size: 16px;
+  }
+  /* Titre sur une ligne ; prix barré d'abord, puis prix de l'offre. */
+  .upsell-card--case .upsell-price {
+    flex-direction: row-reverse;
+    align-items: baseline;
+    gap: 10px;
+  }
+}
+
+/* ───────── carte_photo ─────────
+   270 px : 4 + 56 (vignette) + 1 + 16 + 4 = 81 px, bordure comprise.
+   Mêmes écart de colonne et marges de côté que carte_case sous 640 px (CO-20).
+   81 et non 86 : mesurée dans un vrai navigateur à 360 × 640, l'étape 2 en
+   arabe est plus haute de 5 px que la française et dépassait de 3,2 px la
+   place disponible avec une carte de 86 px. Seules les marges du haut et du
+   bas (5 → 3 px) et l'écart entre les deux rangées (2 → 1 px) bougent : la
+   vignette (56 px), la zone tactile (toute la carte, 56 px au moins), les
+   corps de texte et les couleurs ne changent pas. */
+.upsell-card--photo {
+  grid-template-columns: 24px minmax(0, 1fr) 56px;
+  column-gap: 6px;
+  row-gap: 1px;
+  padding-block: 3px;
+  padding-inline: 7px;
+}
+@media (min-width: 640px) {
+  .upsell-card--photo {
+    column-gap: 10px;
+    padding-inline: 11px;
+  }
+}
+/* Image absente ou en échec : la colonne de la vignette se referme. */
+.upsell-card--photo[data-media='none'] {
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.upsell-card--photo .upsell-input,
+.upsell-card--photo .upsell-box {
+  margin-block-start: 4px;
+}
+.upsell-card--photo .upsell-main {
+  grid-area: 1 / 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-block-size: 56px;
+  min-inline-size: 0;
+}
+.upsell-card--photo .upsell-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 18px;
+}
+.upsell-card--photo .upsell-offer,
+.upsell-card--photo .upsell-offer .upsell-amount {
+  font-size: 15px;
+  line-height: 18px;
+}
+.upsell-card--photo .upsell-thumb {
+  grid-area: 1 / 3;
+  display: block;
+  inline-size: 56px;
+  block-size: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--ups-ivoire);
+  box-shadow: 0 0 0 1px var(--ups-anneau);
+}
+.upsell-card--photo .upsell-sub {
+  grid-area: 2 / 2 / 3 / -1;
+}
+
+/* ───────── ligne_discrete ─────────
+   Ni cadre ni fond : une rangée, zone tactile de 56 px. */
+.upsell-card--ligne {
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  padding-block: 8px;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+.upsell-card--ligne::before {
+  display: none;
+}
+.upsell-card--ligne .upsell-line {
+  grid-area: 1 / 2;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.upsell-card--ligne .upsell-swap > span {
+  align-self: center;
+}
+.upsell-card--ligne .upsell-offer,
+.upsell-card--ligne .upsell-offer .upsell-amount {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.upsell-card--ligne .upsell-offer,
+.upsell-card--ligne .upsell-ref {
+  margin-inline-start: 6px;
+}
+
+/* ───────── bascule_duo ─────────
+   Deux pastilles de même largeur ; 8 + 24 + 1 + 17 + 1 + 15 + 8 = 74 px. */
+.upsell-duo {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ups-encre);
+  transition: opacity 200ms ease-out;
+}
+.upsell-duo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.upsell-pill {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 1px;
+  align-content: start;
+  min-block-size: 56px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--ups-fond);
+  /* Contour dessiné en ombre intérieure : il ne prend pas de hauteur. */
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  cursor: pointer;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    box-shadow 200ms ease-out,
+    transform 200ms ease-out;
+}
+/* Pastille choisie : contour épaissi, en accent (encre si l'accent est l'or poudré). */
+.upsell-pill.is-checked {
+  box-shadow: inset 0 0 0 1.5px var(--ups-accent);
+}
+.upsell-pill-title {
+  grid-area: 1 / 2;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.upsell-pill-line {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  /* 4 px : « +99 MAD » et « 199 MAD » tiennent côte à côte dans 115 px. */
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--ups-doux);
+  white-space: nowrap;
+}
+.upsell-pill-line .upsell-offer,
+.upsell-pill-line .upsell-offer .upsell-amount {
+  font-size: 15px;
+  line-height: 17px;
+  color: var(--ups-encre);
+}
+.upsell-pill-detail {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--ups-doux);
+}
+@media (min-width: 640px) {
+  .upsell-pill-line,
+  .upsell-pill-detail {
+    grid-column: 2;
+  }
+}
+
+/* ───────── Contrastes forcés : la case garde un contour ───────── */
+@media (forced-colors: active) {
+  .upsell-box {
+    border-color: CanvasText;
+  }
+  .upsell-input:checked + .upsell-box {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .upsell-box path {
+    stroke: HighlightText;
+  }
+  .upsell-box--round::after {
+    background: HighlightText;
+  }
+}
+
+/* ───────── Mouvement réduit : les états changent d'un coup ───────── */
+@media (prefers-reduced-motion: reduce) {
+  .upsell-card,
+  .upsell-card::before,
+  .upsell-card *,
+  .upsell-card *::before,
+  .upsell-card *::after,
+  .upsell-duo,
+  .upsell-duo *,
+  .upsell-duo *::before,
+  .upsell-duo *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  .upsell-card:active,
+  .upsell-pill:active {
+    transform: none;
+  }
+  .upsell-swap > span {
+    transform: none !important;
+  }
+}

@@ -20,15 +20,22 @@ import { CheckoutFormErrors } from './CheckoutFormErrors';
 import { CheckoutFunnelStepper } from './CheckoutFunnelStepper';
 import { CheckoutKpiGrid } from './CheckoutKpiGrid';
 import { CheckoutTimeToSubmit } from './CheckoutTimeToSubmit';
+import { CheckoutUpsellSteps } from './CheckoutUpsellSteps';
 
 interface CheckoutDashboardProps {
   initialFilters: AnalyticsFilters;
   initialData: CheckoutData;
+  /**
+   * CO-33 — le rôle a-t-il `upsell: read` ? Lu par la page (`canUpsell`, sans
+   * journal) et passé au bloc de l'upsell, qui n'interroge alors pas le serveur.
+   */
+  canReadUpsell?: boolean;
 }
 
 export function CheckoutDashboard({
   initialFilters,
   initialData,
+  canReadUpsell,
 }: CheckoutDashboardProps) {
   const { filters } = useAnalyticsFilters();
   const [data, setData] = useState<CheckoutData>(initialData);
@@ -70,6 +77,8 @@ export function CheckoutDashboard({
   return (
     <div className="flex flex-col gap-6" data-testid="checkout-dashboard">
       <CheckoutKpiGrid totals={data.totals} loading={loading} />
+      {/* UPS-053 — rien n'est rendu tant que les données n'ont pas de bloc `upsell`. */}
+      <CheckoutUpsellSteps upsell={data.upsell} loading={loading} canReadUpsell={canReadUpsell} />
       <div className="grid gap-6 lg:grid-cols-2">
         <CheckoutFunnelStepper steps={data.steps} loading={loading} />
         <CheckoutTimeToSubmit data={data.timeToSubmit} loading={loading} />

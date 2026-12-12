@@ -188,6 +188,12 @@ export interface WizardDictionary {
     phonePlaceholder: string;
     /** Hint masque téléphone (digits/format restent latins). */
     phoneHint: string;
+    /** Erreurs du téléphone (codes de `phoneIssue`), 12/12/2026. */
+    phoneErrorRequired: string;
+    phoneErrorIncomplete: string;
+    phoneErrorInvalid: string;
+    /** Numéro étranger : `countryCode` sans le `+` (ex. `33`), vide si illisible. */
+    phoneErrorForeign: (countryCode: string) => string;
     ctaDefault: string;
     consentLabel: string;
     consentFootnotePrefix: string;
@@ -298,6 +304,26 @@ export interface WizardDictionary {
     notifyErrorDefault: string;
     notifyErrorUnexpected: string;
     unavailable: string;
+  };
+  /**
+   * Upsell « 2e kit » — textes fixes de la cliente, hors contenu de la
+   * présentation. Source : docs/upsell-duo/04-experience-cliente/textes.csv
+   * (lignes `source = dictionnaire`), reprises sans réécriture.
+   * Aucun texte n'écrit la devise : les montants arrivent déjà formatés.
+   */
+  upsell: {
+    /** `annonce.ajout` — aria-live après la coche. */
+    announceAdded: string;
+    /** `annonce.retrait` — aria-live après la décoche. */
+    announceRemoved: string;
+    /** `annonce.prix_change` — aria-live quand un code change le prix du 2e kit. */
+    announcePriceChanged: string;
+    /** `merci.contenu` — remerciement (total déjà formaté avec devise). */
+    thankYouContent: (kits: number, total: string) => string;
+    /** `merci.indisponible` — remerciement quand le 2e kit a été retiré (AR10). */
+    thankYouUnavailable: string;
+    /** `recap.ligne_duo` — détail du récapitulatif (prix déjà formaté avec devise). */
+    recapDuoLine: (price: string) => string;
   };
 }
 

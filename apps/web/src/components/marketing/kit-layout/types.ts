@@ -65,4 +65,12 @@ export interface KitPageLayoutProps {
    * Absente → `HeroProduitBound` la résout lui-même (aperçus, tests).
    */
   heroGallery?: KitHeroGallery | Promise<KitHeroGallery>;
+  /**
+   * Upsell « 2e kit », recette (AR21) — valeur brute de `?upsell=` (clé de
+   * bras, ou `off`), lue par la page et passée telle quelle à
+   * `KitCommanderSectionBound`. Ignorée quand le service est coupé.
+   */
+  upsellQuery?: string | null;
+  /** Recette (revue I3) — valeur brute de `?k=`, jeton du lien de recette, passée telle quelle. */
+  upsellToken?: string | null;
 }

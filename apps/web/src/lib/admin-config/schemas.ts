@@ -29,6 +29,7 @@ export const RBAC_RESOURCES = [
   'legal',
   'content-studio',
   'coupons',
+  'upsell',
 ] as const satisfies readonly string[];
 
 export const RBAC_ACTIONS = [
@@ -89,10 +90,30 @@ const rbacResourceMatrix = z
     legal: z.array(rbacActionEnum).default([]),
     'content-studio': z.array(rbacActionEnum).default([]),
     coupons: z.array(rbacActionEnum).default([]),
+    upsell: z.array(rbacActionEnum).default([]),
   })
   .strict();
 
-export const rbacSchema = z
+/**
+ * Une matrice enregistrée avant l'arrivée de la ressource `upsell` n'a pas
+ * cette clé. Sans ce complément, la règle « superadmin a tout » la refuserait
+ * et la matrice entière retomberait sur les valeurs par défaut. On ne complète
+ * que `superadmin` (rôle verrouillé, toujours tous les droits) ; les autres
+ * rôles reçoivent `[]` par le défaut du schéma, donc aucun droit.
+ */
+function completeSuperadminUpsell(input: unknown): unknown {
+  if (!input || typeof input !== 'object') return input;
+  const matrix = (input as { matrix?: unknown }).matrix;
+  if (!matrix || typeof matrix !== 'object') return input;
+  const superadmin = (matrix as Record<string, unknown>).superadmin;
+  if (!superadmin || typeof superadmin !== 'object' || 'upsell' in superadmin) return input;
+  return {
+    ...input,
+    matrix: { ...matrix, superadmin: { ...superadmin, upsell: [...RBAC_ACTIONS] } },
+  };
+}
+
+const rbacObjectSchema = z
   .object({
     matrix: z.record(ROLE_KEY, rbacResourceMatrix),
   })
@@ -120,6 +141,8 @@ export const rbacSchema = z
       }
     }
   });
+
+export const rbacSchema = z.preprocess(completeSuperadminUpsell, rbacObjectSchema);
 
 export const brandingSchema = z
   .object({

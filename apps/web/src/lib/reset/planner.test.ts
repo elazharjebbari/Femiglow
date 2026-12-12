@@ -64,4 +64,31 @@ describe('reset/planner', () => {
     expect(p.seederIds.length).toBeGreaterThan(0);
     expect(p.seederIds.length).toBeLessThan(16);
   });
+
+  // Upsell « 2e kit » (UPS-027) : les tables upsell_* entrent dans le plan de purge.
+  const UPSELL_TABLES = [
+    'upsell_assignment', 'upsell_decision_log', 'upsell_arm', 'upsell_experiment',
+    'upsell_presentation', 'upsell_offer',
+  ];
+
+  it('medium purge les six tables upsell_*, des dépendantes vers les parentes', () => {
+    const p = makePlan(cfg({ mode: 'medium' }));
+    expect(p.truncateTables.filter((t) => t.startsWith('upsell_'))).toEqual(UPSELL_TABLES);
+  });
+
+  it('custom commerce les purge ; custom chat non', () => {
+    expect(makePlan(cfg({ mode: 'custom', domains: ['commerce'] })).truncateTables)
+      .toEqual(expect.arrayContaining(UPSELL_TABLES));
+    const chat = makePlan(cfg({ mode: 'custom', domains: ['chat'] }));
+    expect(chat.truncateTables.some((t) => t.startsWith('upsell_'))).toBe(false);
+  });
+
+  it('upsell_settings (ligne unique des réglages) n\'est jamais purgée', () => {
+    expect(makePlan(cfg({ mode: 'medium' })).truncateTables).not.toContain('upsell_settings');
+  });
+
+  it('soft et hard : aucune table à vider, comme avant', () => {
+    expect(makePlan(cfg({ mode: 'soft' })).truncateTables).toEqual([]);
+    expect(makePlan(cfg({ mode: 'hard', confirm: 'HARD RESET' })).truncateTables).toEqual([]);
+  });
 });

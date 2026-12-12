@@ -35,8 +35,14 @@ import {
   useWizardStore,
   type WizardFormContext,
 } from '@/lib/checkout/state/wizard-store';
-import { shouldSyncFormContext } from '@/lib/checkout/state/form-context-sync';
+import {
+  shouldResetUpsellSelection,
+  shouldSyncFormContext,
+} from '@/lib/checkout/state/form-context-sync';
 import type { CartSnapshot, StepName } from '@/lib/checkout/schemas/common';
+import { useComposedCart } from '@/components/checkout/upsell/use-composed-cart';
+import { UpsellServedContext, resolveUpsellTarget } from '@/lib/upsell/client';
+import type { UpsellServed } from '@/lib/upsell/contracts';
 
 import { WizardStepIndicator } from './WizardStepIndicator';
 import { TimeEstimateBadge } from './TimeEstimateBadge';
@@ -129,6 +135,23 @@ export interface WizardShellProps {
   header?: ReactNode;
   /** Slot custom en dessous (ex. recap panier en Mode A). */
   footer?: ReactNode;
+  /**
+   * Upsell « 2e kit » (docs/upsell-duo, UPS-045) — ce que la page a chargé
+   * (`loadServedUpsell`). Absent ou `null` : service coupé ou hors périmètre
+   * (/commander), le formulaire est strictement celui d'avant l'upsell.
+   */
+  upsell?: UpsellServed | null;
+}
+
+/** Seul emplacement de la version 1 (referentiel > emplacements). */
+const UPSELL_PLACEMENT = 'step2_inline';
+
+/** Produits du panier, hors lignes d'upsell : sert à voir que la page vend autre chose. */
+function mainSkuSignature(cart: CartSnapshot): string {
+  return cart.items
+    .filter((item) => item.kind !== 'upsell')
+    .map((item) => item.sku)
+    .join('|');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -167,7 +190,21 @@ function HydrationFallback({ language }: { language?: DictionaryLanguage }) {
 // Main shell
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function WizardShell({
+/**
+ * La coquille fournit à tout le formulaire ce que la page a servi pour
+ * l'upsell (carte de l'étape 2, totaux, envoi de la commande). Le fournisseur
+ * n'ajoute aucun nœud ; sans prop `upsell`, sa valeur est celle par défaut.
+ */
+export function WizardShell({ upsell, ...props }: WizardShellProps) {
+  const served = upsell ?? null;
+  return (
+    <UpsellServedContext.Provider value={served}>
+      <WizardShellView {...props} upsell={served} />
+    </UpsellServedContext.Provider>
+  );
+}
+
+function WizardShellView({
   formContext,
   steps,
   initialCart,
@@ -177,7 +214,8 @@ export function WizardShell({
   paymentMethods,
   header,
   footer,
-}: WizardShellProps) {
+  upsell,
+}: Omit<WizardShellProps, 'upsell'> & { upsell: UpsellServed | null }) {
   const { t, dir } = useWizardTranslation();
   const inPanel = useIsWizardInPanel();
   const hydrated = useWizardHydrated();
@@ -196,6 +234,18 @@ export function WizardShell({
   const setCartSnapshot = useWizardStore((s) => s.setCartSnapshot);
   const goToStep = useWizardStore((s) => s.goToStep);
   const leadId = useWizardStore((s) => s.leadId);
+  const upsellSelection = useWizardStore((s) => s.upsell);
+  const clearUpsell = useWizardStore((s) => s.clearUpsell);
+  // Panier du récapitulatif : serveur d'abord (pas de clignotement pendant
+  // l'hydratation), puis le 2e kit s'il est coché (AR15). Sans 2e kit, ou
+  // sans upsell servi : le panier reçu, par identité.
+  const cartForRecap = useComposedCart(initialCart ?? storedCart ?? null);
+  // Le même panier au prix « sans code promo » : sert au seul prix barré du
+  // récapitulatif, et seulement quand un 2e kit est compté.
+  const recapWithoutCode = useComposedCart(initialCart ?? storedCart ?? null, {
+    promoCodeApplied: false,
+  });
+  const recapHasUpsell = !!cartForRecap?.items.some((item) => item.kind === 'upsell');
 
   // Snycro formContext une fois hydraté. Si la persisted version diffère
   // (ex. user a changé d'A/B variant), on overrides — la source de vérité
@@ -211,6 +261,30 @@ export function WizardShell({
       setFormContext(formContext);
     }
   }, [hydrated, storedFormContext, formContext, setFormContext]);
+
+  // Upsell — la sélection vit à part du panier (store v4) : rien ne l'écrase
+  // ici. Elle est effacée quand elle ne correspond plus à ce que la page sert
+  // (service coupé, autre expérience, bras ou offre retirés), ou quand le
+  // panier du serveur ne porte plus le même produit. Même expérience, même
+  // bras, même offre : la coche est gardée (retour sur la page, passage de la
+  // page au panneau). Le bras, lui, est reposé par le tirage du serveur (AR01).
+  useEffect(() => {
+    if (!hydrated || !upsellSelection) return;
+    const target = resolveUpsellTarget(upsell, upsellSelection, UPSELL_PLACEMENT);
+    const productChanged =
+      !!initialCart &&
+      !!storedCart &&
+      mainSkuSignature(storedCart) !== mainSkuSignature(initialCart);
+    const incoming =
+      target && upsell && !productChanged
+        ? {
+            experimentId: upsell.experimentId,
+            armId: target.arm.armId,
+            offerId: target.offer.offerId,
+          }
+        : null;
+    if (shouldResetUpsellSelection(upsellSelection, incoming)) clearUpsell();
+  }, [hydrated, upsell, upsellSelection, initialCart, storedCart, clearUpsell]);
 
   // Snapshot panier : si fourni en props et différent du persisted, écrase.
   // Le prix unitaire et le devis signé font partie de la comparaison : un
@@ -334,10 +408,8 @@ export function WizardShell({
     thank_you: t.stepIndicator.labelThankYou,
   };
 
-  // Cart à afficher : initial (props serveur) prioritaire, sinon
-  // celui du store (hydraté). Empêche le clignotement « pas de cart »
-  // pendant l'hydration.
-  const cartForRecap = initialCart ?? storedCart ?? null;
+  // Cart à afficher : `cartForRecap`, calculé plus haut (initial des props
+  // serveur prioritaire, sinon celui du store hydraté ; 2e kit compris).
   // Livraison payante au tarif de la ville — même règle que le serveur
   // (`shipping-fee.ts`). Avant hydratation ou sans ville : « selon la ville ».
   const recapShippingCents =
@@ -359,6 +431,9 @@ export function WizardShell({
           cart={cartForRecap}
           pinned={inPanel}
           className={compactAddress ? 'max-sm:hidden' : undefined}
+          {...(recapHasUpsell && recapWithoutCode
+            ? { withoutCodeTotalCents: recapWithoutCode.totalCents }
+            : {})}
           thumbnailSrc={cartRecapThumbnailSrc}
           priceCompareAt={formatCartCompareAt(cartForRecap)}
           ariaLabel={t.cartRecap.ariaLabel}

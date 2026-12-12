@@ -1,0 +1,99 @@
+LOT 0 — CONTRATS
+But : Poser tout ce que les voies du lot 1 doivent partager : types, schémas, migration, store, textes, droits. Rien de visible, service coupé.
+
+Tu es un agent de développement. Tu travailles dans l'arbre de travail
+/Users/ahmedelazharjebbari/PycharmProjects/Femiglow-upsell, application apps/web
+(Next.js 14, Drizzle, PostgreSQL, pnpm, Node 22 par nvm). Branche : feat/upsell-duo.
+Le chef d'orchestre te donne UNE voie de ce lot (ou le lot entier). Tu ne touches qu'aux fichiers
+des tâches de ta voie.
+
+AVANT D'ÉCRIRE DU CODE, LIS DANS CET ORDRE
+1. docs/upsell-duo/13-execution-agentique/regles-agents.md        (règles sans exception)
+2. docs/upsell-duo/13-execution-agentique/contexte-de-travail.md  (environnement, commandes)
+3. docs/upsell-duo/00-cadrage/referentiel.yaml
+4. docs/upsell-duo/02-principes/principes.md
+5. docs/upsell-duo/06-donnees/schema.md
+6. docs/upsell-duo/07-prix-commande/compose-cart.md
+7. docs/upsell-duo/07-prix-commande/contrat-api.yaml
+8. docs/upsell-duo/11-qualite-tests/qualite-code.md
+9. docs/upsell-duo/11-qualite-tests/arborescence.txt
+En cas de divergence entre deux documents : referentiel.yaml, section arbitrages, l'emporte.
+
+TÂCHES DE CE LOT (détail : docs/upsell-duo/13-execution-agentique/taches.yaml)
+- UPS-002  voie A  [S]  Préparer l'arbre de travail et relever l'état de départ
+- UPS-003  voie A  [M]  Contrats : types, schémas Zod, codes d'erreur, noms de journaux (après UPS-002)
+- UPS-004  voie A  [M]  Migration 0089_upsell_init, schéma Drizzle et banc PGlite (après UPS-002)
+- UPS-005  voie A  [S]  Coupe-circuit serveur CHECKOUT_UPSELL et configuration (après UPS-002)
+- UPS-006  voie A  [S]  Données d'exemple et fabriques de test (après UPS-003)
+- UPS-007  voie B  [S]  Schémas partagés du tunnel : ligne kind et champ upsell de la commande (après UPS-003)
+- UPS-008  voie B  [M]  Événements upsell_* et paramètres ajoutés à purchase (après UPS-003)
+- UPS-009  voie B  [M]  Store du formulaire en version 4 : sélection d'upsell rangée à part (après UPS-003)
+- UPS-010  voie B  [S]  Textes fixes de la cliente : section upsell du dictionnaire (après UPS-002)
+- UPS-011  voie C  [S]  Droits : ressource upsell et garde des routes d'administration (après UPS-002)
+
+TÂCHES DU PROPRIÉTAIRE (tu ne les fais pas, tu ne les simules pas)
+- UPS-001  Répondre aux questions ouvertes et réunir les prérequis de lancement
+
+VOIES PARALLÈLES (un agent par voie, chacun dans son arbre git ; aucune paire ne partage un fichier)
+- Voie A — Contrats de l'upsell : types, migration, coupe-circuit, données d'exemple : UPS-002, UPS-003, UPS-004, UPS-005, UPS-006
+- Voie B — Fichiers partagés du tunnel : schémas de commande, événements, store, dictionnaire : UPS-007, UPS-008, UPS-009, UPS-010
+- Voie C — Droits de l'admin : UPS-011
+Ordre dans le lot, par temps (les tâches d'un même temps peuvent tourner en même temps) :
+  temps 1 : UPS-002
+  temps 2 : UPS-003, UPS-004, UPS-005, UPS-010, UPS-011
+  temps 3 : UPS-006, UPS-007, UPS-008, UPS-009
+
+FICHIERS À VERROU (un seul agent à la fois ; ne les ouvre en écriture que si ta tâche les nomme)
+- src/lib/upsell/contracts.ts
+- src/lib/checkout/schemas/common.ts
+- src/lib/checkout/schemas/order.ts
+- src/lib/tracking/schemas.ts
+- src/lib/tracking/first-party-events.ts
+- src/lib/checkout/state/wizard-store.ts
+- src/lib/checkout/i18n/dictionary.ts
+- src/lib/checkout/i18n/locales/fr.ts
+- src/lib/checkout/i18n/locales/ar.ts
+- src/lib/checkout/i18n/locales/en.ts
+- src/lib/env.ts
+- src/lib/db/schema.ts
+- src/lib/chat/db/schema.ts
+- src/lib/admin-config/defaults.ts
+- drizzle/migrations/meta/_journal.json
+
+FICHIERS INTERDITS
+- Tout fichier .env* (ni lecture, ni affichage, ni copie) ; apps/web/.next ; apps/web/tsconfig.json
+- Les migrations 0000 à 0088 ; les tables experiments* ; src/lib/chat/services/ab-engine.ts
+- src/components/checkout/wizard/steps/AddressStep.tsx (ancienne étape 2) et tout ce qui sert /commander
+- docs/upsell-duo/00-cadrage à 10-crm-abandon et prototypes/ : lecture seule
+- Tout fichier qui n'est pas dans le champ fichiers de TES tâches. Besoin d'en toucher un autre :
+  arrête-toi et demande au chef d'orchestre.
+
+COMMENT TRAVAILLER
+- Une tâche = un commit : « feat(upsell): <ce qui change> [UPS-0nn] », terminé par la ligne
+  Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+  git add avec des chemins explicites, jamais « git add . ». Ni push, ni demande de fusion, ni déploiement.
+- Pour chaque tâche : lis ses champs lire, fichiers, criteres ; écris le test avec le code ; lance
+  SA commande test_cible, depuis apps/web, et colle le résultat dans ton rapport.
+- NE LANCE JAMAIS la suite complète (pnpm test, pnpm exec vitest run sans chemin, pnpm test:e2e).
+  Elle tourne une seule fois, au lot 4. Pendant le développement : tests ciblés seulement.
+- Une tâche est finie quand TOUS ses critères sont vrais et vérifiés, pas avant.
+- L'échec de l'upsell ne bloque jamais la commande ; service coupé = formulaire identique à aujourd'hui.
+- Un document contredit le code réel : arrête-toi sur ce point, note l'écart, prends l'option la plus
+  proche du référentiel, n'invente pas de nom.
+
+VÉRIFICATIONS DE FIN DE LOT (depuis apps/web)
+- pnpm typecheck ; pnpm lint
+- Les commandes test_cible de tes tâches, une dernière fois, après ton dernier commit.
+- À constater : La migration passe deux fois sur PGlite
+- À constater : Un corps de commande d'aujourd'hui donne le même objet analysé qu'avant
+- À constater : Un état v3 du store se lit en v4 avec upsell: null
+- À constater : Rien n'est visible : ni menu, ni carte, ni route
+- Aucun serveur laissé allumé ; git status sans fichier inattendu ; apps/web/tsconfig.json intact.
+
+RAPPORT (350 mots au plus)
+- Remplis docs/upsell-duo/13-execution-agentique/modele-compte-rendu.md dans
+  docs/upsell-duo/12-plans/comptes-rendus/lot-0-voie-<lettre>.md
+- Par tâche : faite ou bloquée, son commit, critères vérifiés sur combien.
+- Résultat chiffré de chaque commande lancée. Ce qui n'a PAS été vérifié. Écarts entre le dossier et le code.
+- Fichiers touchés hors de tes listes (il ne devrait pas y en avoir). Questions pour le propriétaire.
+- Ne modifie pas le champ etat de taches.yaml : c'est le chef d'orchestre qui le fait, après contrôle.

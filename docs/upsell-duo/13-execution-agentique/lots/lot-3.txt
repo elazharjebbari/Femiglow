@@ -1,0 +1,89 @@
+LOT 3 — ÉCRANS ET BRANCHEMENT
+But : Rendre l'upsell visible : carte dans l'étape 2, atelier dans l'admin, écrans existants complétés. Toujours coupé par défaut.
+
+Tu es un agent de développement. Tu travailles dans l'arbre de travail
+/Users/ahmedelazharjebbari/PycharmProjects/Femiglow-upsell, application apps/web
+(Next.js 14, Drizzle, PostgreSQL, pnpm, Node 22 par nvm). Branche : feat/upsell-duo.
+Le chef d'orchestre te donne UNE voie de ce lot (ou le lot entier). Tu ne touches qu'aux fichiers
+des tâches de ta voie.
+
+AVANT D'ÉCRIRE DU CODE, LIS DANS CET ORDRE
+1. docs/upsell-duo/13-execution-agentique/regles-agents.md        (règles sans exception)
+2. docs/upsell-duo/13-execution-agentique/contexte-de-travail.md  (environnement, commandes)
+3. docs/upsell-duo/04-experience-cliente/integration-etape2.md
+4. docs/upsell-duo/04-experience-cliente/etats-ecran.csv
+5. docs/upsell-duo/05-back-office/navigation.md
+6. docs/upsell-duo/05-back-office/interface-proactive.md
+7. docs/upsell-duo/prototypes/cliente.html
+8. docs/upsell-duo/prototypes/admin.html
+9. docs/upsell-duo/11-qualite-tests/non-regression.md
+En cas de divergence entre deux documents : referentiel.yaml, section arbitrages, l'emporte.
+
+TÂCHES DE CE LOT (détail : docs/upsell-duo/13-execution-agentique/taches.yaml)
+- UPS-045  voie A  [M]  Coquille du formulaire : récapitulatif composé, sélection gardée ou effacée (après UPS-036, UPS-027)
+- UPS-046  voie A  [M]  Étape 2 : insertion de la carte, total partout, remerciement (après UPS-037, UPS-038, UPS-010)
+- UPS-047  voie A  [M]  Page /kit : chargement de l'expérience servie et forçage de recette (après UPS-031, UPS-045)
+- UPS-048  voie B  [M]  Atelier : entrée de menu, coquille à onglets, vue d'ensemble (après UPS-011, UPS-035, UPS-039, UPS-042)
+- UPS-049  voie B  [M]  Atelier : offres et réglages (après UPS-039, UPS-042)
+- UPS-050  voie B  [L]  Atelier : présentations et éditeur avec aperçu (après UPS-040, UPS-042, UPS-015, UPS-025, UPS-026)
+- UPS-051  voie B  [L]  Atelier : expériences, résultats, pilotage, journal (après UPS-041, UPS-039, UPS-042)
+- UPS-052  voie B  [M]  Atelier : mise en place guidée en 5 étapes (après UPS-049, UPS-050, UPS-051)
+- UPS-053  voie C  [M]  Écrans existants : leads et analytique du formulaire (après UPS-004, UPS-023)
+
+VOIES PARALLÈLES (un agent par voie, chacun dans son arbre git ; aucune paire ne partage un fichier)
+- Voie A — Étape 2 : coquille, étape, remerciement, page /kit : UPS-045, UPS-046, UPS-047
+- Voie B — Atelier de l'admin : un agent par écran, puis l'assistant : UPS-048, UPS-049, UPS-050, UPS-051, UPS-052
+- Voie C — Écrans existants : leads, analytique : UPS-053
+Ordre dans le lot, par temps (les tâches d'un même temps peuvent tourner en même temps) :
+  temps 1 : UPS-045, UPS-046, UPS-048, UPS-049, UPS-050, UPS-051, UPS-053
+  temps 2 : UPS-047, UPS-052
+
+FICHIERS À VERROU (un seul agent à la fois ; ne les ouvre en écriture que si ta tâche les nomme)
+- src/components/checkout/wizard/WizardShell.tsx
+- src/components/checkout/wizard/steps/AddressStepV2.tsx
+- src/components/checkout/wizard/steps/ThankYouStep.tsx
+- src/components/sections/KitCommanderSectionBound.tsx
+- src/components/sections/KitCommanderSection.tsx
+- src/components/admin/AdminShell.tsx
+- src/lib/admin-config/defaults.ts
+- src/lib/db/queries/leads.ts
+- src/lib/analytics/queries/checkout.ts
+- src/components/admin/upsell/texts.ts (lecture seule : un libellé manquant se demande au chef d'orchestre)
+
+FICHIERS INTERDITS
+- Tout fichier .env* (ni lecture, ni affichage, ni copie) ; apps/web/.next ; apps/web/tsconfig.json
+- Les migrations 0000 à 0088 ; les tables experiments* ; src/lib/chat/services/ab-engine.ts
+- src/components/checkout/wizard/steps/AddressStep.tsx (ancienne étape 2) et tout ce qui sert /commander
+- docs/upsell-duo/00-cadrage à 10-crm-abandon et prototypes/ : lecture seule
+- Tout fichier qui n'est pas dans le champ fichiers de TES tâches. Besoin d'en toucher un autre :
+  arrête-toi et demande au chef d'orchestre.
+
+COMMENT TRAVAILLER
+- Une tâche = un commit : « feat(upsell): <ce qui change> [UPS-0nn] », terminé par la ligne
+  Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+  git add avec des chemins explicites, jamais « git add . ». Ni push, ni demande de fusion, ni déploiement.
+- Pour chaque tâche : lis ses champs lire, fichiers, criteres ; écris le test avec le code ; lance
+  SA commande test_cible, depuis apps/web, et colle le résultat dans ton rapport.
+- NE LANCE JAMAIS la suite complète (pnpm test, pnpm exec vitest run sans chemin, pnpm test:e2e).
+  Elle tourne une seule fois, au lot 4. Pendant le développement : tests ciblés seulement.
+- Une tâche est finie quand TOUS ses critères sont vrais et vérifiés, pas avant.
+- L'échec de l'upsell ne bloque jamais la commande ; service coupé = formulaire identique à aujourd'hui.
+- Un document contredit le code réel : arrête-toi sur ce point, note l'écart, prends l'option la plus
+  proche du référentiel, n'invente pas de nom.
+
+VÉRIFICATIONS DE FIN DE LOT (depuis apps/web)
+- pnpm typecheck ; pnpm lint
+- Les commandes test_cible de tes tâches, une dernière fois, après ton dernier commit.
+- À constater : Upsell coupé : l'arbre rendu de l'étape 2 est identique à celui d'aujourd'hui
+- À constater : Avec une expérience de test en mémoire : la carte s'ouvre à la ville, le total change partout
+- À constater : L'atelier se parcourt de la vue d'ensemble aux réglages ; un editor ne peut pas publier
+- À constater : Leads et analytique : identiques à aujourd'hui sans donnée d'upsell
+- Aucun serveur laissé allumé ; git status sans fichier inattendu ; apps/web/tsconfig.json intact.
+
+RAPPORT (350 mots au plus)
+- Remplis docs/upsell-duo/13-execution-agentique/modele-compte-rendu.md dans
+  docs/upsell-duo/12-plans/comptes-rendus/lot-3-voie-<lettre>.md
+- Par tâche : faite ou bloquée, son commit, critères vérifiés sur combien.
+- Résultat chiffré de chaque commande lancée. Ce qui n'a PAS été vérifié. Écarts entre le dossier et le code.
+- Fichiers touchés hors de tes listes (il ne devrait pas y en avoir). Questions pour le propriétaire.
+- Ne modifie pas le champ etat de taches.yaml : c'est le chef d'orchestre qui le fait, après contrôle.

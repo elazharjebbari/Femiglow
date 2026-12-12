@@ -1,0 +1,115 @@
+# Schéma commenté de upsell_experiment.strategy_config (jsonb), par stratégie.
+# Les colonnes de l'expérience (holdout_pct, auto_switch, min_days, min_per_arm) et de
+# upsell_settings (guardrail_drop_bp, holdout_default_pct) restent des colonnes : elles
+# ne sont PAS répétées dans strategy_config. Elles sont rappelées ici pour la lecture.
+#
+# Validation : un schéma Zod strict par stratégie dans src/lib/upsell/contracts.ts.
+# Clé inconnue = refus à l'enregistrement (422 upsell_experiment_invalid, raison invalid_strategy_config).
+# Toute clé absente prend la valeur par défaut ci-dessous.
+#
+# Les valeurs par défaut ci-dessous SONT les arbitrages du référentiel (section
+# « arbitrages », 10/12/2026) : AR02 (règle de bascule, remplace D11), AR03 (garde-fou,
+# précise D09), AR04 (stratégie par défaut). Source : resultats-simulation.md.
+# Le profil « d11_origine », en fin de fichier, n'est PAS un réglage proposé : il ne sert
+# qu'à relire les lignes « référentiel » de la simulation.
+
+colonnes_rappel:                 # hors strategy_config
+  upsell_experiment:
+    strategy: test_and_roll      # AR04 : stratégie par défaut, sauf le premier test (AR23 : fixed, décision à la main). thompson reste disponible ; l'admin indique
+                                 # qu'il n'apporte rien sous 400 fiches par jour
+    holdout_pct: 10              # part témoin après bascule, 5 à 50 (D08)
+    auto_switch: true            # false pour le premier test (Q9). Une annulation de bascule le met à false (AR05)
+    min_days: 7                  # AR02 : 7 jours pleins
+    min_per_arm: 400             # AR02 : 400 fiches mûres par bras
+  upsell_settings:
+    guardrail_drop_bp: 150       # 1,5 point (D09, AR03)
+    holdout_default_pct: 10
+
+# ---------------------------------------------------------------------------
+# Bloc commun aux trois stratégies
+# ---------------------------------------------------------------------------
+commun: &commun
+  decision:
+    prob_best_min: 0.95          # AR02 (fixed et thompson, AR22) : probabilité d'être le meilleur, tous bras compris
+    max_expected_loss_pct: 1.0   # AR02 : bascule aussi si la perte attendue du bras en tête
+                                 # ≤ 1 % du revenu par fiche (mesuré sur le témoin). null = critère coupé
+    max_days: 42                 # ajout de ce volet (ni référentiel ni arbitrage). Alerte « sans conclusion ». null = jamais
+    cooldown_hours: 24           # pas de bascule dans les 24 h qui suivent une pause de bras ou une annulation
+  guardrail:
+    alert_prob: 0.90             # AR03 : alerte sans action
+    pause_prob: 0.975            # AR03 : pause du bras
+    min_per_arm: 400             # AR03 : jamais de pause avant 400 fiches mûres, dans le bras ET dans le témoin
+    pooled_alert_prob: 0.975     # alerte si l'ensemble des encadrés est sous le témoin
+  srm:
+    p_threshold: 0.0005          # F5, confirmé par la simulation
+    min_total: 200               # fiches tirées avant le premier contrôle
+    min_expected_per_arm: 5
+  posterior:
+    draws: 10000                 # tirages par passage
+    prior_pseudo_count: 2        # fiches fictives de l'a priori commun
+    max_distinct_amounts: 30     # au-delà : montants arrondis à 10 MAD
+  maturity_minutes: 60           # AR02 : fiche mûre = affectée depuis 60 minutes au moins
+  starved_hours: 48              # bras actif sans fiche : alerte
+  delivery_reminder_days: 14     # F7 : rappel de contrôle de la livraison dans Trello
+
+# ---------------------------------------------------------------------------
+# strategy = "fixed" — parts fixes
+# ---------------------------------------------------------------------------
+fixed:
+  <<: *commun
+  # Aucune clé propre. Les parts sont upsell_arm.base_weight_bp (somme 10 000).
+
+# ---------------------------------------------------------------------------
+# strategy = "test_and_roll" — essai puis bascule
+# ---------------------------------------------------------------------------
+test_and_roll:
+  <<: *commun
+  test_size_per_arm: null        # entier ≥ min_per_arm (400, AR02) ; null = calculé au lancement puis figé, jamais sous min_per_arm
+  auto_size:
+    population_days: 90          # durée de vie prévue de l'offre, en jours de trafic
+    prior_sd_mad: 3.0            # écart-type a priori des écarts de revenu par fiche entre bras
+    sd_fallback_mad: 62.5        # écart-type du revenu par fiche si les 14 derniers jours ne suffisent pas
+    traffic_lookback_days: 14    # trafic et écart-type lus sur cette fenêtre
+  # AR22 : à la fin de la phase d'essai (min_days écoulés ET taille atteinte, donc au moins 400 fiches mûres
+  # par bras), le bras au meilleur revenu par fiche attendu est retenu, sans seuil de probabilité, à condition
+  # que le garde-fou (AR03) soit respecté. prob_best_min et max_expected_loss_pct ne servent qu'à fixed et thompson.
+
+# ---------------------------------------------------------------------------
+# strategy = "thompson" — bandit avec plancher
+# ---------------------------------------------------------------------------
+thompson:
+  <<: *commun
+  floor_bp: 1000                 # F6 : 10 % du trafic au moins par encadré actif
+  control_weight_bp: null        # null = base_weight_bp du témoin ; sinon entier, ≥ holdout_pct × 100
+  update_minutes: 60             # au plus une mise à jour par heure (référentiel)
+  warmup_per_arm: 100            # parts de départ tant qu'un encadré actif a moins de fiches mûres
+  min_change_bp: 50              # en dessous, les poids ne sont pas réécrits
+
+# ---------------------------------------------------------------------------
+# Profil « D11 d'origine » — REMPLACÉ par AR02 et AR03. Ce n'est pas un choix ouvert :
+# il est gardé pour reproduire les lignes « référentiel » de resultats-simulation.md.
+# ---------------------------------------------------------------------------
+d11_origine:
+  decision:
+    prob_best_min: 0.95
+    max_expected_loss_pct: null
+    max_days: null
+  guardrail:
+    alert_prob: 0.90
+    pause_prob: 0.90
+    min_per_arm: 100             # hypothèse de la simulation : D09 ne fixait pas de minimum
+  # Effet simulé : bascule dans 28 à 43 % des essais en 60 jours ; un bras sain
+  # mis en pause dans un tiers des essais. Voir resultats-simulation.md §1.
+
+# ---------------------------------------------------------------------------
+# Contrôles à l'enregistrement
+# ---------------------------------------------------------------------------
+controles:
+  - "0.5 < prob_best_min < 1"
+  - "max_expected_loss_pct nul ou dans ]0, 10]"
+  - "alert_prob ≤ pause_prob < 1"
+  - "max_days nul ou ≥ min_days"
+  - "floor_bp × nombre d'encadrés + part du témoin ≤ 10 000"
+  - "control_weight_bp ≥ holdout_pct × 100"
+  - "draws entre 1 000 et 50 000"
+  - "exactement un bras témoin ; au moins un encadré ; somme des base_weight_bp = 10 000 (règles F2, regles.yaml)"

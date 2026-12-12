@@ -313,6 +313,7 @@ export function buildLeadRepoMock() {
           cartSnapshot: insert.cartSnapshot ?? null,
           cartTotalCents: insert.cartTotalCents ?? null,
           cartCurrency: insert.cartCurrency ?? null,
+          upsellState: null,
           lastTouchedStep: insert.lastTouchedStep ?? null,
           leadCapturedAt: insert.leadCapturedAt ?? null,
           addressCompletedAt: insert.addressCompletedAt ?? null,

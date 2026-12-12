@@ -1,0 +1,22 @@
+- status: Livraison
+- region "Où livrer votre kit ?":
+  - paragraph: Salma, c’est presque fini
+  - button "Modifier mes coordonnées": Modifier
+  - progressbar "Salma, c’est presque fini"
+  - status:
+    - paragraph: Noté · on vous appelle au 06 00 00 00 00
+  - heading "Où livrer votre kit ?" [level=2]
+  - paragraph: Vous payez à la réception.
+  - text: Votre ville
+  - combobox "Votre ville": Marrakech
+  - status: Livraison en 24h - 48h 35 MAD
+  - text: Quartier, rue et numéro (facultatif)
+  - textbox "Quartier, rue et numéro (facultatif)":
+    - /placeholder: "Ex. : Hay Salam, rue 4, n° 12"
+  - button "Ajouter une note pour le livreur"
+  - group: J’ai un code de fidélité
+  - paragraph: Total à la réception
+  - paragraph: 234 MAD au lieu de 324 MAD
+  - button "Confirmer ma commande"
+  - text: Confirmer ma commande
+  - paragraph: Rien à payer maintenant
