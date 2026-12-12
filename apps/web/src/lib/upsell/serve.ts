@@ -23,7 +23,7 @@
 import { inArray } from 'drizzle-orm';
 
 import { stockRepo } from '@/lib/checkout/repos/stock-repo';
-import { media } from '@/lib/db/schema';
+import { media, mediaVariants } from '@/lib/db/schema';
 import { logger } from '@/lib/logging/logger';
 
 import { isUpsellEnvOn, UPSELL_FORCE_OFF_VALUE } from './config';
@@ -243,16 +243,50 @@ export interface LoadServedUpsellOptions {
 export async function readUpsellMedia(ids: readonly string[]): Promise<Map<string, { src: string; alt: string }>> {
   const out = new Map<string, { src: string; alt: string }>();
   if (ids.length === 0) return out;
-  const rows = await requireUpsellDb()
+  const unique = [...new Set(ids)];
+  const db = requireUpsellDb();
+  const rows = await db
     .select({ id: media.id, src: media.originalUrl, alt: media.alt, status: media.status, deletedAt: media.deletedAt })
     .from(media)
-    .where(inArray(media.id, [...new Set(ids)]));
-  for (const row of rows) {
-    if (row.deletedAt === null && row.status === 'ready' && typeof row.src === 'string' && row.src !== '') {
-      out.set(row.id, { src: row.src, alt: row.alt ?? '' });
-    }
+    .where(inArray(media.id, unique));
+  const usable = rows.filter((row) => row.deletedAt === null && row.status === 'ready');
+  if (usable.length === 0) return out;
+  // Les images de la médiathèque n'ont souvent pas d'adresse d'origine (`original_url` nul) :
+  // seules leurs variantes optimisées sont servies. On prend la plus légère qui reste nette
+  // pour la vignette de la carte (56 px affichés, ×3 pour les écrans denses).
+  const variants = await db
+    .select({ mediaId: mediaVariants.mediaId, url: mediaVariants.url, format: mediaVariants.format, width: mediaVariants.width })
+    .from(mediaVariants)
+    .where(inArray(mediaVariants.mediaId, usable.map((row) => row.id)));
+  for (const row of usable) {
+    const src = pickUpsellThumbnailUrl(variants.filter((v) => v.mediaId === row.id)) ?? (typeof row.src === 'string' && row.src !== '' ? row.src : null);
+    if (src !== null) out.set(row.id, { src, alt: row.alt ?? '' });
   }
   return out;
+}
+
+/** Largeur minimale d'une variante pour la vignette (56 px × 3). */
+export const UPSELL_THUMBNAIL_MIN_WIDTH = 168;
+const THUMBNAIL_FORMATS: readonly string[] = ['webp', 'avif', 'jpeg', 'png'];
+
+/**
+ * Variante d'image pour la vignette de la carte : format d'image (webp d'abord), la plus petite
+ * largeur qui atteint 168 px ; à défaut la plus large disponible. `null` sans variante d'image.
+ */
+export function pickUpsellThumbnailUrl(
+  variants: ReadonlyArray<{ url: string; format: string; width: number | null }>,
+): string | null {
+  const images = variants.filter((v) => THUMBNAIL_FORMATS.includes(v.format) && v.url !== '');
+  if (images.length === 0) return null;
+  const rank = (format: string) => THUMBNAIL_FORMATS.indexOf(format);
+  const sorted = [...images].sort((a, b) => rank(a.format) - rank(b.format));
+  const bestFormat = sorted[0]!.format;
+  const sameFormat = sorted.filter((v) => v.format === bestFormat);
+  const wide = sameFormat
+    .filter((v) => (v.width ?? 0) >= UPSELL_THUMBNAIL_MIN_WIDTH)
+    .sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
+  if (wide.length > 0) return wide[0]!.url;
+  return [...sameFormat].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0]!.url;
 }
 
 /** Bloc `image_alt` d'une langue, s'il est utilisable tel quel : non vide, sans variable à remplacer. */

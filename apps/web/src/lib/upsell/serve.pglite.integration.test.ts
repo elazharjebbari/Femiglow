@@ -21,7 +21,7 @@ import { UPSELL_LOG, UPSELL_SERVE_LOG, upsellServedSchema } from './contracts';
 import { upsellExperimentsRepo } from './db/repos/experiments';
 import { signUpsellForceToken } from './force-token';
 import { verifyUpsellQuote } from './offer-quote';
-import { loadServedUpsell, readForcedArmKey, readUpsellMedia, resolveUpsellImageAlt } from './serve';
+import { loadServedUpsell, pickUpsellThumbnailUrl, readForcedArmKey, readUpsellMedia, resolveUpsellImageAlt } from './serve';
 
 let bench: UpsellTestDb;
 
@@ -76,7 +76,7 @@ beforeEach(async () => {
   envSwitch.on = true;
   process.env.PRICE_QUOTE_SECRET = SECRET;
   await bench.client.exec(
-    `TRUNCATE upsell_decision_log, upsell_assignment, upsell_arm, upsell_experiment, upsell_presentation, upsell_offer, product_stock, media CASCADE`,
+    `TRUNCATE upsell_decision_log, upsell_assignment, upsell_arm, upsell_experiment, upsell_presentation, upsell_offer, product_stock, media_variants, media CASCADE`,
   );
 });
 
@@ -397,5 +397,38 @@ describe('loadServedUpsell — texte alternatif de l\'image [CO-35]', () => {
     expect(resolveUpsellImageAlt({ fr: { titre: 'Sans bloc' } }, 'Médiathèque', 'fr')).toBe('Médiathèque');
     expect(resolveUpsellImageAlt(null, 'Médiathèque')).toBe('Médiathèque');
     expect(resolveUpsellImageAlt({ fr: { image_alt: 42 } }, '', 'fr')).toBe('');
+  });
+
+  it('readUpsellMedia : image sans adresse d’origine mais avec variantes (cas de la médiathèque en production)', async () => {
+    await exec(`INSERT INTO media (id, kind, status, original_url, alt, deleted_at) VALUES ('med_variantes', 'image', 'ready', NULL, 'Le kit ouvert', NULL)`);
+    await exec(
+      `INSERT INTO media_variants (id, media_id, format, breakpoint, width, height, size_bytes, url, checksum) VALUES
+         ('v1', 'med_variantes', 'webp', 'xs', 160, 200, 4000, '/m/kit-160.webp', 'a'),
+         ('v2', 'med_variantes', 'webp', 'sm', 320, 400, 9000, '/m/kit-320.webp', 'b'),
+         ('v3', 'med_variantes', 'webp', 'lg', 1280, 1600, 90000, '/m/kit-1280.webp', 'c'),
+         ('v4', 'med_variantes', 'avif', 'sm', 320, 400, 7000, '/m/kit-320.avif', 'd')`,
+    );
+    const found = await readUpsellMedia(['med_variantes']);
+    expect(found.get('med_variantes')).toEqual({ src: '/m/kit-320.webp', alt: 'Le kit ouvert' });
+  });
+});
+
+describe('pickUpsellThumbnailUrl', () => {
+  it('webp d’abord, la plus petite largeur d’au moins 168 px', () => {
+    expect(
+      pickUpsellThumbnailUrl([
+        { url: '/a.avif', format: 'avif', width: 200 },
+        { url: '/b.webp', format: 'webp', width: 1280 },
+        { url: '/c.webp', format: 'webp', width: 320 },
+        { url: '/d.webp', format: 'webp', width: 120 },
+      ]),
+    ).toBe('/c.webp');
+  });
+  it('aucune assez large : la plus large', () => {
+    expect(pickUpsellThumbnailUrl([{ url: '/s.jpg', format: 'jpeg', width: 100 }, { url: '/m.jpg', format: 'jpeg', width: 150 }])).toBe('/m.jpg');
+  });
+  it('sans variante d’image : null (les vidéos ne comptent pas)', () => {
+    expect(pickUpsellThumbnailUrl([{ url: '/v.mp4', format: 'mp4', width: 640 }])).toBeNull();
+    expect(pickUpsellThumbnailUrl([])).toBeNull();
   });
 });

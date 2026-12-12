@@ -23,7 +23,7 @@ import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 
 import { chatLead } from '@/lib/chat/db/schema';
 import { __resetTestDb, __setTestDb } from '@/lib/db/client';
-import { adminUsers, media, orderItems, orders, productVariants, products } from '@/lib/db/schema';
+import { adminUsers, media, mediaVariants, orderItems, orders, productVariants, products } from '@/lib/db/schema';
 
 const MIGRATIONS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../../drizzle/migrations');
 const STATEMENT_BREAKPOINT = '--> statement-breakpoint';
@@ -39,6 +39,7 @@ export const UPSELL_ADDED_COLUMNS: Readonly<Record<string, readonly string[]>> =
 export const UPSELL_BASE_TABLES: readonly PgTable[] = [
   adminUsers,
   media,
+  mediaVariants,
   chatLead,
   orders,
   orderItems,
