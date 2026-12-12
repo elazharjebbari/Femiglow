@@ -528,8 +528,10 @@ while :; do
   [ -z "$out" ] && continue
   printf '%s\n' "$out"
   n=$((n + $(printf '%s\n' "$out" | wc -l)))
-  printf '%s\n' "$out" | grep -q '^code retour : ' && break
+  printf '%s\n' "$out" | LC_ALL=C grep -q '^code retour : ' && break
 done
-RETOUR="$(printf '%s\n' "$out" | sed -n 's/^code retour : //p' | tail -1)"
+# LC_ALL=C : le journal peut contenir un caractère UTF-8 coupé (titres de commit tronqués) ; le sed
+# du Mac refuse alors la ligne (« illegal byte sequence ») et le code retour serait perdu.
+RETOUR="$(printf '%s\n' "$out" | LC_ALL=C sed -n 's/^code retour : //p' | tail -1)"
 [[ "$RETOUR" =~ ^[0-9]+$ ]] || RETOUR=1
 exit "$RETOUR"
