@@ -7,7 +7,7 @@
 #                                           aucune migration, le site en ligne ne change pas)
 #   bash bin/deployer-upsell.sh migrer      sauvegarde de la base, puis la migration de l'upsell, seule
 #   bash bin/deployer-upsell.sh installer   envoie le .next compilé sur le Mac (bin/compiler-mac.sh),
-#                                           l'essaie sur le port 8019, puis bascule ; retour automatique
+#                                           l'essaie sur le port 8029, puis bascule ; retour automatique
 #                                           à l'ancienne version en cas d'échec
 #   bash bin/deployer-upsell.sh annuler     remet la version précédente (.next-prev) ; la base ne bouge pas
 #
@@ -104,7 +104,7 @@ case "$MODE" in
   verifier)  EFFET="lecture seule sur le serveur de production ($HOST), rien n'est modifié" ;;
   preparer)  EFFET="aligne la source du serveur de production sur $BRANCH ; le site en ligne ne change pas" ;;
   migrer)    EFFET="sauvegarde la base de production, puis joue la migration $MIGRATION" ;;
-  installer) EFFET="envoie la compilation $BUILD, l'essaie sur le port 8019, puis REMPLACE le site en ligne" ;;
+  installer) EFFET="envoie la compilation $BUILD, l'essaie sur le port 8029, puis REMPLACE le site en ligne" ;;
   annuler)   EFFET="REMPLACE le site en ligne par la version précédente (.next-prev) ; la base ne bouge pas" ;;
 esac
 if [ "$MODE" = annuler ]; then PHRASE="annuler production"; else PHRASE="$MODE ${COMMIT:0:7}"; fi
@@ -126,7 +126,7 @@ if [ "$MODE" = installer ]; then
   # Pas d'envoi pendant qu'un autre passage travaille sur le serveur.
   ssh -o ConnectTimeout=20 "$HOST" "flock -n /root/deploy-upsell.lock true" \
     || { echo "REFUS : un autre passage est en cours sur le serveur (ou serveur injoignable)."; exit 7; }
-  echo "envoi de la compilation $BUILD…"
+  echo "envoi de la compilation ${BUILD}…"
   rsync -a --delete --exclude cache -e ssh "$DOSSIER/" "$HOST:/var/www/femiglow/apps/web/.next-build/"
 fi
 
@@ -401,38 +401,38 @@ cp .next/server/app/sitemap.xml.body .next-build/server/app/sitemap.xml.body
 cp .next/server/app/robots.txt.body .next-build/server/app/robots.txt.body
 chown -R --reference=.next .next-build
 
-ecoute_8019() { ss -Hltnp 'sport = :8019' 2>/dev/null | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2 || true; }
-[ -z "$(ecoute_8019)" ] || { rm -rf .next-build; refus "le port 8019 est déjà occupé : rien n'est arrêté, à regarder d'abord."; }
-log "essai sur le port 8019, le site en ligne n'est pas touché"
+ecoute_8029() { ss -Hltnp 'sport = :8029' 2>/dev/null | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2 || true; }
+[ -z "$(ecoute_8029)" ] || { rm -rf .next-build; refus "le port 8029 est déjà occupé : rien n'est arrêté, à regarder d'abord."; }
+log "essai sur le port 8029, le site en ligne n'est pas touché"
 # Revue M14 : journal de l'essai à nom aléatoire, lisible par son seul
 # propriétaire (mktemp crée le fichier en 0600), au lieu d'un nom fixe.
-ESSAI_LOG=$(mktemp /tmp/essai-8019.XXXXXX)
-sudo -u nodeapp env NODE_ENV=production NEXT_DIST_DIR=.next-build PORT=8019 \
-  node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8019 > "$ESSAI_LOG" 2>&1 9>&- &
+ESSAI_LOG=$(mktemp /tmp/essai-8029.XXXXXX)
+sudo -u nodeapp env NODE_ENV=production NEXT_DIST_DIR=.next-build PORT=8029 \
+  node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8029 > "$ESSAI_LOG" 2>&1 9>&- &
 # Jamais de pkill par nom : next devient « next-server », comme le site en ligne.
-# Seul le processus à l'écoute sur 8019 est visé.
+# Seul le processus à l'écoute sur 8029 est visé.
 arreter() {
   local pid
-  pid=$(ecoute_8019)
+  pid=$(ecoute_8029)
   [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
 }
 trap arreter EXIT
 for _ in $(seq 1 40); do
-  [ "$(code_http http://127.0.0.1:8019/api/health 3)" = 200 ] && break
+  [ "$(code_http http://127.0.0.1:8029/api/health 3)" = 200 ] && break
   sleep 1
 done
 OK=1
 essai() { # chemin code-attendu
   local code
-  code=$(code_http "http://127.0.0.1:8019$1" 30)
+  code=$(code_http "http://127.0.0.1:8029$1" 30)
   log "  $1 → $code (attendu $2)"; [ "$code" = "$2" ] || OK=0
 }
 contient() { # chemin motif libellé
-  local html; html=$(page "http://127.0.0.1:8019$1")
+  local html; html=$(page "http://127.0.0.1:8029$1")
   if grep -qF "$2" <<<"$html"; then log "  $1 contient $3 : oui"; else log "  $1 contient $3 : NON"; OK=0; fi
 }
 sans() { # chemin motif libellé — la page doit être lue, et ne pas contenir le motif
-  local html; html=$(page "http://127.0.0.1:8019$1")
+  local html; html=$(page "http://127.0.0.1:8029$1")
   if [ -z "$html" ]; then log "  $1 : page vide, contrôle impossible"; OK=0
   elif grep -qF "$2" <<<"$html"; then log "  $1 sans $3 : NON, présent"; OK=0
   else log "  $1 sans $3 : oui"; fi
@@ -446,7 +446,7 @@ essai /sitemap.xml 200
 essai /admin/login 200
 essai /api/checkout/stock/pvar_ukmyfpxwh7tpp79z 200
 essai "/api/delivery-cities/search?q=rab&limit=3&countryCode=MA" 200
-CHUNK=$(page http://127.0.0.1:8019/kit | grep -oE '/_next/static/chunks/[^"]+\.js' | head -1 || true)
+CHUNK=$(page http://127.0.0.1:8029/kit | grep -oE '/_next/static/chunks/[^"]+\.js' | head -1 || true)
 if [ -n "$CHUNK" ]; then essai "$CHUNK" 200; else log "  aucun fichier /_next/static/chunks dans /kit"; OK=0; fi
 # Non-régression du formulaire existant.
 contient /kit 'data-testid="delivery-estimate"' "la ligne livraison"
@@ -454,7 +454,7 @@ contient /kit 'priceQuote' "le devis signé (secret chargé)"
 contient /ar/kit 'data-testid="delivery-estimate"' "la ligne livraison (arabe)"
 # Propre à l'upsell : l'atelier existe et reste derrière la connexion ; service coupé,
 # aucun encadré n'est servi ; le code de l'encadré, lui, est bien dans la compilation.
-ATELIER=$(code_http http://127.0.0.1:8019/admin/upsell 30)
+ATELIER=$(code_http http://127.0.0.1:8029/admin/upsell 30)
 log "  /admin/upsell → $ATELIER (attendu : redirection vers la connexion, 302, 303, 307 ou 308)"
 case "$ATELIER" in 302|303|307|308) ;; *) OK=0 ;; esac
 sans /kit 'data-testid="wizard-upsell"' "l'encadré du 2e kit (service coupé)"
