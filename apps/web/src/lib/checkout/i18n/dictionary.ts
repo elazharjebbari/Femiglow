@@ -188,6 +188,12 @@ export interface WizardDictionary {
     phonePlaceholder: string;
     /** Hint masque téléphone (digits/format restent latins). */
     phoneHint: string;
+    /** Erreurs du téléphone (codes de `phoneIssue`), 12/12/2026. */
+    phoneErrorRequired: string;
+    phoneErrorIncomplete: string;
+    phoneErrorInvalid: string;
+    /** Numéro étranger : `countryCode` sans le `+` (ex. `33`), vide si illisible. */
+    phoneErrorForeign: (countryCode: string) => string;
     ctaDefault: string;
     consentLabel: string;
     consentFootnotePrefix: string;

@@ -6,6 +6,7 @@
  *   - les CHECK constraints SQL (cf. drizzle/migrations/0016+0017)
  *   - la taxonomie tracking (cf. lib/tracking/checkout-events.ts)
  */
+import { parsePhoneInput } from '@/lib/checkout/helpers/phone-mask';
 import { z } from 'zod';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,14 +73,15 @@ export const phoneE164MarocSchema = z
   .string()
   .regex(/^\+212[5-7]\d{8}$/u, 'Format E.164 attendu (+212XXXXXXXXX).');
 
-/** Normalise un input téléphone (raw avec espaces / +212 / 0) en E.164. */
+/**
+ * Normalise un input téléphone en E.164 marocain, `null` si ce n'est pas un numéro marocain complet.
+ * Même lecture que le champ du formulaire (`parsePhoneInput`) : `+212…`, `00212…`, `212…`,
+ * `+212 (0)6…`, `06…`, `6…` (9 chiffres), espaces, points, tirets, chiffres arabes.
+ */
 export function normalizePhoneToE164Maroc(raw: string): string | null {
-  const cleaned = raw.replace(/[\s\-().]/gu, '');
-  if (/^\+212[5-7]\d{8}$/u.test(cleaned)) return cleaned;
-  if (/^00212[5-7]\d{8}$/u.test(cleaned)) return `+${cleaned.slice(2)}`;
-  if (/^0[5-7]\d{8}$/u.test(cleaned)) return `+212${cleaned.slice(1)}`;
-  if (/^[5-7]\d{8}$/u.test(cleaned)) return `+212${cleaned}`;
-  return null;
+  const parsed = parsePhoneInput(raw);
+  if (parsed.kind !== 'morocco' || !/^0[5-7]\d{8}$/u.test(parsed.value)) return null;
+  return `+212${parsed.value.slice(1)}`;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

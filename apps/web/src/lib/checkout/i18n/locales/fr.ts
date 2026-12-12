@@ -152,7 +152,12 @@ export const dictionaryFr: WizardDictionary = {
     firstNamePlaceholder: 'Yasmine',
     phoneLabel: 'Téléphone',
     phonePlaceholder: '06 12 34 56 78',
-    phoneHint: 'Numéro mobile Maroc. Format +212 6 XX XX XX XX.',
+    phoneHint: 'Numéro marocain : 06…, 07…, 05… ou +212…',
+    phoneErrorRequired: 'Votre numéro de téléphone, pour la livraison.',
+    phoneErrorIncomplete: 'Numéro incomplet : 10 chiffres, par exemple 06 12 34 56 78.',
+    phoneErrorInvalid: 'Ce numéro ne ressemble pas à un numéro marocain (06, 07 ou 05).',
+    phoneErrorForeign: (cc) =>
+      `Ce numéro est étranger${cc ? ` (+${cc})` : ''}. Le livreur et notre appel de confirmation passent par un numéro marocain : 06…, 07… ou +212…`,
     ctaDefault: 'Continuer',
     consentLabel: 'Je veux être rappelée pour confirmer ma commande.',
     consentFootnotePrefix: 'Pas de revente, pas de spam —',
