@@ -8,7 +8,7 @@
 import { and, isNull, sql } from 'drizzle-orm';
 
 import { chatDb } from '@/lib/chat/db/client';
-import { chatLead } from '@/lib/chat/db/schema';
+import { chatLead, type ChatLeadRow } from '@/lib/chat/db/schema';
 import { wizardLeadRepo } from '@/lib/checkout/repos/lead-repo';
 import { logger } from '@/lib/logging/logger';
 
@@ -34,6 +34,28 @@ export interface ScanLeadStep1AbandonResult {
 
 const DEFAULT_LIMIT = 50;
 const DEFAULT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Champs qui disent si un événement plus avancé couvre déjà le lead. */
+export type Step1AbandonCoverageCandidate = Pick<ChatLeadRow, 'cartSnapshot' | 'webhookStatus'>;
+
+/**
+ * Un seul événement d'abandon par lead : le plus avancé. `lead.step1_abandoned`
+ * n'est qu'un filet pour les leads qu'aucun autre envoi ne couvre.
+ *
+ *   - Un panier (`cart_snapshot`) existe : `cart.abandoned` partira (15 min,
+ *     même garde téléphone, même garde achat récent) et le remplace.
+ *   - Le lead du chat a déjà été envoyé (`webhook_status = 'sent'`,
+ *     `chat_lead.created`) : il est déjà sur le tableau.
+ *
+ * Dans le doute (envoi du chat en attente ou en échec, pas de panier), on
+ * envoie : un doublon vaut mieux qu'un lead perdu. Règle unique, appliquée
+ * dans le WHERE SQL et revérifiée en JS avant l'envoi.
+ */
+export function isStep1AbandonCoveredByLaterEvent(lead: Step1AbandonCoverageCandidate): boolean {
+  if (lead.cartSnapshot != null) return true;
+  if (lead.webhookStatus === 'sent') return true;
+  return false;
+}
 
 export async function scanAndDispatchLeadStep1Abandon(
   opts: ScanLeadStep1AbandonOptions = {},
@@ -83,6 +105,9 @@ export async function scanAndDispatchLeadStep1Abandon(
         isNull(chatLead.addressCompletedAt),
         isNull(chatLead.purchasedAt),
         isNull(chatLead.step1AbandonWebhookAt),
+        // Un seul événement, le plus avancé : voir isStep1AbandonCoveredByLaterEvent.
+        isNull(chatLead.cartSnapshot),
+        sql`${chatLead.webhookStatus} is distinct from 'sent'`,
         noRecentPurchaseForPhone(now),
         sql`COALESCE(${chatLead.leadCapturedAt}, ${chatLead.createdAt}) < ${cutoffIdle.toISOString()}::timestamptz`,
         sql`COALESCE(${chatLead.leadCapturedAt}, ${chatLead.createdAt}) > ${cutoffMaxAge.toISOString()}::timestamptz`,
@@ -96,6 +121,12 @@ export async function scanAndDispatchLeadStep1Abandon(
   let disabled = 0;
 
   for (const lead of rows) {
+    // Défense en profondeur : même règle que le WHERE. Un lead couvert n'est
+    // pas tamponné : il reste visible, rien n'est marqué comme envoyé.
+    if (isStep1AbandonCoveredByLaterEvent(lead)) {
+      skipped += 1;
+      continue;
+    }
     try {
       const result = await dispatchLeadStep1AbandonWebhook(lead);
       if (result.status === 'sent') sent += 1;

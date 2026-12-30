@@ -32,7 +32,10 @@ vi.mock('./sources/from-wizard-step1-abandon', () => ({
   dispatchLeadStep1AbandonWebhook: dispatchMock.dispatchLeadStep1AbandonWebhook,
 }));
 
-import { scanAndDispatchLeadStep1Abandon } from './lead-step1-abandon-scanner';
+import {
+  isStep1AbandonCoveredByLaterEvent,
+  scanAndDispatchLeadStep1Abandon,
+} from './lead-step1-abandon-scanner';
 
 function makeLead(id: string): ChatLeadRow {
   const now = new Date('2026-05-14T10:00:00Z');
@@ -204,5 +207,47 @@ describe('scanAndDispatchLeadStep1Abandon', () => {
 
     expect(result).toMatchObject({ scanned: 1, sent: 1 });
     expect(dispatchMock.dispatchLeadStep1AbandonWebhook).toHaveBeenCalledWith(inlineLead);
+  });
+
+  it('n\'envoie pas step1 quand un panier existe (cart.abandoned le remplace) et ne tamponne pas', async () => {
+    const withCart = {
+      ...makeLead('cl_cart'),
+      cartSnapshot: { items: [{ quantity: 1 }], currency: 'MAD', totalCents: 29900 },
+    } as unknown as ChatLeadRow;
+    mockDbRows([withCart, makeLead('cl_nocart')]);
+    dispatchMock.dispatchLeadStep1AbandonWebhook.mockResolvedValue({ status: 'sent', attempts: 1 });
+
+    const result = await scanAndDispatchLeadStep1Abandon({ limit: 2 });
+
+    expect(result).toMatchObject({ scanned: 2, sent: 1, skipped: 1 });
+    expect(dispatchMock.dispatchLeadStep1AbandonWebhook).toHaveBeenCalledTimes(1);
+    expect(dispatchMock.dispatchLeadStep1AbandonWebhook.mock.calls[0]?.[0]?.id).toBe('cl_nocart');
+    expect(repoMock.stampStep1AbandonWebhook).toHaveBeenCalledTimes(1);
+    expect(repoMock.stampStep1AbandonWebhook).toHaveBeenCalledWith('cl_nocart');
+  });
+
+  it('n\'envoie pas step1 pour un lead du chat déjà envoyé (chat_lead.created)', async () => {
+    const chatSent: ChatLeadRow = { ...makeLead('cl_chat'), source: 'chat_widget', webhookStatus: 'sent' };
+    mockDbRows([chatSent]);
+
+    const result = await scanAndDispatchLeadStep1Abandon({ limit: 1 });
+
+    expect(result).toMatchObject({ scanned: 1, sent: 0, skipped: 1 });
+    expect(dispatchMock.dispatchLeadStep1AbandonWebhook).not.toHaveBeenCalled();
+    expect(repoMock.stampStep1AbandonWebhook).not.toHaveBeenCalled();
+  });
+});
+
+describe('isStep1AbandonCoveredByLaterEvent', () => {
+  const cart = { items: [], currency: 'MAD', totalCents: 0 } as unknown as ChatLeadRow['cartSnapshot'];
+  it.each([
+    ['panier présent', { cartSnapshot: cart, webhookStatus: 'pending' as const }, true],
+    ['chat envoyé', { cartSnapshot: null, webhookStatus: 'sent' as const }, true],
+    ['panier + chat envoyé', { cartSnapshot: cart, webhookStatus: 'sent' as const }, true],
+    ['ni panier ni envoi (en attente)', { cartSnapshot: null, webhookStatus: 'pending' as const }, false],
+    ['envoi du chat en échec : filet step1', { cartSnapshot: null, webhookStatus: 'failed' as const }, false],
+    ['envoi du chat coupé : filet step1', { cartSnapshot: null, webhookStatus: 'disabled' as const }, false],
+  ])('%s → couvert = %s', (_label, lead, expected) => {
+    expect(isStep1AbandonCoveredByLaterEvent(lead)).toBe(expected);
   });
 });
